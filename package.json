@@ -8,6 +8,7 @@
     "build:css": "tailwindcss -i src/utilities.css --content ./public/index.html,./public/app.js -o public/utilities.css --minify",
     "prebuild": "npm run build:css",
     "build": "esbuild src/start.ts --bundle --packages=external --format=esm --platform=node --target=node20 --outfile=dist/server.js && node -e \"require('node:fs').cpSync('src/db/photos','dist/photos',{recursive:true})\"",
+    "build:vercel": "esbuild api/hono.ts --bundle --packages=external --format=esm --platform=node --target=node20 --outfile=api/index.js",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.cjs",
