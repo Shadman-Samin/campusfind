@@ -35,9 +35,9 @@ async function inlineMedia(value: unknown): Promise<string | null> {
   if (typeof value !== "string") throw new Error("Unexpected media value in source database");
   if (!value.startsWith("/api/uploads/")) return value;
   const parts = value.split("/");
-  const kind = parts[2];
+  const kind = parts[3];
   if (kind !== "public" && kind !== "private") throw new Error(`Unsupported media path: ${value}`);
-  const filename = basename(parts[3] ?? "");
+  const filename = basename(parts[4] ?? "");
   if (!filename.endsWith(".jpg")) throw new Error(`Unsupported media filename: ${filename}`);
   const bytes = await readFile(join(uploadsDir, kind, filename));
   return `data:image/jpeg;base64,${bytes.toString("base64")}`;
