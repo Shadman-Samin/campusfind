@@ -1,0 +1,12 @@
+.env
+.env.*
+data/
+uploads/
+*.db
+*.db-shm
+*.db-wal
+*.log
+dist/
+tests/
+docs/
+explanation.md
