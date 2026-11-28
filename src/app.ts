@@ -60,7 +60,7 @@ app.get("/api/health", async (c) => {
   checking ??= ensureDbReady().then(() => client.execute("SELECT 1")).then(() => true, () => false).finally(() => { checking = undefined; });
   let timer: NodeJS.Timeout | undefined;
   try {
-    const ready = await Promise.race([checking, new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), IS_PRODUCTION ? 3000 : 60000); })]);
+    const ready = await Promise.race([checking, new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), IS_PRODUCTION ? 15000 : 60000); })]);
     if (!ready) return c.json({ ok: false }, 503);
     return c.json({ ok: true, aiProvider: getEmbeddingProvider().name, mail: isMailEnabled() ? "ready" : "disabled", maxPhotoBytes: config.maxPhotoBytes, timestamp: new Date().toISOString() });
   } finally { clearTimeout(timer); }

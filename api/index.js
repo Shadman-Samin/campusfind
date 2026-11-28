@@ -2762,7 +2762,7 @@ app.get("/api/health", async (c) => {
   let timer;
   try {
     const ready = await Promise.race([checking, new Promise((resolve) => {
-      timer = setTimeout(() => resolve(false), IS_PRODUCTION ? 3e3 : 6e4);
+      timer = setTimeout(() => resolve(false), IS_PRODUCTION ? 15e3 : 6e4);
     })]);
     if (!ready) return c.json({ ok: false }, 503);
     return c.json({ ok: true, aiProvider: getEmbeddingProvider().name, mail: isMailEnabled() ? "ready" : "disabled", maxPhotoBytes: config.maxPhotoBytes, timestamp: (/* @__PURE__ */ new Date()).toISOString() });
