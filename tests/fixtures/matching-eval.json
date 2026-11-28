@@ -1,0 +1,507 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "notes": [
+    "Frozen Phase3 synthetic retrieval benchmark. Never edit these cases after the first recorded baseline; retain the dataset SHA256 from each result.",
+    "Ten true physical items, two per family, each described in English, Bangla, and Banglish. Ten separate no-match physical cases have one query each.",
+    "Each family has one development positive, one holdout positive, one development no-match, and one holdout no-match. Translations stay in their physical-case split.",
+    "All 25 open FOUND reports are a shared retrieval pool: ten gold items and fifteen convincing distractors. Corpus order mixes gold and distractors and is the stable tie-break.",
+    "Public object features only: no card numbers, owner names, private proof, handover codes, photos, or prefilled embeddings. Synthetic report/case IDs and relevance labels are evaluation metadata, never matching input.",
+    "Color/object/model-feature negatives coexist with uncertain-color, accessory-color, and multicolor positives. Reported times are fixed synthetic milliseconds.",
+    "This small, correlated synthetic benchmark is not production accuracy; with one gold per positive query, standard P@5 has a 0.2 ceiling."
+  ],
+  "found": [
+    {
+      "id": "F-wallet-red", "type": "FOUND", "status": "OPEN",
+      "title": "Red leather bifold wallet",
+      "description": "A clearly red leather wallet with a small coin pocket and a black zipper. The corners are smooth and there is no fabric loop.",
+      "category": "Wallet", "zone": "AB4", "locationDetail": "Third-floor corridor bench", "occurredAt": 1794000600000
+    },
+    {
+      "id": "F-id-navy", "type": "FOUND", "status": "OPEN",
+      "title": "নীল ফিতাসহ শিক্ষার্থী পরিচয়পত্র",
+      "description": "DIU শিক্ষার্থীর আইডি কার্ডটি গাঢ় নীল কাপড়ের ফিতায় লাগানো। স্বচ্ছ প্লাস্টিকের হোল্ডারের নিচের বাঁ কোণ ফাটা, আর ফিতায় ছোট সাদা দাগ আছে।",
+      "category": "ID Card", "zone": "AB4", "locationDetail": "দ্বিতীয় তলার লিফটের সামনের মেঝে", "occurredAt": 1794003600000
+    },
+    {
+      "id": "F-earbuds-airpods2", "type": "FOUND", "status": "OPEN",
+      "title": "White AirPods 2 with black case cover",
+      "description": "Apple AirPods 2 wireless earbuds with long white stems and hard plastic earpieces, not silicone tips. The tall charging case has a black rubber cover.",
+      "category": "Electronics", "zone": "AB4", "locationDetail": "Computer-lab corridor windowsill", "occurredAt": 1794094200000
+    },
+    {
+      "id": "F-backpack-olive", "type": "FOUND", "status": "OPEN",
+      "title": "Olive canvas roll-top backpack",
+      "description": "Shobuj olive canvas backpack, uporer mukh guriye bondho hoy. Badami leather strap ar brass buckle ache, shamne chhoto cream rong er kaporer patch. Duita shoulder strap ache.",
+      "category": "Backpack", "zone": "Bus Terminal", "locationDetail": "Waiting shed er lomba bench", "occurredAt": 1794439200000
+    },
+    {
+      "id": "F-keys-duck", "type": "FOUND", "status": "OPEN",
+      "title": "Tin rupali chabi, holud hash charm",
+      "description": "Tin ta flat rupali dorjar chabi ekta oval brass ring e. Ring e holud rubber hash er charm ache, charm er thote chhoto komola dag. Kono remote nei.",
+      "category": "Keys", "zone": "Canteen", "locationDetail": "Courtyard er kath er bench er niche", "occurredAt": 1794086400000
+    },
+    {
+      "id": "F-wallet-brown-snap", "type": "FOUND", "status": "OPEN",
+      "title": "বাদামি চামড়ার বোতামওয়ালা মানিব্যাগ",
+      "description": "বাদামি চামড়ার দুই ভাঁজের মানিব্যাগ, সামনে চাপ দিয়ে আটকানোর ধাতব বোতাম আছে। কোনো চেইন বা জিপার নেই। সামনের দিকে গোল এমবস করা নকশা।",
+      "category": "Wallet", "zone": "Library", "locationDetail": "Ground-floor reading bench", "occurredAt": 1794262200000
+    },
+    {
+      "id": "F-id-empty", "type": "FOUND", "status": "OPEN",
+      "title": "Empty clear card holder on navy lanyard",
+      "description": "A navy fabric lanyard with an empty transparent ID holder. There is no card inside. The holder is intact and has a metal clip at the top.",
+      "category": "ID Card", "zone": "AB4", "locationDetail": "Second-floor lift lobby", "occurredAt": 1794002400000
+    },
+    {
+      "id": "F-earbuds-buds2", "type": "FOUND", "status": "OPEN",
+      "title": "ল্যাভেন্ডার Samsung Galaxy Buds2",
+      "description": "Samsung Galaxy Buds2 এর হালকা বেগুনি দুটি ওয়্যারলেস ইয়ারবাডস, লম্বা ডাঁটি নেই, নরম সিলিকন টিপ আছে। ডিম্বাকৃতি সাদা চার্জিং কেসের বাইরে পুদিনা-সবুজ সিলিকন কভার।",
+      "category": "Electronics", "zone": "Library", "locationDetail": "দ্বিতীয় তলার দলীয় পড়ার টেবিল", "occurredAt": 1794358200000
+    },
+    {
+      "id": "F-backpack-red", "type": "FOUND", "status": "OPEN",
+      "title": "Red backpack with mesh bottle pocket",
+      "description": "A solid bright red polyester backpack with two shoulder straps, a mesh bottle pocket, and blue zipper pulls. There is no reflective stripe on the front.",
+      "category": "Backpack", "zone": "Sports", "locationDetail": "Sports-ground pavilion seating", "occurredAt": 1794177000000
+    },
+    {
+      "id": "F-wallet-black", "type": "FOUND", "status": "OPEN",
+      "title": "Black leather wallet with red coin zipper",
+      "description": "Black leather bifold wallet. A red zipper closes the small coin pocket; the main body is black. A short fabric loop is frayed at the right edge.",
+      "category": "Wallet", "zone": "AB4", "locationDetail": "Third-floor corridor bench", "occurredAt": 1794000000000
+    },
+    {
+      "id": "F-keys-carremote", "type": "FOUND", "status": "OPEN",
+      "title": "Car remote and brass key on red strap",
+      "description": "One black car remote and one brass key attached to a red woven wrist strap. The remote has three buttons. There are not two silver door keys.",
+      "category": "Keys", "zone": "Library", "locationDetail": "Bicycle rack beside the entrance", "occurredAt": 1794350400000
+    },
+    {
+      "id": "F-id-black", "type": "FOUND", "status": "OPEN",
+      "title": "Student ID, kalo fita ar holud clip",
+      "description": "DIU student ID card ekta plain kalo lanyard e. Frosted plastic holder er uporer kone gol hole ache, ar chhoto holud clip diye fita lagano. Holder ta mota ar shokto.",
+      "category": "ID Card", "zone": "Canteen", "locationDetail": "Pani neyar counter er pasher table", "occurredAt": 1794266400000
+    },
+    {
+      "id": "F-earbuds-emptycase", "type": "FOUND", "status": "OPEN",
+      "title": "Empty AirPods Pro 2 charging case",
+      "description": "A white Apple AirPods Pro 2 charging case in a black silicone cover. Both earbud slots are empty; only the case was found. There is a loop on the cover's side.",
+      "category": "Electronics", "zone": "AB4", "locationDetail": "Computer-lab corridor windowsill", "occurredAt": 1794093000000
+    },
+    {
+      "id": "F-backpack-blue", "type": "FOUND", "status": "OPEN",
+      "title": "নীল-কালো ব্যাকপ্যাক, কমলা জিপের দড়ি",
+      "description": "গাঢ় নীল ও কালো দুই রঙের ব্যাকপ্যাক। ওপরের জিপারে কমলা ছোট দড়ি, পাশে বোতল রাখার জালের পকেট, আর সামনে লম্বা রুপালি প্রতিফলক ফিতা আছে।",
+      "category": "Backpack", "zone": "Sports", "locationDetail": "খেলার মাঠের প্যাভিলিয়নের বসার জায়গা", "occurredAt": 1794176400000
+    },
+    {
+      "id": "F-keys-bluefish", "type": "FOUND", "status": "OPEN",
+      "title": "তিনটি চাবি ও নীল মাছের ট্যাগ",
+      "description": "তিনটি রুপালি দরজার চাবি ডিম্বাকৃতি পিতলের রিংয়ে। রিংয়ে নীল প্লাস্টিকের মাছের ট্যাগ আছে, হলুদ হাঁসের চার্ম নেই।",
+      "category": "Keys", "zone": "Canteen", "locationDetail": "Courtyard wooden bench", "occurredAt": 1794087000000
+    },
+    {
+      "id": "F-wallet-brown", "type": "FOUND", "status": "OPEN",
+      "title": "Tan leather zip-around wallet",
+      "description": "A light brown, tan leather wallet with a zipper running around three edges. The zipper pull has a small woven loop, and the lower seam has two loose stitches. No snap button.",
+      "category": "Wallet", "zone": "Library", "locationDetail": "Ground-floor reading bench", "occurredAt": 1794262800000
+    },
+    {
+      "id": "F-id-orange-staff", "type": "FOUND", "status": "OPEN",
+      "title": "Staff ID with orange lanyard",
+      "description": "A staff identification card in a vertical white holder, on a bright orange fabric lanyard. The holder has no cracked corner and this is not a student ID.",
+      "category": "ID Card", "zone": "AB4", "locationDetail": "Second-floor lift lobby", "occurredAt": 1794004200000
+    },
+    {
+      "id": "F-earbuds-pro2", "type": "FOUND", "status": "OPEN",
+      "title": "White AirPods Pro 2 in black protective case",
+      "description": "Two white Apple AirPods Pro 2 wireless earbuds with short stems and silicone ear tips. Their white charging case is wrapped in a black rubber cover with a side loop.",
+      "category": "Electronics", "zone": "AB4", "locationDetail": "Computer-lab corridor windowsill", "occurredAt": 1794093600000
+    },
+    {
+      "id": "F-backpack-messenger", "type": "FOUND", "status": "OPEN",
+      "title": "Blue-black laptop shoulder bag",
+      "description": "A blue and black messenger bag with one long shoulder strap and a front flap. It has a laptop sleeve, but no pair of backpack shoulder straps or mesh side pocket.",
+      "category": "Backpack", "zone": "Sports", "locationDetail": "Sports-ground pavilion seating", "occurredAt": 1794175800000
+    },
+    {
+      "id": "F-keys-redstrap", "type": "FOUND", "status": "OPEN",
+      "title": "Two silver keys on red wrist strap",
+      "description": "Two silver metal door keys, one with a wide head and one with a narrow head, on a red woven wrist strap. There is a small plain steel ring and no electronic remote.",
+      "category": "Keys", "zone": "Library", "locationDetail": "Bicycle rack beside the entrance", "occurredAt": 1794351000000
+    },
+    {
+      "id": "F-wallet-cardholder", "type": "FOUND", "status": "OPEN",
+      "title": "Kalo hard card holder",
+      "description": "Kalo aluminium card holder, niche sliding lever diye card ber hoy. Eta bhaj kora chamrar wallet noy; coin pocket ba zipper nei.",
+      "category": "Wallet", "zone": "AB4", "locationDetail": "Lift lobby entrance bench", "occurredAt": 1794001800000
+    },
+    {
+      "id": "F-id-red", "type": "FOUND", "status": "OPEN",
+      "title": "লাল ফিতায় শিক্ষার্থী আইডি কার্ড",
+      "description": "শিক্ষার্থীর আইডি কার্ডটি উজ্জ্বল লাল কাপড়ের ফিতায় লাগানো, আর সাদা অস্বচ্ছ স্লিভে রাখা। হলুদ ক্লিপ বা শক্ত স্বচ্ছ হোল্ডার নেই।",
+      "category": "ID Card", "zone": "Canteen", "locationDetail": "Water-counter side table", "occurredAt": 1794267000000
+    },
+    {
+      "id": "F-earbuds-headphones", "type": "FOUND", "status": "OPEN",
+      "title": "Black Sony WH-CH520 headphones",
+      "description": "Black Sony WH-CH520 on-ear headphones with a full headband and two round ear cups. This is a single headset, not small wireless earbuds, and has no charging case.",
+      "category": "Electronics", "zone": "Library", "locationDetail": "Second-floor group-study table", "occurredAt": 1794357600000
+    },
+    {
+      "id": "F-backpack-olive-zip", "type": "FOUND", "status": "OPEN",
+      "title": "Shobuj canvas zip-top backpack",
+      "description": "Olive shobuj canvas backpack, shadharon zipper diye uporer mukh bondho hoy. Kalo plastic buckle ar kalo strap ache. Roll-top ba badami leather strap nei.",
+      "category": "Backpack", "zone": "Bus Terminal", "locationDetail": "Waiting shed bench", "occurredAt": 1794438600000
+    },
+    {
+      "id": "F-keys-padlock", "type": "FOUND", "status": "OPEN",
+      "title": "Single small padlock key",
+      "description": "One small silver padlock key with a solid yellow plastic head, on a round steel ring. There are no other keys and no animal charm.",
+      "category": "Keys", "zone": "Canteen", "locationDetail": "Courtyard wooden bench", "occurredAt": 1794085800000
+    }
+  ],
+  "cases": [
+    {
+      "id": "wallet-development", "family": "Wallet", "split": "development", "relevantFoundIds": ["F-wallet-black"],
+      "queries": [
+        {
+          "id": "Q-wallet-development-en", "language": "English",
+          "title": "Lost black wallet with a red zipper",
+          "description": "My black leather bifold wallet went missing. Only the coin-pocket zipper is red; the wallet body is black. The short fabric loop on the right edge is frayed.",
+          "category": "Wallet", "zone": "AB4", "locationDetail": "Third-floor corridor bench", "occurredAt": 1793997600000
+        },
+        {
+          "id": "Q-wallet-development-bn", "language": "Bangla",
+          "title": "লাল জিপারওয়ালা কালো মানিব্যাগ হারিয়েছে",
+          "description": "কালো চামড়ার দুই ভাঁজের মানিব্যাগ হারিয়েছি। শুধু খুচরা পয়সার পকেটের জিপারটি লাল, মানিব্যাগের গায়ের রং কালো। ডান পাশের ছোট কাপড়ের লুপের সুতা ছেঁড়া।",
+          "category": "Wallet", "zone": "AB4", "locationDetail": "তৃতীয় তলার করিডোরের বেঞ্চ", "occurredAt": 1793997600000
+        },
+        {
+          "id": "Q-wallet-development-bl", "language": "Banglish",
+          "title": "Kalo manibag, lal coin-pocket zipper",
+          "description": "Amar kalo chamrar dui bhaj er wallet hariye geche. Shudhu coin pocket er zipper lal, body kalo. Dan pasher chhoto kaporer loop er suta chhera.",
+          "category": "Wallet", "zone": "AB4", "locationDetail": "Tin tolar corridor bench", "occurredAt": 1793997600000
+        }
+      ]
+    },
+    {
+      "id": "wallet-holdout", "family": "Wallet", "split": "holdout", "relevantFoundIds": ["F-wallet-brown"],
+      "queries": [
+        {
+          "id": "Q-wallet-holdout-en", "language": "English",
+          "title": "Lost zip-around leather wallet, shade uncertain",
+          "description": "A leather wallet, probably light brown or tan; indoor lighting made the exact shade uncertain. A zipper runs around three edges, with a woven pull loop and two loose stitches at the bottom seam. No snap button.",
+          "category": "Wallet", "zone": "Library", "locationDetail": "Ground-floor reading bench", "occurredAt": 1794260100000
+        },
+        {
+          "id": "Q-wallet-holdout-bn", "language": "Bangla",
+          "title": "চারপাশে জিপারওয়ালা চামড়ার মানিব্যাগ",
+          "description": "সম্ভবত হালকা বাদামি বা ট্যান চামড়ার মানিব্যাগ, ঘরের আলোয় সঠিক রং বুঝিনি। তিন ধার ঘিরে জিপার, টানার জায়গায় বোনা কাপড়ের লুপ, নিচের সেলাইয়ে দুটি ঢিলা সুতা। চাপ দিয়ে আটকানোর বোতাম নেই।",
+          "category": "Wallet", "zone": "Library", "locationDetail": "নিচতলার পড়ার বেঞ্চ", "occurredAt": 1794260100000
+        },
+        {
+          "id": "Q-wallet-holdout-bl", "language": "Banglish",
+          "title": "Zip-around chamrar wallet, rong ta nishchit na",
+          "description": "Haluka badami ba tan chamrar manibag mone hoy, ghorer aloy rong ta nishchit bujhini. Tin dhar ghire zipper, tanar jaygay bona kaporer loop, nicher selaite dui ta dhila suta. Snap button nei.",
+          "category": "Wallet", "zone": "Library", "locationDetail": "Nichtolar porar bench", "occurredAt": 1794260100000
+        }
+      ]
+    },
+    {
+      "id": "id-development", "family": "ID Card", "split": "development", "relevantFoundIds": ["F-id-navy"],
+      "queries": [
+        {
+          "id": "Q-id-development-en", "language": "English",
+          "title": "Student ID on a navy fabric lanyard",
+          "description": "My DIU student ID is in a transparent plastic holder with a crack at the lower-left corner. It hangs from a dark navy cloth lanyard with a small white mark.",
+          "category": "ID Card", "zone": "AB4", "locationDetail": "Second-floor lift lobby", "occurredAt": 1794001800000
+        },
+        {
+          "id": "Q-id-development-bn", "language": "Bangla",
+          "title": "গাঢ় নীল ফিতায় আইডি কার্ড হারিয়েছি",
+          "description": "আমার DIU শিক্ষার্থী পরিচয়পত্র স্বচ্ছ প্লাস্টিকের হোল্ডারে ছিল, নিচের বাঁ কোণে ফাটল আছে। গাঢ় নীল কাপড়ের ফিতায় ঝোলানো, ফিতায় ছোট সাদা দাগ।",
+          "category": "ID Card", "zone": "AB4", "locationDetail": "দ্বিতীয় তলার লিফটের সামনে", "occurredAt": 1794001800000
+        },
+        {
+          "id": "Q-id-development-bl", "language": "Banglish",
+          "title": "Garo neel fitay student ID hariyechi",
+          "description": "Amar DIU student ID card transparent plastic holder e chhilo, nicher bam kone fatol ache. Garo navy kaporer lanyard e jholano, fitay chhoto shada dag.",
+          "category": "ID Card", "zone": "AB4", "locationDetail": "Ditiyo tolar lift er shamne", "occurredAt": 1794001800000
+        }
+      ]
+    },
+    {
+      "id": "id-holdout", "family": "ID Card", "split": "holdout", "relevantFoundIds": ["F-id-black"],
+      "queries": [
+        {
+          "id": "Q-id-holdout-en", "language": "English",
+          "title": "Student ID with black lanyard and yellow clip",
+          "description": "A DIU student ID in a thick frosted plastic holder. The holder has a round hole at its upper corner, with a small yellow clip attaching it to a plain black fabric lanyard.",
+          "category": "ID Card", "zone": "Canteen", "locationDetail": "Side table near the drinking-water counter", "occurredAt": 1794264000000
+        },
+        {
+          "id": "Q-id-holdout-bn", "language": "Bangla",
+          "title": "কালো ফিতা ও হলুদ ক্লিপের শিক্ষার্থী কার্ড",
+          "description": "DIU শিক্ষার্থী আইডি কার্ড মোটা ঘষা-কাচের মতো প্লাস্টিক হোল্ডারে ছিল। হোল্ডারের ওপরের কোণে গোল ছিদ্র, ছোট হলুদ ক্লিপ দিয়ে সাধারণ কালো কাপড়ের ফিতায় লাগানো।",
+          "category": "ID Card", "zone": "Canteen", "locationDetail": "পানির কাউন্টারের পাশের টেবিল", "occurredAt": 1794264000000
+        },
+        {
+          "id": "Q-id-holdout-bl", "language": "Banglish",
+          "title": "Kalo lanyard ar holud clip er student ID",
+          "description": "DIU student ID mota frosted plastic holder e chhilo. Holder er uporer kone gol hole, chhoto holud clip diye plain kalo kaporer fitay lagano.",
+          "category": "ID Card", "zone": "Canteen", "locationDetail": "Panir counter er pasher table", "occurredAt": 1794264000000
+        }
+      ]
+    },
+    {
+      "id": "keys-development", "family": "Keys", "split": "development", "relevantFoundIds": ["F-keys-duck"],
+      "queries": [
+        {
+          "id": "Q-keys-development-en", "language": "English",
+          "title": "Three silver keys with a yellow duck charm",
+          "description": "Three flat silver door keys on an oval brass ring. A yellow rubber duck charm hangs from the ring, with a small orange mark on its beak. There is no remote.",
+          "category": "Keys", "zone": "Canteen", "locationDetail": "Wooden bench in the courtyard", "occurredAt": 1794084600000
+        },
+        {
+          "id": "Q-keys-development-bn", "language": "Bangla",
+          "title": "হলুদ হাঁসের চার্মসহ তিনটি চাবি",
+          "description": "ডিম্বাকৃতি পিতলের রিংয়ে তিনটি চ্যাপ্টা রুপালি দরজার চাবি ছিল। হলুদ রবারের হাঁসের চার্ম ঝোলানো, ঠোঁটে ছোট কমলা দাগ। কোনো রিমোট নেই।",
+          "category": "Keys", "zone": "Canteen", "locationDetail": "উঠানের কাঠের বেঞ্চ", "occurredAt": 1794084600000
+        },
+        {
+          "id": "Q-keys-development-bl", "language": "Banglish",
+          "title": "Holud hash er charm shoho tin ta chabi",
+          "description": "Oval brass ring e tin ta flat rupali dorjar chabi chhilo. Holud rubber hash er charm jholano, thote chhoto komola dag. Kono remote nei.",
+          "category": "Keys", "zone": "Canteen", "locationDetail": "Courtyard er kath er bench", "occurredAt": 1794084600000
+        }
+      ]
+    },
+    {
+      "id": "keys-holdout", "family": "Keys", "split": "holdout", "relevantFoundIds": ["F-keys-redstrap"],
+      "queries": [
+        {
+          "id": "Q-keys-holdout-en", "language": "English",
+          "title": "Two door keys on a red woven wrist strap",
+          "description": "Two silver metal keys, one wide-headed and one narrow-headed, attached to a plain steel ring. The wrist strap is red woven fabric, not the keys. No electronic remote.",
+          "category": "Keys", "zone": "Library", "locationDetail": "Bicycle rack by the library entrance", "occurredAt": 1794347400000
+        },
+        {
+          "id": "Q-keys-holdout-bn", "language": "Bangla",
+          "title": "লাল কাপড়ের স্ট্র্যাপে দুটি দরজার চাবি",
+          "description": "দুটি রুপালি ধাতব চাবি, একটির মাথা চওড়া আর অন্যটির সরু, সাধারণ স্টিলের রিংয়ে ছিল। কবজির স্ট্র্যাপটি লাল বোনা কাপড়ের, চাবি লাল নয়। ইলেকট্রনিক রিমোট নেই।",
+          "category": "Keys", "zone": "Library", "locationDetail": "লাইব্রেরির প্রবেশপথের সাইকেল রাখার জায়গা", "occurredAt": 1794347400000
+        },
+        {
+          "id": "Q-keys-holdout-bl", "language": "Banglish",
+          "title": "Lal kaporer wrist strap e duita dorjar chabi",
+          "description": "Duita rupali metal chabi, ektar matha chowra ar onnotar shoru, plain steel ring e chhilo. Wrist strap ta lal bona kaporer, chabi lal noy. Electronic remote nei.",
+          "category": "Keys", "zone": "Library", "locationDetail": "Library entrance er cycle rack", "occurredAt": 1794347400000
+        }
+      ]
+    },
+    {
+      "id": "earbuds-development", "family": "Electronics", "split": "development", "relevantFoundIds": ["F-earbuds-pro2"],
+      "queries": [
+        {
+          "id": "Q-earbuds-development-en", "language": "English",
+          "title": "White AirPods Pro 2, black rubber case cover",
+          "description": "Lost both white Apple AirPods Pro 2 earbuds with short stems and soft silicone tips. The charging case is white underneath a black protective rubber cover with a side loop; the earbuds themselves are not black.",
+          "category": "Electronics", "zone": "AB4", "locationDetail": "Computer-lab corridor windowsill", "occurredAt": 1794090900000
+        },
+        {
+          "id": "Q-earbuds-development-bn", "language": "Bangla",
+          "title": "কালো কভারে সাদা AirPods Pro 2 হারিয়েছে",
+          "description": "ছোট ডাঁটি ও নরম সিলিকন টিপের দুটি সাদা Apple AirPods Pro 2 ইয়ারবাডস হারিয়েছি। সাদা চার্জিং কেসের ওপর কালো রবারের সুরক্ষা কভার, পাশে ছোট লুপ। ইয়ারবাডস নিজেরা কালো নয়।",
+          "category": "Electronics", "zone": "AB4", "locationDetail": "কম্পিউটার ল্যাবের করিডোরের জানালার ধারে", "occurredAt": 1794090900000
+        },
+        {
+          "id": "Q-earbuds-development-bl", "language": "Banglish",
+          "title": "Shada AirPods Pro 2, kalo rubber case cover",
+          "description": "Chhoto stem ar norom silicone tip er duita shada Apple AirPods Pro 2 earbuds hariyechi. Shada charging case er upor kalo rubber cover, pashe chhoto loop. Earbuds nijera kalo noy.",
+          "category": "Electronics", "zone": "AB4", "locationDetail": "Computer lab corridor er janalar dhar", "occurredAt": 1794090900000
+        }
+      ]
+    },
+    {
+      "id": "earbuds-holdout", "family": "Electronics", "split": "holdout", "relevantFoundIds": ["F-earbuds-buds2"],
+      "queries": [
+        {
+          "id": "Q-earbuds-holdout-en", "language": "English",
+          "title": "Lavender Galaxy Buds2 in mint-green case cover",
+          "description": "My Samsung Galaxy Buds2 are pale lavender, stemless wireless earbuds with silicone tips. Their oval charging case is white, with a mint-green silicone cover outside. Both earbuds were in the case.",
+          "category": "Electronics", "zone": "Library", "locationDetail": "Second-floor group-study table", "occurredAt": 1794356400000
+        },
+        {
+          "id": "Q-earbuds-holdout-bn", "language": "Bangla",
+          "title": "সবুজ কভারে হালকা বেগুনি Galaxy Buds2",
+          "description": "আমার Samsung Galaxy Buds2 হালকা বেগুনি, ডাঁটিবিহীন ওয়্যারলেস ইয়ারবাডস, সিলিকন টিপ আছে। ডিম্বাকৃতি চার্জিং কেস সাদা, বাইরে পুদিনা-সবুজ সিলিকন কভার। দুটি ইয়ারবাডসই কেসে ছিল।",
+          "category": "Electronics", "zone": "Library", "locationDetail": "দ্বিতীয় তলার দলীয় পড়ার টেবিল", "occurredAt": 1794356400000
+        },
+        {
+          "id": "Q-earbuds-holdout-bl", "language": "Banglish",
+          "title": "Haluka beguni Galaxy Buds2, mint-green cover",
+          "description": "Amar Samsung Galaxy Buds2 haluka beguni rong er stem chara wireless earbuds, silicone tip ache. Oval charging case shada, baire mint-green silicone cover. Duita earbuds i case e chhilo.",
+          "category": "Electronics", "zone": "Library", "locationDetail": "Ditiyo tolar group study table", "occurredAt": 1794356400000
+        }
+      ]
+    },
+    {
+      "id": "backpack-development", "family": "Backpack", "split": "development", "relevantFoundIds": ["F-backpack-blue"],
+      "queries": [
+        {
+          "id": "Q-backpack-development-en", "language": "English",
+          "title": "Multicolor navy-and-black backpack",
+          "description": "A dark blue and black backpack with an orange cord on the top zipper. There is a mesh bottle pocket on the side and a long silver reflective strip on the front. It has two shoulder straps.",
+          "category": "Backpack", "zone": "Sports", "locationDetail": "Sports-ground pavilion seating", "occurredAt": 1794173700000
+        },
+        {
+          "id": "Q-backpack-development-bn", "language": "Bangla",
+          "title": "নীল-কালো বহু রঙের ব্যাকপ্যাক হারিয়েছি",
+          "description": "গাঢ় নীল আর কালো ব্যাকপ্যাক, ওপরের জিপারে কমলা দড়ি ছিল। পাশে বোতল রাখার জালের পকেট, সামনে লম্বা রুপালি প্রতিফলক ফিতা। পিঠে নেওয়ার দুটি স্ট্র্যাপ আছে।",
+          "category": "Backpack", "zone": "Sports", "locationDetail": "খেলার মাঠের প্যাভিলিয়নের বসার জায়গা", "occurredAt": 1794173700000
+        },
+        {
+          "id": "Q-backpack-development-bl", "language": "Banglish",
+          "title": "Neel-kalo multicolor backpack hariyechi",
+          "description": "Garo neel ar kalo backpack, uporer zipper e komola dori chhilo. Pashe botol rakhar mesh pocket, shamne lomba rupali reflective fita. Pithe neyar duita strap ache.",
+          "category": "Backpack", "zone": "Sports", "locationDetail": "Math er pavilion er boshar jayga", "occurredAt": 1794173700000
+        }
+      ]
+    },
+    {
+      "id": "backpack-holdout", "family": "Backpack", "split": "holdout", "relevantFoundIds": ["F-backpack-olive"],
+      "queries": [
+        {
+          "id": "Q-backpack-holdout-en", "language": "English",
+          "title": "Olive roll-top backpack with brown leather straps",
+          "description": "An olive-green canvas backpack whose top rolls down to close. Brown leather straps fasten with brass buckles, and a small cream fabric patch is on the front. It has two shoulder straps.",
+          "category": "Backpack", "zone": "Bus Terminal", "locationDetail": "Long bench in the waiting shed", "occurredAt": 1794436500000
+        },
+        {
+          "id": "Q-backpack-holdout-bn", "language": "Bangla",
+          "title": "বাদামি স্ট্র্যাপের জলপাই-সবুজ রোল-টপ ব্যাগ",
+          "description": "জলপাই-সবুজ ক্যানভাসের ব্যাকপ্যাক, ওপরের মুখ গুটিয়ে বন্ধ হয়। বাদামি চামড়ার স্ট্র্যাপে পিতলের বাকল, সামনে ছোট ক্রিম রঙের কাপড়ের প্যাচ। পিঠে নেওয়ার দুটি স্ট্র্যাপ আছে।",
+          "category": "Backpack", "zone": "Bus Terminal", "locationDetail": "অপেক্ষার ছাউনির লম্বা বেঞ্চ", "occurredAt": 1794436500000
+        },
+        {
+          "id": "Q-backpack-holdout-bl", "language": "Banglish",
+          "title": "Shobuj ar badami roll-top backpack",
+          "description": "Olive shobuj canvas backpack, uporer mukh guriye bondho hoy. Badami chamrar strap e brass buckle, shamne chhoto cream kaporer patch. Pithe neyar duita shoulder strap ache.",
+          "category": "Backpack", "zone": "Bus Terminal", "locationDetail": "Waiting shed er lomba bench", "occurredAt": 1794436500000
+        }
+      ]
+    },
+    {
+      "id": "wallet-no-match-development", "family": "Wallet", "split": "development", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-wallet-no-match-development", "language": "English",
+          "title": "Green canvas tri-fold wallet",
+          "description": "A bright green canvas wallet that folds into three panels and closes with velcro. It has a square grey fabric tab and no zipper; the body is definitely green, not black leather.",
+          "category": "Wallet", "zone": "AB4", "locationDetail": "Third-floor corridor bench", "occurredAt": 1793998800000
+        }
+      ]
+    },
+    {
+      "id": "wallet-no-match-holdout", "family": "Wallet", "split": "holdout", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-wallet-no-match-holdout", "language": "Banglish",
+          "title": "Garo neel lomba clutch wallet",
+          "description": "Garo neel synthetic leather er lomba clutch wallet hariyechi. Rupali metal clasp diye bondho hoy, baire quilted diamond selaai. Eta badami zip-around manibag noy.",
+          "category": "Wallet", "zone": "Library", "locationDetail": "Nichtolar porar bench", "occurredAt": 1794261000000
+        }
+      ]
+    },
+    {
+      "id": "id-no-match-development", "family": "ID Card", "split": "development", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-id-no-match-development", "language": "Bangla",
+          "title": "সবুজ ফিতার শিক্ষার্থী পরিচয়পত্র",
+          "description": "শিক্ষার্থী আইডি কার্ড সবুজ বোনা কাপড়ের ফিতায় ছিল। অনুভূমিক স্বচ্ছ হোল্ডারের ওপরের ক্লিপ ভাঙা, নিচের কোণ অক্ষত। ফিতাটি নিশ্চিত সবুজ, নীল নয়।",
+          "category": "ID Card", "zone": "AB4", "locationDetail": "দ্বিতীয় তলার লিফটের সামনে", "occurredAt": 1794003000000
+        }
+      ]
+    },
+    {
+      "id": "id-no-match-holdout", "family": "ID Card", "split": "holdout", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-id-no-match-holdout", "language": "English",
+          "title": "Temporary paper visitor pass on red cord",
+          "description": "A temporary paper visitor ID pass hanging from a thin red cord, without any plastic holder. The paper has a folded upper edge. It is a visitor pass, not a student card on a fabric lanyard.",
+          "category": "ID Card", "zone": "Canteen", "locationDetail": "Side table near the drinking-water counter", "occurredAt": 1794265200000
+        }
+      ]
+    },
+    {
+      "id": "keys-no-match-development", "family": "Keys", "split": "development", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-keys-no-match-development", "language": "Banglish",
+          "title": "Char ta brass chabi ar shobuj bottle opener",
+          "description": "Char ta pital rong er dorjar chabi ekta gol ring e hariyechi. Shobuj metal bottle-opener tag ache. Kono hash ba mach er charm nei, ar chabi char ta, tin ta noy.",
+          "category": "Keys", "zone": "Canteen", "locationDetail": "Courtyard er kath er bench", "occurredAt": 1794085200000
+        }
+      ]
+    },
+    {
+      "id": "keys-no-match-holdout", "family": "Keys", "split": "holdout", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-keys-no-match-holdout", "language": "Bangla",
+          "title": "কালো মাথার মোটরবাইকের একটি চাবি",
+          "description": "একটি মোটরবাইকের চাবি, মাথা কালো মোটা প্লাস্টিকের, সঙ্গে সাদা ছোট হেলমেটের চার্ম। লাল কাপড়ের স্ট্র্যাপ বা গাড়ির রিমোট নেই।",
+          "category": "Keys", "zone": "Library", "locationDetail": "প্রবেশপথের সাইকেল রাখার জায়গা", "occurredAt": 1794348600000
+        }
+      ]
+    },
+    {
+      "id": "earbuds-no-match-development", "family": "Electronics", "split": "development", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-earbuds-no-match-development", "language": "English",
+          "title": "Black Redmi Buds 4 Lite wireless earbuds",
+          "description": "Two matte-black Redmi Buds 4 Lite earbuds with long stems, hard earpieces, and no silicone tips. Their hinged charging box is also black. These are not white Apple AirPods.",
+          "category": "Electronics", "zone": "AB4", "locationDetail": "Computer-lab corridor windowsill", "occurredAt": 1794092100000
+        }
+      ]
+    },
+    {
+      "id": "earbuds-no-match-holdout", "family": "Electronics", "split": "holdout", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-earbuds-no-match-holdout", "language": "Banglish",
+          "title": "Bronze Samsung Galaxy Buds Live",
+          "description": "Amar bronze Samsung Galaxy Buds Live hariyechi. Duita bean-shape wireless earbuds, stem ba rubber ear tip nei. Bronze kidney-shape charging case e chhilo; eta lavender Galaxy Buds2 noy.",
+          "category": "Electronics", "zone": "Library", "locationDetail": "Ditiyo tolar group study table", "occurredAt": 1794357000000
+        }
+      ]
+    },
+    {
+      "id": "backpack-no-match-development", "family": "Backpack", "split": "development", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-backpack-no-match-development", "language": "Bangla",
+          "title": "দুটি সাদা দাগের বেগুনি ব্যাকপ্যাক",
+          "description": "হালকা বেগুনি নাইলনের ব্যাকপ্যাক, সামনে দুটি সাদা অনুভূমিক দাগ ও ছোট জিপার পকেট। পাশে জালের বোতল-পকেট নেই। ব্যাগটি এক রঙের বেগুনি, নীল-কালো নয়।",
+          "category": "Backpack", "zone": "Sports", "locationDetail": "খেলার মাঠের প্যাভিলিয়নের বসার জায়গা", "occurredAt": 1794174900000
+        }
+      ]
+    },
+    {
+      "id": "backpack-no-match-holdout", "family": "Backpack", "split": "holdout", "relevantFoundIds": [],
+      "queries": [
+        {
+          "id": "Q-backpack-no-match-holdout", "language": "English",
+          "title": "Bright yellow waterproof hiking backpack",
+          "description": "A definitely yellow waterproof hiking backpack with a roll-down top, black webbing straps, and a chest buckle. It is coated nylon, not olive canvas, and has no brown leather straps or cream patch.",
+          "category": "Backpack", "zone": "Bus Terminal", "locationDetail": "Long bench in the waiting shed", "occurredAt": 1794437700000
+        }
+      ]
+    }
+  ]
+}

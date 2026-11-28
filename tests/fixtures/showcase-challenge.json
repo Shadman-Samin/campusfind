@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "notes": [
+    "Small second-look challenge, recorded after the scoring and alert policy were fixed. The two sides were drafted in separate AI writing contexts from physical-object briefs, without access to the other side's text. This is not a study of campus users.",
+    "Four present objects, four absent objects, ten open candidates. Includes different languages, absent accessories, near misses, delayed times, missing metadata and a mistaken zone. Empty strings and 0 mean not specified. IDs and labels are never matching inputs."
+  ],
+  "found": [
+    {"id":"F01","type":"FOUND","status":"OPEN","title":"Folded umbrella at the transport bay","description":"It's small, with a hooked wooden handle and a patched canopy that's mostly blue with two yellow panels.","category":"Accessories","zone":"Transport / Bus","locationDetail":"Bay bench","occurredAt":1795586400000},
+    {"id":"F02","type":"FOUND","status":"OPEN","title":"Forest green panir bottle","description":"Gym-er entrance-e paoa bottle-tay grey screw cap ar nicher dike chander moto ekta sticker ache.","category":"Accessories","zone":"","locationDetail":"Gym entrance","occurredAt":1795593600000},
+    {"id":"F03","type":"FOUND","status":"OPEN","title":"Grey cloth pen case","description":"The case has an orange zip pull and was on a reading table on the quiet floor.","category":"Accessories","zone":"Central Library","locationDetail":"Quiet floor","occurredAt":1795669200000},
+    {"id":"F04","type":"FOUND","status":"OPEN","title":"Navy glasses sleeve","description":"The soft sleeve in the study room was empty, with no glasses inside.","category":"Accessories","zone":"AB4","locationDetail":"Study room","occurredAt":1795582800000},
+    {"id":"F05","type":"FOUND","status":"OPEN","title":"Black cordless mouse","description":"The mouse on the lab bench has a bright blue scroll wheel, but there was no USB receiver with it.","category":"Electronics","zone":"Innovation Lab","locationDetail":"Lab bench","occurredAt":1795590000000},
+    {"id":"F06","type":"FOUND","status":"OPEN","title":"Red wireless earbuds","description":"Both buds were in their white charging case in the cafeteria.","category":"Electronics","zone":"Cafeteria","locationDetail":"","occurredAt":1795590000000},
+    {"id":"F07","type":"FOUND","status":"OPEN","title":"বেগুনি ক্যানভাসের ব্যাকপ্যাক","description":"ব্যাগটার গায়ে একটা সবুজ পাতার ছাপ আছে।","category":"Backpack","zone":"Central Library","locationDetail":"","occurredAt":1795586400000},
+    {"id":"F08","type":"FOUND","status":"OPEN","title":"Silver key near the buses","description":"It has a plain red tag attached.","category":"Keys","zone":"Transport / Bus","locationDetail":"","occurredAt":1795586400000},
+    {"id":"F09","type":"FOUND","status":"OPEN","title":"Dark green water bottle from the canteen","description":"It has a white cap and a large mountain graphic, with no moon marking.","category":"Accessories","zone":"Cafeteria","locationDetail":"Counter","occurredAt":1795582800000},
+    {"id":"F10","type":"FOUND","status":"OPEN","title":"কালো হাতলের নীল ছাতা","description":"হাতলটা সোজা আর ছাতার কাপড়টা আগাগোড়া একই নীল রঙের।","category":"Accessories","zone":"Transport / Bus","locationDetail":"","occurredAt":1795586400000}
+  ],
+  "cases": [
+    {"id":"case-A","family":"Bottle","split":"holdout","relevantFoundIds":["F02"],"queries":[{"id":"Q-A","language":"English","title":"Lost my dark green water bottle","description":"I might have left it at the gym after my workout. It has a crescent sticker and a grey screw-on lid.","category":"","zone":"","locationDetail":"","occurredAt":0}]},
+    {"id":"case-B","family":"Umbrella","split":"holdout","relevantFoundIds":["F01"],"queries":[{"id":"Q-B","language":"Banglish","title":"Chhoto chhata hariye geche","description":"Bus theke neme kheyal holo chhatata nei. Duita nil panel-er jaygay holud kapor lagano, ar kather handle-ta hook-er moto banka.","category":"Accessories","zone":"Transport / Bus","locationDetail":"","occurredAt":0}]},
+    {"id":"case-C","family":"Mouse","split":"holdout","relevantFoundIds":["F05"],"queries":[{"id":"Q-C","language":"Bangla","title":"কালো ওয়্যারলেস মাউস","description":"ল্যাবের সময় খেয়াল করলাম মাউসটা নেই। স্ক্রল হুইলটা কোবাল্ট নীল, সঙ্গে কোনো ডঙ্গল ছিল না।","category":"Electronics","zone":"AB4","locationDetail":"","occurredAt":1795586400000}]},
+    {"id":"case-D","family":"Pouch","split":"holdout","relevantFoundIds":["F03"],"queries":[{"id":"Q-D","language":"English","title":"Grey pencil pouch","description":"I think I left it in the library. The zip has an orange pull.","category":"Accessories","zone":"Central Library","locationDetail":"","occurredAt":1795561200000}]},
+    {"id":"case-E","family":"Earphones","split":"holdout","relevantFoundIds":[],"queries":[{"id":"Q-E","language":"Bangla","title":"লাল ইয়ারফোন হারিয়েছি","description":"সাদামাটা তারওয়ালা ইয়ারফোন, কোনো নকশা নেই। তারের মাথায় রুপালি জ্যাক।","category":"Electronics","zone":"Cafeteria","locationDetail":"","occurredAt":1795586400000}]},
+    {"id":"case-F","family":"Bag","split":"holdout","relevantFoundIds":[],"queries":[{"id":"Q-F","language":"English","title":"Missing purple canvas bag","description":"It has a white star on it. I can't remember where I last had it.","category":"Backpack","zone":"","locationDetail":"","occurredAt":0}]},
+    {"id":"case-G","family":"Glasses","split":"holdout","relevantFoundIds":[],"queries":[{"id":"Q-G","language":"Banglish","title":"Purono sunglasses pachchhi na","description":"Navy blue norom cover-ta ekhono amar kachhei ache. Shudhu choshmata nei.","category":"Accessories","zone":"AB4","locationDetail":"","occurredAt":0}]},
+    {"id":"case-H","family":"Keys","split":"holdout","relevantFoundIds":[],"queries":[{"id":"Q-H","language":"English","title":"Lost brass key","description":"It's a single short key with a little rubber panda hanging from it.","category":"Keys","zone":"Transport / Bus","locationDetail":"","occurredAt":1795582800000}]}
+  ]
+}

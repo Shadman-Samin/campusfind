@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:production
+      - name: Check the frozen lexical benchmark and showcase challenge
+        run: |
+          npm run eval:matching -- --provider lexical --out "$RUNNER_TEMP/frozen-lexical.json"
+          npm run eval:matching -- --provider lexical --challenge tests/fixtures/showcase-challenge.json --out "$RUNNER_TEMP/challenge-lexical.json"
+      - name: Prepare isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/campusfind-browser-tools" --no-save --package-lock=false --ignore-scripts --no-audit playwright@1.65.1
+          node "$RUNNER_TEMP/campusfind-browser-tools/node_modules/playwright/cli.js" install --with-deps firefox
+      - name: Verify desktop and mobile recovery in Firefox
+        env:
+          NODE_PATH: ${{ runner.temp }}/campusfind-browser-tools/node_modules
+        run: npm run test:browser
