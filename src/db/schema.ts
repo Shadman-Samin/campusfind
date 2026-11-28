@@ -20,7 +20,9 @@ export const items = sqliteTable("items", {
   type: text("type").notNull(), // "LOST" | "FOUND"
   category: text("category").notNull(),
   zone: text("zone").notNull(),
+  // Legacy storage retained only for additive migration/backfill compatibility.
   locationDetail: text("location_detail").notNull().default(""),
+  privateLocationDetail: text("private_location_detail").notNull().default(""),
   description: text("description").notNull(),
   privateVerificationDetail: text("private_verification_detail").notNull().default(""),
   verifyPrompt: text("verify_prompt").notNull().default(""),
@@ -98,7 +100,121 @@ export const notifications = sqliteTable("notifications", {
   createdAt: integer("created_at").notNull(),
 });
 
+export const notificationPreferences = sqliteTable("notification_preferences", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventType: text("event_type").notNull(),
+  inApp: integer("in_app", { mode: "boolean" }).notNull().default(true),
+  email: integer("email", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (table) => [primaryKey({ columns: [table.userId, table.eventType] })]);
+
+export const notificationEvents = sqliteTable("notification_events", {
+  id: text("id").primaryKey(),
+  recipientId: text("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventType: text("event_type").notNull(),
+  aggregateType: text("aggregate_type").notNull(),
+  aggregateId: text("aggregate_id").notNull(),
+  dedupeKey: text("dedupe_key").notNull(),
+  payloadJson: text("payload_json").notNull(),
+  notificationId: text("notification_id"),
+  createdAt: integer("created_at").notNull(),
+}, (table) => [uniqueIndex("notification_events_recipient_dedupe").on(table.recipientId, table.dedupeKey)]);
+
+export const savedSearches = sqliteTable("saved_searches", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  queryJson: text("query_json").notNull(),
+  queryHash: text("query_hash").notNull(),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (table) => [uniqueIndex("saved_searches_user_hash").on(table.userId, table.queryHash)]);
+
+export const watchlists = sqliteTable("watchlists", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  itemId: text("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (table) => [uniqueIndex("watchlists_user_item").on(table.userId, table.itemId)]);
+
+export const auditEvents = sqliteTable("audit_events", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").references(() => users.id),
+  eventType: text("event_type").notNull(),
+  aggregateType: text("aggregate_type").notNull(),
+  aggregateId: text("aggregate_id").notNull(),
+  previousState: text("previous_state"),
+  nextState: text("next_state"),
+  metadataJson: text("metadata_json").notNull().default("{}"),
+  requestId: text("request_id"),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const custodyRecords = sqliteTable("custody_records", {
+  itemId: text("item_id").primaryKey().references(() => items.id, { onDelete: "cascade" }),
+  state: text("state").notNull().default("REPORTER_HELD"),
+  deskLocation: text("desk_location").notNull().default(""),
+  assignedStaffId: text("assigned_staff_id").references(() => users.id),
+  version: integer("version").notNull().default(0),
+  requestedAt: integer("requested_at"),
+  receivedAt: integer("received_at"),
+  readyAt: integer("ready_at"),
+  releasedAt: integer("released_at"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+export const custodyEvents = sqliteTable("custody_events", {
+  id: text("id").primaryKey(),
+  itemId: text("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  actorId: text("actor_id").notNull().references(() => users.id),
+  previousState: text("previous_state").notNull(),
+  nextState: text("next_state").notNull(),
+  deskLocation: text("desk_location").notNull().default(""),
+  note: text("note").notNull().default(""),
+  idempotencyKey: text("idempotency_key").notNull(),
+  createdAt: integer("created_at").notNull(),
+}, (table) => [uniqueIndex("custody_events_item_idempotency").on(table.itemId, table.idempotencyKey)]);
+
+export const scheduledJobs = sqliteTable("scheduled_jobs", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  dedupeKey: text("dedupe_key").notNull(),
+  payloadJson: text("payload_json").notNull().default("{}"),
+  status: text("status").notNull().default("PENDING"),
+  runAt: integer("run_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  leaseUntil: integer("lease_until"),
+  workerId: text("worker_id"),
+  lastError: text("last_error"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (table) => [uniqueIndex("scheduled_jobs_dedupe").on(table.kind, table.dedupeKey)]);
+
+export const imageIndexes = sqliteTable("image_indexes", {
+  itemId: text("item_id").primaryKey().references(() => items.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  version: text("version").notNull(),
+  status: text("status").notNull(),
+  fingerprint: text("fingerprint"),
+  vectorJson: text("vector_json"),
+  error: text("error"),
+  updatedAt: integer("updated_at").notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Item = typeof items.$inferSelect;
 export type MatchRow = typeof matches.$inferSelect;
 export type Claim = typeof claims.$inferSelect;
+export type NotificationEvent = typeof notificationEvents.$inferSelect;
+export type SavedSearch = typeof savedSearches.$inferSelect;
+export type Watchlist = typeof watchlists.$inferSelect;
+export type AuditEvent = typeof auditEvents.$inferSelect;
+export type CustodyRecord = typeof custodyRecords.$inferSelect;
+export type CustodyEvent = typeof custodyEvents.$inferSelect;
+export type ScheduledJob = typeof scheduledJobs.$inferSelect;
+export type ImageIndex = typeof imageIndexes.$inferSelect;

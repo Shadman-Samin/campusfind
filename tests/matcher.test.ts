@@ -74,6 +74,77 @@ test("metadata alone cannot create lexical fallback suggestions", () => {
   assert.equal(result.score, 0);
 });
 
+test("specific details beat generic overlap when colors belong to different parts", () => {
+  const query = item("Wallet", "Black body with a red zipper");
+  const matching = item("Wallet", "Black body with a red zipper");
+  const swapped = item("Wallet", "Red body with a black zipper");
+  const matchingResult = computeMatch(query, matching);
+  const swappedResult = computeMatch(query, swapped);
+  assert.ok(matchingResult.score >= 55);
+  assert.ok(matchingResult.score > swappedResult.score, `${matchingResult.score} should beat ${swappedResult.score}`);
+});
+
+test("metadata cannot publish a weak same-category lookalike", () => {
+  const query = item("Lost earphones", "Red wired earphones, plain with a silver jack");
+  const candidate = item("Red wireless earbuds", "Both buds are in a white charging case", null);
+  const result = computeMatch(query, candidate);
+  assert.ok(result.score < 55, `weak lookalike scored ${result.score}`);
+});
+
+test("several shared public details can publish a full text match without metadata", () => {
+  const query = {
+    ...item("Lost bottle", "Dark green water bottle with a crescent sticker and grey screw-on lid"),
+    category: "",
+    zone: "",
+    occurredAt: 0,
+  };
+  const candidate = {
+    ...item("Forest green water bottle", "Grey screw cap and a crescent sticker"),
+    category: "",
+    zone: "",
+    occurredAt: 0,
+  };
+  assert.ok(computeMatch(query, candidate).score >= 55);
+});
+
+test("cross-lingual closure and marking synonyms survive sparse metadata", () => {
+  const query = {
+    ...item("Lost bottle", "Dark green water bottle with a crescent sticker and grey screw-on lid"),
+    category: "",
+    zone: "",
+    occurredAt: 0,
+  };
+  const candidate = {
+    ...item("Forest green bottle", "A grey screw cap and a moon-like sticker are on it"),
+    category: "",
+    zone: "",
+    occurredAt: 0,
+  };
+  assert.ok(computeMatch(query, candidate).score >= 55);
+  assert.equal(
+    computeMatch(query, { ...candidate, description: "A grey screw cap and no moon marking" }).score,
+    0,
+  );
+});
+
+test("different materials suppress a same-place key lookalike", () => {
+  const query = item("Lost brass key", "A short key with a rubber panda");
+  const candidate = item("Silver key", "A plain red tag is attached", null);
+  assert.equal(computeMatch(query, candidate).score, 0);
+});
+
+test("a shared distinctive public detail can support an alert", () => {
+  const query = item("Lost mouse", "Black cordless mouse with a cobalt blue scroll wheel");
+  const candidate = item("Black mouse", "Bright blue scroll wheel on the mouse", null);
+  assert.equal(computeMatch(query, candidate).alertEvidence, true);
+});
+
+test("cross-language part evidence can support an alert without matching sentences", () => {
+  const query = item("Lost umbrella", "নীল প্যানেলের পাশে হলুদ কাপড়ের অংশ আছে");
+  const candidate = item("Folded umbrella", "Mostly blue with two yellow panels");
+  assert.equal(computeMatch(query, candidate).alertEvidence, true);
+});
+
 test("invalid stored or supplied embeddings fall back to lexical matching", () => {
   for (const invalid of [[], [0, 0], [NaN, 1], [Infinity, 0], ["bad", 1], [null, 0]]) {
     assert.equal(parseEmbedding({ ...item("Black wallet"), embedding: invalid as number[] }), null);
@@ -135,9 +206,9 @@ test("comparison fields pair the full public originals, preserving missing value
     { key: "title", state: "different", lost: "Folding wallet", found: "Leather wallet" },
     { key: "description", state: "missing", lost: description, found: null },
     { key: "category", state: "shared", lost: "Wallet", found: "Wallet" },
-    { key: "zone", state: "different", lost: "AB4", found: "Annex" },
-    { key: "locationDetail", state: "missing", lost: null, found: "Window seat" },
-    { key: "occurredAt", state: "missing", lost: null, found: time },
+     { key: "zone", state: "different", lost: "AB4", found: "Annex" },
+     { key: "locationDetail", state: "missing", lost: null, found: "Window seat" },
+     { key: "occurredAt", state: "missing", lost: null, found: time },
   ]);
   assert.deepEqual(evidence.sharedKinds, ["wallet"]);
   assert.doesNotMatch(JSON.stringify(evidence), /owner-only note|original-photo|public-derivative/);

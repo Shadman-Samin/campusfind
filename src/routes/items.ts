@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, getTableColumns, gte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, ne, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -11,12 +11,15 @@ import { cleanupUploadedImage, processUploadedImage } from "../services/media";
 import { sendAlertEmail } from "../services/email";
 import { assertReportEditable, disposeOldMedia, isReportEditable, prepareEditMedia, reconcileMatchesForItem, reportEditDeadline } from "../services/report-edit";
 import { config } from "../config";
+import { can } from "../domain/authorization";
+import { privateLocation } from "../services/location";
+import { evaluateWatchersForReport } from "../services/watchlists";
 
 export const itemRoutes = new Hono();
 
 const jpegPrefix = "data:image/jpeg;base64,";
 // Don't pull the private original or an inline JPEG for each listing into the application.
-const { privateImageUrl: _original, ...columns } = getTableColumns(items);
+const { privateImageUrl: _original, privateLocationDetail: _exactLocation, ...columns } = getTableColumns(items);
 const reportColumns = { ...columns, publicImageUrl: sql<string | null>`CASE WHEN ${items.publicImageUrl} LIKE 'data:image/jpeg;base64,%' THEN ${jpegPrefix} ELSE ${items.publicImageUrl} END` };
 const CAMPUS_UTC_OFFSET = "+06:00";
 const visualMap: Record<string, string> = {
@@ -62,14 +65,14 @@ async function readReport(c: Context, previous?: typeof items.$inferSelect) {
   const occurredAt = raw === undefined || (typeof raw === "string" && !raw.trim()) ? 0 : parseCampusDateTime(raw);
   if (occurredAt === null) throw new HTTPException(400, { message: "Enter a valid occurrence date and time." });
   const parsed = publicFields.safeParse(previous ? {
-    type: previous.type, title: previous.title, description: previous.description, category: previous.category,
-    zone: previous.zone, locationDetail: previous.locationDetail, ...body,
-  } : body);
+     type: previous.type, title: previous.title, description: previous.description, category: previous.category,
+     zone: previous.zone, locationDetail: previous.privateLocationDetail || previous.locationDetail, ...body,
+   } : body);
   return { body, multipart, occurredAt, fields: parsed.success ? parsed.data : null };
 }
 
-function publicLocation(item: { zone: string; locationDetail: string }): string {
-  return [item.zone.trim(), item.locationDetail.trim()].filter(Boolean).join(" · ") || "Location not specified";
+function publicLocation(item: { zone: string; locationDetail?: string }): string {
+  return [item.zone.trim(), item.locationDetail?.trim() || ""].filter(Boolean).join(" · ") || "Location not specified";
 }
 
 function publicThumbnail(item: Pick<typeof items.$inferSelect, "id" | "publicImageUrl" | "updatedAt">) {
@@ -78,8 +81,15 @@ function publicThumbnail(item: Pick<typeof items.$inferSelect, "id" | "publicIma
     : item.publicImageUrl;
 }
 
-function sanitizePublicItem(item: Omit<typeof items.$inferSelect, "privateImageUrl">, viewerId?: string | null, viewerRole?: string) {
+type PublicItemRow = Omit<typeof items.$inferSelect, "privateImageUrl" | "locationDetail" | "privateLocationDetail">
+  & Partial<Pick<typeof items.$inferSelect, "locationDetail" | "privateLocationDetail">>;
+
+function sanitizePublicItem(item: PublicItemRow, viewerId?: string | null, viewerRole?: string) {
   const canSeePrivate = Boolean(viewerId && (viewerId === item.userId || viewerRole === "staff"));
+  const exact = canSeePrivate ? (item.locationDetail || item.privateLocationDetail || "").trim() : "";
+  const visibleLocation: { zone: string; locationDetail?: string } = canSeePrivate
+    ? { zone: item.zone, locationDetail: exact }
+    : { zone: item.zone };
   return {
     id: item.id,
     userId: item.userId,
@@ -87,8 +97,7 @@ function sanitizePublicItem(item: Omit<typeof items.$inferSelect, "privateImageU
     type: item.type,
     category: item.category,
     zone: item.zone,
-    locationDetail: item.locationDetail,
-    location: publicLocation(item),
+    location: publicLocation(visibleLocation),
     description: item.description,
     verifyPrompt:
       item.verifyPrompt || "Provide a private identifying detail that only the true owner would know.",
@@ -101,7 +110,10 @@ function sanitizePublicItem(item: Omit<typeof items.$inferSelect, "privateImageU
     occurredAt: item.occurredAt,
     createdAt: item.createdAt,
     // Private verification answer is ONLY visible to the poster or campus staff
-    ...(canSeePrivate ? { privateVerificationDetail: item.privateVerificationDetail } : {}),
+     ...(canSeePrivate ? {
+       privateVerificationDetail: item.privateVerificationDetail,
+       ...(exact ? { locationDetail: exact } : {}),
+     } : {}),
   };
 }
 
@@ -111,13 +123,14 @@ itemRoutes.get("/", async (c) => {
   const type = c.req.query("type") || "ALL";
   const category = c.req.query("category") || "ALL";
   const zone = c.req.query("zone") || "ALL";
+  const sort = c.req.query("sort") === "oldest" ? "oldest" : "newest";
   const user = await getSessionUser(c);
 
   const filtered = await db.select(reportColumns).from(items).where(and(
     type === "ALL" ? undefined : eq(items.type, type),
     category === "ALL" ? undefined : eq(items.category, category),
     zone === "ALL" ? undefined : eq(items.zone, zone),
-  )).orderBy(desc(items.createdAt));
+  )).orderBy(sort === "oldest" ? asc(items.createdAt) : desc(items.createdAt));
 
   if (q) {
     let embedding: ReturnType<typeof getEmbedding> | undefined;
@@ -259,6 +272,18 @@ itemRoutes.get("/:id/thumbnail", async (c) => {
   return c.body(Buffer.from(row.jpeg.slice(jpegPrefix.length), "base64"), 200, { "Content-Type": "image/jpeg" });
 });
 
+// Exact location is private to the report owner and campus staff.
+itemRoutes.get("/:id/private-location", async (c) => {
+  const user = await getSessionUser(c);
+  if (!user) return c.json({ error: "Sign in to view the exact location." }, 401);
+  const [item] = await db.select().from(items).where(eq(items.id, c.req.param("id")));
+  if (!item) return c.json({ error: "Item not found" }, 404);
+  if (!can(user, "report.readPrivate", { ownerId: item.userId })) {
+    return c.json({ error: "You do not have access to the exact location." }, 403);
+  }
+  return c.json(privateLocation(item, user));
+});
+
 // PATCH /api/items/:id (Owner edit window)
 itemRoutes.patch("/:id", async (c) => {
   const user = await getSessionUser(c);
@@ -293,11 +318,11 @@ itemRoutes.patch("/:id", async (c) => {
   const media = await prepareEditMedia(item, uploaded, sensitive);
   let persisted = false;
   try {
-    const embedding = await getEmbedding(buildItemText({ title, description, category, zone, locationDetail }));
-    const result = await db.transaction(async (tx) => {
+    const embedding = await getEmbedding(buildItemText({ title, description, category, zone }));
+      const result = await db.transaction(async (tx) => {
       const now = Date.now();
       const write = await tx.update(items).set({
-        title, description, category, zone, locationDetail, custody,
+        title, description, category, zone, locationDetail, privateLocationDetail: locationDetail, custody,
         privateVerificationDetail, sensitive, occurredAt, visualType: visualMap[category] || "generic",
         embeddingJson: embedding ? JSON.stringify(embedding) : null, updatedAt: Math.max(now, item.updatedAt + 1),
         ...media,
@@ -328,7 +353,7 @@ itemRoutes.patch("/:id", async (c) => {
 itemRoutes.get("/:id", async (c) => {
   const id = c.req.param("id");
   const user = await getSessionUser(c);
-  const [item] = await db.select(reportColumns).from(items).where(eq(items.id, id));
+  const [item] = await db.select().from(items).where(eq(items.id, id));
   if (!item) return c.json({ error: "Item not found" }, 404);
   const [[claim]] = await Promise.all([
     db.select({ id: claims.id }).from(claims)
@@ -368,7 +393,7 @@ itemRoutes.post("/", async (c) => {
   const id = `CF-${crypto.randomUUID()}`;
   const now = Date.now();
   const embedding = await getEmbedding(
-    buildItemText({ title, description, category, zone, locationDetail })
+    buildItemText({ title, description, category, zone })
   );
 
   const newItem = {
@@ -377,9 +402,10 @@ itemRoutes.post("/", async (c) => {
     title,
     type,
     category,
-    zone,
-    locationDetail,
-    description: description || "No additional public details provided.",
+     zone,
+     locationDetail,
+     privateLocationDetail: locationDetail,
+     description: description || "No additional public details provided.",
     privateVerificationDetail,
     verifyPrompt:
       verifyPrompt || "Provide a private identifying detail that only the true owner would know.",
@@ -432,8 +458,9 @@ itemRoutes.post("/", async (c) => {
     }
     return { bestMatchScore, alert: null };
   });
-  persisted = true;
-  if (result.alert) await sendAlertEmail(result.alert.email, result.alert.title, result.alert.message);
+   persisted = true;
+   await evaluateWatchersForReport(id);
+   if (result.alert) await sendAlertEmail(result.alert.email, result.alert.title, result.alert.message);
 
   return c.json(
     {

@@ -107,8 +107,8 @@ claimRoutes.get("/my-activity", async (c) => {
   const user = await getSessionUser(c);
   if (!user) return c.json({ error: "Unauthorized" }, 401);
 
-  const allItems = await db.select({ id: items.id, userId: items.userId, title: items.title, type: items.type,
-    status: items.status, step: items.step, zone: items.zone, locationDetail: items.locationDetail, category: items.category,
+   const allItems = await db.select({ id: items.id, userId: items.userId, title: items.title, type: items.type,
+     status: items.status, step: items.step, zone: items.zone, category: items.category,
     custody: items.custody, privateVerificationDetail: items.privateVerificationDetail, createdAt: items.createdAt }).from(items).orderBy(desc(items.createdAt));
   const allClaims = await db.select().from(claims).orderBy(desc(claims.createdAt));
   const allUsers = await db.select({ id: users.id, name: users.name, email: users.email, studentId: users.studentId }).from(users);
@@ -124,7 +124,7 @@ claimRoutes.get("/my-activity", async (c) => {
       type: i.type,
       category: i.category,
       zone: i.zone,
-      location: [i.zone, i.locationDetail].filter(Boolean).join(" · ") || "Location not specified",
+       location: i.zone || "Location not specified",
       custody: i.custody,
       step: i.step,
       status: i.status,

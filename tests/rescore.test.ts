@@ -41,6 +41,19 @@ before(async () => {
     else observer = result.cookie;
   }
 });
+
+test("feed supports explicit newest and oldest ordering", async () => {
+  const older = await publish("LOST", owner, { title: "Sort contract older", category: "SortTestCategory", zone: "SortTestZone" });
+  const newer = await publish("LOST", owner, { title: "Sort contract newer", category: "SortTestCategory", zone: "SortTestZone" });
+  await client.execute({ sql: "UPDATE items SET created_at = ? WHERE id = ?", args: [1_000, older.id] });
+  await client.execute({ sql: "UPDATE items SET created_at = ? WHERE id = ?", args: [2_000, newer.id] });
+
+  const newest = await request("GET", "/api/items?type=LOST&category=SortTestCategory&zone=SortTestZone&sort=newest", observer);
+  const oldest = await request("GET", "/api/items?type=LOST&category=SortTestCategory&zone=SortTestZone&sort=oldest", observer);
+  assert.deepEqual(newest.data.items.map((item: any) => item.id), [newer.id, older.id]);
+  assert.deepEqual(oldest.data.items.map((item: any) => item.id), [older.id, newer.id]);
+});
+
 after(() => { client.close(); process.chdir(cwd); mock.restoreAll(); });
 
 const samplePhoto = new File([await sharp({ create: { width: 16, height: 16, channels: 3, background: "#31516f" } }).png().toBuffer()], "sample.png", { type: "image/png" });

@@ -2,6 +2,7 @@
 let currentUser = null;
 let currentView = 'feed';
 let feedStatusFilter = 'ALL';
+let feedSort = 'newest';
 let reportType = 'LOST';
 let editState = null;
 let pendingIntent = null;
@@ -346,7 +347,7 @@ async function openNotice(button) {
     target.className = 'space-y-3';
     target.setAttribute('aria-labelledby', 'related-claims-heading');
     target.innerHTML = `<h2 id="related-claims-heading" class="text-base font-bold">Related claims (${cards.length})</h2>
-      <p class="text-xs text-[#475569]">${cards.length ? 'This notice identifies the report, not an individual claim.' : 'No claims for this report are available to this account.'}</p>
+      <p class="text-xs text-[#58665F]">${cards.length ? 'This notice identifies the report, not an individual claim.' : 'No claims for this report are available to this account.'}</p>
       <button type="button" onclick="loadActivity()" class="btn-secondary px-3 py-2 text-xs">Show all activity</button>`;
     target.append(...cards);
     content.replaceChildren(target);
@@ -366,7 +367,7 @@ async function openNotifications() {
   const list = document.getElementById('notif-list');
   const error = byId('notif-error');
   error.textContent = '';
-  list.innerHTML = '<div class="text-xs text-[#475569]">Loading...</div>';
+  list.innerHTML = '<div class="text-xs text-[#58665F]">Loading...</div>';
   try {
     // A second opening must see the first displayed batch's committed read state.
     if (notificationRead) await notificationRead;
@@ -374,19 +375,19 @@ async function openNotifications() {
     const { notifications } = await api('/api/auth/notifications');
     if (generation !== accountGeneration || requestId !== notificationsRequestId) return;
     if (notifications.length === 0) {
-      list.innerHTML = '<div class="text-xs text-[#475569]">No notifications yet.</div>';
+      list.innerHTML = '<div class="text-xs text-[#58665F]">No notifications yet.</div>';
       return;
     }
     const displayed = notifications.map((n) => ({ ...n, ...noticeAction(n.title) }))
       .sort((a, b) => Number(a.read) - Number(b.read) || a.rank - b.rank);
     list.innerHTML = displayed.map((n) => `
-      <div data-notice-id="${escapeHtml(n.id)}" class="p-3 rounded-[8px] border border-[#E2E8F0] bg-[#F8FAFC] space-y-1">
+      <div data-notice-id="${escapeHtml(n.id)}" class="p-3 rounded-[8px] border border-[#D6DED8] bg-[#F5F6F2] space-y-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-[#0F172A]">${n.read ? '' : '<span class="text-[#1D4ED8]">Unread &middot; </span>'}${escapeHtml(n.title.replace(/[0-9০-৯]{6}/g, '[private]'))}</span>
-          <span class="text-[10px] text-[#475569] tabular-nums">${timeAgo(n.createdAt)}</span>
+          <span class="text-xs font-semibold text-[#1C2420]">${n.read ? '' : '<span class="text-[#176B55]">Unread &middot; </span>'}${escapeHtml(n.title.replace(/[0-9০-৯]{6}/g, '[private]'))}</span>
+          <span class="text-[10px] text-[#58665F] tabular-nums">${timeAgo(n.createdAt)}</span>
         </div>
-        <p class="text-xs text-[#475569]">${n.rank === 1 && /match/i.test(n.title) ? escapeHtml(n.message.replace(/[0-9০-৯]{6}/g, '[private]')) : n.label}</p>
-        <button type="button" data-item="${escapeHtml(n.itemId)}" data-status="${escapeHtml(n.status)}" ${n.rank === 1 ? 'data-report="true"' : ''} onclick="openNotice(this)" class="text-xs font-semibold text-[#1D4ED8] hover:underline">${n.link} &rarr;</button>
+        <p class="text-xs text-[#58665F]">${n.rank === 1 && /match/i.test(n.title) ? escapeHtml(n.message.replace(/[0-9০-৯]{6}/g, '[private]')) : n.label}</p>
+        <button type="button" data-item="${escapeHtml(n.itemId)}" data-status="${escapeHtml(n.status)}" ${n.rank === 1 ? 'data-report="true"' : ''} onclick="openNotice(this)" class="text-xs font-semibold text-[#176B55] hover:underline">${n.link} &rarr;</button>
       </div>
     `).join('');
     const ids = displayed.filter((n) => !n.read).map((n) => n.id);
@@ -450,13 +451,16 @@ function switchView(view, replaceHistory = false, type = 'LOST') {
     document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
   });
   document.querySelectorAll('[data-nav]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.nav === view);
+    const active = btn.dataset.nav === view;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-current', active ? 'page' : 'false');
   });
   document.querySelectorAll('[data-mobile-nav]').forEach((btn) => {
     const active = btn.dataset.mobileNav === view;
     btn.className = active
-      ? 'px-2.5 py-1.5 rounded-[8px] bg-[#F1F5F9] text-[#0F172A] font-semibold flex items-center gap-1'
-      : 'px-2.5 py-1.5 rounded-[8px] text-[#475569] flex items-center gap-1';
+      ? 'px-2.5 py-1.5 rounded-[8px] bg-[#E9EDE7] text-[#1C2420] font-semibold flex items-center gap-1'
+      : 'px-2.5 py-1.5 rounded-[8px] text-[#58665F] flex items-center gap-1';
+    btn.setAttribute('aria-current', active ? 'page' : 'false');
   });
 
   window.scrollTo(0, 0);
@@ -473,21 +477,22 @@ async function loadFeed() {
   const q = document.getElementById('feed-search').value.trim();
   const category = document.getElementById('filter-category').value;
   const zone = document.getElementById('filter-zone').value;
+  feedSort = document.getElementById('feed-sort').value;
   document.getElementById('clear-search').classList.toggle('hidden', !q);
-  byId('clear-filters').hidden = !q && feedStatusFilter === 'ALL' && category === 'ALL' && zone === 'ALL';
+  byId('clear-filters').hidden = !q && feedStatusFilter === 'ALL' && category === 'ALL' && zone === 'ALL' && feedSort === 'newest';
   document.querySelectorAll('#status-filter-group button').forEach((btn) => {
     const active = btn.dataset.status === feedStatusFilter;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-pressed', String(active));
   });
 
-  const params = new URLSearchParams({ type: feedStatusFilter, category, zone });
+  const params = new URLSearchParams({ type: feedStatusFilter, category, zone, sort: feedSort });
   if (q) params.set('q', q);
 
   const grid = document.getElementById('feed-grid');
   const count = document.getElementById('feed-count-label');
   count.textContent = 'Loading listings...';
-  grid.innerHTML = '<div class="col-span-full card-surface p-10 text-center text-xs text-[#475569]">Loading listings...</div>';
+  grid.innerHTML = '<div class="col-span-full card-surface p-10 text-center text-xs text-[#58665F]">Loading listings...</div>';
   try {
     const { items } = await api(`/api/items?${params.toString()}`);
     if (generation !== accountGeneration || requestId !== feedRequestId) return;
@@ -496,8 +501,8 @@ async function loadFeed() {
     if (items.length === 0) {
       grid.innerHTML = `
         <div class="col-span-full card-surface p-10 text-center space-y-2">
-          <div class="text-sm font-semibold text-[#0F172A]">No matching items found</div>
-          <p class="text-xs text-[#475569]">Try another word or clear the filters. You can also publish your own report.</p>
+          <div class="text-sm font-semibold text-[#1C2420]">No matching items found</div>
+          <p class="text-xs text-[#58665F]">Try another word or clear the filters. You can also publish your own report.</p>
           <div class="pt-2 flex flex-wrap items-center justify-center gap-2">
             <button type="button" onclick="clearFeedFilters()" class="btn-secondary px-4 py-2 text-xs">Clear Filters</button>
             <button type="button" onclick="switchView('report')" class="btn-primary px-4 py-2 text-xs">Report an Item</button>
@@ -527,7 +532,7 @@ async function loadFeed() {
     count.textContent = 'Could not load listings';
     grid.innerHTML = `
       <div class="col-span-full card-surface p-10 text-center space-y-2">
-        <div class="text-sm font-semibold text-[#0F172A]">Could not load listings</div>
+        <div class="text-sm font-semibold text-[#1C2420]">Could not load listings</div>
         <p class="text-xs text-red-600">${escapeHtml(err.message)}</p>
         <div class="pt-2"><button type="button" onclick="loadFeed()" class="btn-secondary px-4 py-2 text-xs">Retry</button></div>
       </div>`;
@@ -543,6 +548,7 @@ function clearFeedFilters() {
   document.getElementById('feed-search').value = '';
   document.getElementById('filter-category').value = 'ALL';
   document.getElementById('filter-zone').value = 'ALL';
+  document.getElementById('feed-sort').value = 'newest';
   feedStatusFilter = 'ALL';
   loadFeed();
 }
@@ -568,8 +574,8 @@ async function loadMatches() {
     document.getElementById('mobile-match-count').classList.add('hidden');
     container.innerHTML = `
       <div class="card-surface p-10 text-center space-y-3">
-        <div class="text-sm font-semibold text-[#0F172A]">Sign in to compare reports</div>
-        <p class="text-xs text-[#475569]">Match suggestions are available after you sign in. You can still browse every public report in the Live Feed.</p>
+        <div class="text-sm font-semibold text-[#1C2420]">Sign in to compare reports</div>
+        <p class="text-xs text-[#58665F]">Match suggestions are available after you sign in. You can still browse every public report in the Live Feed.</p>
         <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
           <button type="button" onclick="openAuthModal()" class="btn-primary px-4 py-2 text-xs">Sign in or sign up</button>
           <button type="button" onclick="switchView('feed')" class="btn-secondary px-4 py-2 text-xs">Browse reports</button>
@@ -577,7 +583,7 @@ async function loadMatches() {
       </div>`;
     return;
   }
-  container.innerHTML = '<div class="card-surface p-10 text-center text-xs text-[#475569]">Loading match suggestions...</div>';
+  container.innerHTML = '<div class="card-surface p-10 text-center text-xs text-[#58665F]">Loading match suggestions...</div>';
   try {
     const { matches: campus } = await api('/api/items/matches');
     if (generation !== accountGeneration || requestId !== matchesRequestId) return;
@@ -592,8 +598,8 @@ async function loadMatches() {
     if (matches.length === 0) {
       container.innerHTML = `
         <div class="card-surface p-10 text-center space-y-2">
-          <div class="text-sm font-semibold text-[#0F172A]">All caught up</div>
-          <p class="text-xs text-[#475569]">${currentUser && matchScope === 'mine' ? 'No suggestions for your reports. Select All campus reports to browse other comparisons.' : 'No pending campus match suggestions right now.'}</p>
+          <div class="text-sm font-semibold text-[#1C2420]">All caught up</div>
+          <p class="text-xs text-[#58665F]">${currentUser && matchScope === 'mine' ? 'No suggestions for your reports. Select All campus reports to browse other comparisons.' : 'No pending campus match suggestions right now.'}</p>
         </div>`;
       return;
     }
@@ -603,7 +609,7 @@ async function loadMatches() {
         <div class="match-pair">${matchHeading(m.lostReport)}${matchHeading(m.foundCandidate)}</div>
         ${renderEvidence(m.evidence, m.lostReport, m.foundCandidate, index === 0)}
         <div class="match-actions">
-          <p class="match-rank"><strong class="tabular-nums">${matchScore(m.score)}</strong> &middot; Ranking only, not proof of ownership.</p>
+          <p class="match-rank"><strong class="tabular-nums">${matchScore(m.score)}</strong> &middot; Ranked from public report details. Not proof of ownership.</p>
           <button type="button" onclick="dismissMatch('${escapeHtml(m.id)}')" class="btn-secondary">Hide for me</button>
           ${m.foundCandidate.userId === currentUser?.id ? `<button type="button" onclick="openModal('${escapeHtml(m.lostReport.id)}')" class="btn-primary px-4 py-2 text-xs">View Lost report</button>` :
           `<button type="button" onclick="openModal('${escapeHtml(m.foundCandidate.id)}', '${escapeHtml(m.lostReport.id)}')" class="btn-primary px-4 py-2 text-xs">${m.lostReport.userId === currentUser?.id ? 'This is mine (Verify)' : 'View Found report'}</button>`}
@@ -614,7 +620,7 @@ async function loadMatches() {
     if (generation !== accountGeneration || requestId !== matchesRequestId) return;
     container.innerHTML = `
       <div class="card-surface p-10 text-center space-y-2">
-        <div class="text-sm font-semibold text-[#0F172A]">Could not load match suggestions</div>
+        <div class="text-sm font-semibold text-[#1C2420]">Could not load match suggestions</div>
         <p class="text-xs text-red-600">${escapeHtml(err.message)}</p>
         <div class="pt-2"><button type="button" onclick="loadMatches()" class="btn-secondary px-4 py-2 text-xs">Retry</button></div>
       </div>`;
@@ -787,11 +793,11 @@ function setReportType(type, scan = true) {
   const btnFound = document.getElementById('rep-type-found');
   if (type === 'LOST') {
     btnLost.className = 'px-4 py-1.5 text-xs font-semibold rounded-[6px] btn-primary';
-    btnFound.className = 'px-4 py-1.5 text-xs font-semibold rounded-[6px] text-[#475569]';
+    btnFound.className = 'px-4 py-1.5 text-xs font-semibold rounded-[6px] text-[#58665F]';
     document.getElementById('live-match-target').textContent = 'Scanning FOUND items';
   } else {
     btnFound.className = 'px-4 py-1.5 text-xs font-semibold rounded-[6px] btn-primary';
-    btnLost.className = 'px-4 py-1.5 text-xs font-semibold rounded-[6px] text-[#475569]';
+    btnLost.className = 'px-4 py-1.5 text-xs font-semibold rounded-[6px] text-[#58665F]';
     document.getElementById('live-match-target').textContent = 'Scanning LOST items';
   }
   btnLost.setAttribute('aria-pressed', String(type === 'LOST'));
@@ -814,15 +820,15 @@ async function updateLiveMatches({ debounce = false, reset = false } = {}) {
   if (reset || (!title && !description)) {
     container.removeAttribute('aria-busy');
     container.innerHTML = `
-      <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] p-4 space-y-1.5">
-        <div class="text-xs font-semibold text-[#0F172A]">Real-Time AI Matching Active</div>
-        <p class="text-xs text-[#475569]">Start typing (e.g., "মানিব্যাগ", "AirPods", or "Casio") to scan existing opposite-type reports.</p>
+      <div class="bg-[#F5F6F2] border border-[#D6DED8] rounded-[8px] p-4 space-y-1.5">
+        <div class="text-xs font-semibold text-[#1C2420]">Real-Time AI Matching Active</div>
+        <p class="text-xs text-[#58665F]">Start typing (e.g., "মানিব্যাগ", "AirPods", or "Casio") to scan existing opposite-type reports.</p>
       </div>`;
     return;
   }
 
   container.setAttribute('aria-busy', 'true');
-  container.innerHTML = '<p class="text-xs text-[#475569]">Scanning for matches...</p>';
+  container.innerHTML = '<p class="text-xs text-[#58665F]">Scanning for matches...</p>';
   if (debounce) {
     previewDebounce = setTimeout(updateLiveMatches, 250);
     return;
@@ -837,9 +843,9 @@ async function updateLiveMatches({ debounce = false, reset = false } = {}) {
 
     if (candidates.length === 0) {
       container.innerHTML = `
-        <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] p-4 space-y-1">
-          <div class="text-xs font-semibold text-[#0F172A]">No strong matches yet</div>
-          <p class="text-xs text-[#475569]">You can still publish your report and check Matches later.</p>
+        <div class="bg-[#F5F6F2] border border-[#D6DED8] rounded-[8px] p-4 space-y-1">
+          <div class="text-xs font-semibold text-[#1C2420]">No strong matches yet</div>
+          <p class="text-xs text-[#58665F]">You can still publish your report and check Matches later.</p>
         </div>`;
       return;
     }
@@ -847,9 +853,9 @@ async function updateLiveMatches({ debounce = false, reset = false } = {}) {
     container.innerHTML = candidates.map((c) => `
       <article class="preview-card">
         <button type="button" onclick="openModal('${escapeHtml(c.id)}')">
-          <span class="text-sm font-semibold text-[#1D4ED8]">${escapeHtml(c.title)} &rarr;</span>
-          <span class="text-xs text-[#475569]">${escapeHtml(c.location)} &middot; Posted ${timeAgo(c.createdAt)}</span>
-          <small class="text-[11px] text-[#475569] tabular-nums">${matchScore(c.score)}</small>
+          <span class="text-sm font-semibold text-[#176B55]">${escapeHtml(c.title)} &rarr;</span>
+          <span class="text-xs text-[#58665F]">${escapeHtml(c.location)} &middot; Posted ${timeAgo(c.createdAt)}</span>
+          <small class="text-[11px] text-[#58665F] tabular-nums">${matchScore(c.score)}</small>
         </button>
         ${renderEvidence(c.evidence, c.type === 'LOST' ? c : null, c.type === 'FOUND' ? c : null)}
       </article>
@@ -857,8 +863,8 @@ async function updateLiveMatches({ debounce = false, reset = false } = {}) {
   } catch (err) {
     if (generation !== accountGeneration || requestId !== previewRequestId) return;
     container.innerHTML = `
-      <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] p-4 space-y-1.5">
-        <div class="text-xs font-semibold text-[#0F172A]">Could not scan for matches</div>
+      <div class="bg-[#F5F6F2] border border-[#D6DED8] rounded-[8px] p-4 space-y-1.5">
+        <div class="text-xs font-semibold text-[#1C2420]">Could not scan for matches</div>
         <p class="text-xs text-red-600">${escapeHtml(err.message)}</p>
         <button type="button" onclick="updateLiveMatches()" class="btn-secondary px-3 py-1.5 text-xs">Retry</button>
       </div>`;
@@ -978,14 +984,14 @@ async function loadActivity() {
   if (!currentUser) {
     container.innerHTML = `
       <div class="card-surface p-10 text-center space-y-3">
-        <div class="text-sm font-semibold text-[#0F172A]">Sign in to view your reports and claims</div>
-        <p class="text-xs text-[#475569]">Use your campus account to review claims and track pickups.</p>
+        <div class="text-sm font-semibold text-[#1C2420]">Sign in to view your reports and claims</div>
+        <p class="text-xs text-[#58665F]">Use your campus account to review claims and track pickups.</p>
         <button type="button" onclick="openAuthModal()" class="btn-primary px-4 py-2 text-xs">Sign In</button>
       </div>`;
     return;
   }
 
-  container.innerHTML = '<div class="card-surface p-10 text-center text-xs text-[#475569]">Loading your activity...</div>';
+  container.innerHTML = '<div class="card-surface p-10 text-center text-xs text-[#58665F]">Loading your activity...</div>';
   try {
     const { myReports, outgoingClaims, incomingClaims } = await api('/api/claims/my-activity');
     if (generation !== accountGeneration || requestId !== activityRequestId) return;
@@ -1000,45 +1006,45 @@ async function loadActivity() {
             <div tabindex="-1" data-case="${escapeHtml(cl.itemId)}" data-claim-id="${escapeHtml(cl.id)}" data-claim-status="${escapeHtml(cl.status)}" data-claim-role="reviewer" class="card-surface p-5 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <span class="text-sm font-bold text-[#0F172A]">${escapeHtml(cl.itemTitle)}</span>
-                  <span class="text-xs text-[#475569] ml-2">Claimed by ${escapeHtml(cl.claimantName)} (${escapeHtml(cl.claimantEmail)})</span>
+                  <span class="text-sm font-bold text-[#1C2420]">${escapeHtml(cl.itemTitle)}</span>
+                  <span class="text-xs text-[#58665F] ml-2">Claimed by ${escapeHtml(cl.claimantName)} (${escapeHtml(cl.claimantEmail)})</span>
                 </div>
                 ${renderClaimBadge(cl.status)}
               </div>
-              ${cl.lostItemId ? `<div class="text-xs text-[#475569]">Lost report: ${escapeHtml(cl.lostItemTitle || cl.lostItemId)}</div>` : ''}
+              ${cl.lostItemId ? `<div class="text-xs text-[#58665F]">Lost report: ${escapeHtml(cl.lostItemTitle || cl.lostItemId)}</div>` : ''}
               <div data-private class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] p-3">
-                  <div class="font-semibold text-[#475569] mb-1">Your Private Verification Detail</div>
-                  <div class="text-[#0F172A]">${escapeHtml(cl.privateVerificationDetail)}</div>
+                <div class="bg-[#F5F6F2] border border-[#D6DED8] rounded-[8px] p-3">
+                  <div class="font-semibold text-[#58665F] mb-1">Your Private Verification Detail</div>
+                  <div class="text-[#1C2420]">${escapeHtml(cl.privateVerificationDetail)}</div>
                 </div>
-                <div class="bg-[#EFF6FF] border border-[#BFDBFE] rounded-[8px] p-3">
-                  <div class="font-semibold text-[#1D4ED8] mb-1">Claimant's Submitted Proof</div>
-                  <div class="text-[#0F172A]">${escapeHtml(cl.proofText)}</div>
+                <div class="bg-[#E8F3EE] border border-[#BFDBFE] rounded-[8px] p-3">
+                  <div class="font-semibold text-[#176B55] mb-1">Claimant's Submitted Proof</div>
+                  <div class="text-[#1C2420]">${escapeHtml(cl.proofText)}</div>
                 </div>
               </div>
               ${needsLost && ['PENDING', 'APPROVED'].includes(cl.status) && cl.itemStatus !== 'RETURNED' ? `
                 <div class="space-y-1.5">
-                  <label for="claim-lost-${escapeHtml(cl.id)}" class="block text-xs font-semibold text-[#0F172A]">Claimant's Lost report</label>
+                  <label for="claim-lost-${escapeHtml(cl.id)}" class="block text-xs font-semibold text-[#1C2420]">Claimant's Lost report</label>
                   <select id="claim-lost-${escapeHtml(cl.id)}" required ${eligibleLost.length ? '' : 'disabled'} class="input-field w-full px-3 py-2 text-xs">
                     <option value="">Select the claimant's unresolved Lost report</option>
                     ${eligibleLost.map((lost) => `<option value="${escapeHtml(lost.id)}">${escapeHtml(lost.title)}</option>`).join('')}
                   </select>
-                  <p class="text-xs text-[#475569]">${eligibleLost.length ? 'This older claim needs a Lost report linked before pickup.' : 'The claimant needs an unresolved Lost report before approval or pickup.'}</p>
+                  <p class="text-xs text-[#58665F]">${eligibleLost.length ? 'This older claim needs a Lost report linked before pickup.' : 'The claimant needs an unresolved Lost report before approval or pickup.'}</p>
                 </div>
               ` : ''}
-              ${cl.status === 'APPROVED' && cl.handoverCodeExpiresAt ? `<p class="text-xs text-[#475569] tabular-nums">Pickup expiry: ${campusClock.format(cl.handoverCodeExpiresAt)} (campus time, Asia/Dhaka).</p>` : ''}
+              ${cl.status === 'APPROVED' && cl.handoverCodeExpiresAt ? `<p class="text-xs text-[#58665F] tabular-nums">Pickup expiry: ${campusClock.format(cl.handoverCodeExpiresAt)} (campus time, Asia/Dhaka).</p>` : ''}
               <p class="inline-error" role="alert"></p>
               ${cl.status === 'PENDING' ? `
-                <p class="text-xs text-[#475569]">Compare the private details before approving. <span lang="bn">অনুমোদনের আগে গোপন তথ্য মিলিয়ে নিন।</span></p>
+                <p class="text-xs text-[#58665F]">Compare the private details before approving. <span lang="bn">অনুমোদনের আগে গোপন তথ্য মিলিয়ে নিন।</span></p>
                 <div class="flex flex-wrap items-center justify-end gap-2">
                   <button type="button" onclick="reviewClaim('${escapeHtml(cl.id)}', 'REJECTED')" class="btn-secondary px-3.5 py-1.5 text-xs">Reject</button>
                   <button type="button" onclick="reviewClaim('${escapeHtml(cl.id)}', 'APPROVED')" ${canApprove ? '' : 'disabled'} class="btn-primary px-4 py-1.5 text-xs">Approve &amp; Generate Handover Code</button>
                 </div>
               ` : cl.status === 'APPROVED' ? cl.itemStatus === 'RETURNED' ? `
-                <div class="text-xs text-[#475569]">This Found report is already Returned. Pickup is unavailable.</div>
+                <div class="text-xs text-[#58665F]">This Found report is already Returned. Pickup is unavailable.</div>
               ` : codeIssue ? `
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                   <p class="text-xs text-[#475569]">${codeIssue === 'locked' ? 'Pickup code locked after five incorrect attempts.' : 'Pickup code expired.'} Renew it before handover. <span lang="bn">হস্তান্তরের আগে নতুন কোড দিন।</span></p>
+                   <p class="text-xs text-[#58665F]">${codeIssue === 'locked' ? 'Pickup code locked after five incorrect attempts.' : 'Pickup code expired.'} Renew it before handover. <span lang="bn">হস্তান্তরের আগে নতুন কোড দিন।</span></p>
                   <button type="button" onclick="reviewClaim('${escapeHtml(cl.id)}', 'APPROVED', true)" ${canApprove ? '' : 'disabled'} class="btn-primary px-4 py-1.5 text-xs">Renew Code</button>
                 </div>
               ` : needsLost ? `
@@ -1046,13 +1052,13 @@ async function loadActivity() {
                   <button type="button" onclick="reviewClaim('${escapeHtml(cl.id)}', 'APPROVED')" ${canApprove ? '' : 'disabled'} class="btn-primary px-4 py-1.5 text-xs">Link Lost Report</button>
                 </div>
               ` : `
-                <p class="text-xs text-[#475569]">At pickup, enter the claimant's six digits from My Activity (English or বাংলা). <span lang="bn">হস্তান্তরের সময় দাবিদারের ছয় অঙ্কের কোড লিখুন।</span> Incorrect attempts: ${Number(cl.handoverAttempts) || 0}/5.</p>
+                <p class="text-xs text-[#58665F]">At pickup, enter the claimant's six digits from My Activity (English or বাংলা). <span lang="bn">হস্তান্তরের সময় দাবিদারের ছয় অঙ্কের কোড লিখুন।</span> Incorrect attempts: ${Number(cl.handoverAttempts) || 0}/5.</p>
                 <form onsubmit="completeHandover(event, '${escapeHtml(cl.id)}')" class="flex flex-wrap items-center justify-end gap-2 pt-1">
                   <label for="handover-code-${escapeHtml(cl.id)}" class="sr-only">6-digit handover code for ${escapeHtml(cl.itemTitle)}</label>
                   <input id="handover-code-${escapeHtml(cl.id)}" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9০-৯]{6}" minlength="6" maxlength="6" required placeholder="Enter 6-digit pickup code" class="input-field px-3 py-1.5 text-xs font-mono w-48" />
                   <button type="submit" class="btn-primary px-4 py-1.5 text-xs">Verify Code &amp; Mark Returned</button>
                 </form>
-              ` : cl.status === 'COMPLETED' ? `<div class="text-xs text-[#047857] font-medium">Handover completed.</div>` : cl.status === 'REJECTED' ? `<div class="text-xs text-[#475569]">Claim rejected. No pickup is authorized.</div>` : ''}
+              ` : cl.status === 'COMPLETED' ? `<div class="text-xs text-[#276749] font-medium">Handover completed.</div>` : cl.status === 'REJECTED' ? `<div class="text-xs text-[#58665F]">Claim rejected. No pickup is authorized.</div>` : ''}
             </div>
           `;
     };
@@ -1062,19 +1068,19 @@ async function loadActivity() {
             return `
             <div tabindex="-1" data-case="${escapeHtml(cl.itemId)}" data-claim-id="${escapeHtml(cl.id)}" data-claim-status="${escapeHtml(cl.status)}" data-claim-role="claimant" class="card-surface p-4 flex flex-col-reverse sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3">
               <div class="space-y-1 min-w-0 w-full sm:w-auto sm:flex-1">
-                <div class="text-sm font-semibold text-[#0F172A]">${escapeHtml(cl.itemTitle)} <span class="text-xs text-[#475569] font-normal">· ${escapeHtml(cl.itemZone)}</span></div>
-                ${cl.lostItemId ? `<div class="text-xs text-[#475569]">Lost report: ${escapeHtml(cl.lostItemTitle || cl.lostItemId)}</div>` : ''}
-                <div data-private class="text-xs text-[#475569]">Your private proof: "${escapeHtml(cl.proofText)}"</div>
+                <div class="text-sm font-semibold text-[#1C2420]">${escapeHtml(cl.itemTitle)} <span class="text-xs text-[#58665F] font-normal">· ${escapeHtml(cl.itemZone)}</span></div>
+                ${cl.lostItemId ? `<div class="text-xs text-[#58665F]">Lost report: ${escapeHtml(cl.lostItemTitle || cl.lostItemId)}</div>` : ''}
+                <div data-private class="text-xs text-[#58665F]">Your private proof: "${escapeHtml(cl.proofText)}"</div>
                 ${cl.status === 'APPROVED' && !codeIssue && cl.handoverCode ? `
-                  <p class="text-xs text-[#475569]">Show the code only at pickup. <span lang="bn">জিনিসটি নেওয়ার সময়ই শুধু কোড দেখান।</span></p>
+                  <p class="text-xs text-[#58665F]">Show the code only at pickup. <span lang="bn">জিনিসটি নেওয়ার সময়ই শুধু কোড দেখান।</span></p>
                   <div data-private class="inline-flex flex-wrap items-center gap-2 max-w-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] px-3 py-1 rounded-[6px] text-xs font-semibold mt-1">
                     Handover Code: <span class="font-mono text-sm tracking-widest">${escapeHtml(cl.handoverCode)}</span>
-                    ${cl.contactEmail ? `<span class="font-normal text-[#047857]">· Contact: ${escapeHtml(cl.contactEmail)}</span>` : ''}
+                    ${cl.contactEmail ? `<span class="font-normal text-[#276749]">· Contact: ${escapeHtml(cl.contactEmail)}</span>` : ''}
                   </div>
                 ` : ''}
-                ${cl.status === 'APPROVED' && cl.handoverCodeExpiresAt ? `<p class="text-xs text-[#475569] tabular-nums">Pickup expiry: ${campusClock.format(cl.handoverCodeExpiresAt)} (campus time, Asia/Dhaka).</p>` : ''}
-                ${cl.status === 'APPROVED' && codeIssue ? `<p class="text-xs text-[#475569]">Pickup code ${codeIssue === 'locked' ? 'locked after five incorrect attempts' : 'expired'}. Ask the finder or desk to renew it. <span lang="bn">নতুন কোডের জন্য সন্ধানদাতা বা ডেস্কে যোগাযোগ করুন।</span></p>` : ''}
-                ${cl.status === 'PENDING' ? `<p class="text-xs text-[#475569]">Waiting for finder or desk review.</p>` : cl.status === 'COMPLETED' ? `<p class="text-xs text-[#047857]">Handover completed.</p>` : cl.status === 'REJECTED' ? `<p class="text-xs text-[#475569]">Claim rejected. No pickup is authorized.</p>` : ''}
+                ${cl.status === 'APPROVED' && cl.handoverCodeExpiresAt ? `<p class="text-xs text-[#58665F] tabular-nums">Pickup expiry: ${campusClock.format(cl.handoverCodeExpiresAt)} (campus time, Asia/Dhaka).</p>` : ''}
+                ${cl.status === 'APPROVED' && codeIssue ? `<p class="text-xs text-[#58665F]">Pickup code ${codeIssue === 'locked' ? 'locked after five incorrect attempts' : 'expired'}. Ask the finder or desk to renew it. <span lang="bn">নতুন কোডের জন্য সন্ধানদাতা বা ডেস্কে যোগাযোগ করুন।</span></p>` : ''}
+                ${cl.status === 'PENDING' ? `<p class="text-xs text-[#58665F]">Waiting for finder or desk review.</p>` : cl.status === 'COMPLETED' ? `<p class="text-xs text-[#276749]">Handover completed.</p>` : cl.status === 'REJECTED' ? `<p class="text-xs text-[#58665F]">Claim rejected. No pickup is authorized.</p>` : ''}
               </div>
               ${renderClaimBadge(cl.status)}
             </div>
@@ -1086,17 +1092,17 @@ async function loadActivity() {
     const section = (label, cards) => cards.length ? `<section class="space-y-3"><h2 class="text-base font-bold">${label} (${cards.length})</h2>${cards.join('')}</section>` : '';
     container.innerHTML = `
       ${section('Pickup &amp; review', attention)}${section('Waiting for review', waiting)}
-      ${!attention.length && !waiting.length ? '<p class="card-surface p-4 text-sm text-[#475569]">No claims awaiting review or pickup.</p>' : ''}
+      ${!attention.length && !waiting.length ? '<p class="card-surface p-4 text-sm text-[#58665F]">No claims awaiting review or pickup.</p>' : ''}
       ${section('Claim history', historyCards)}
       <!-- My Reports -->
       <div class="space-y-3">
-        <h2 class="text-base font-bold text-[#0F172A]">My Reports (${myReports.length})</h2>
+        <h2 class="text-base font-bold text-[#1C2420]">My Reports (${myReports.length})</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           ${myReports.map((r) => `
             <div role="button" tabindex="0" onclick="openModal('${escapeHtml(r.id)}')" class="card-surface card-surface-interactive p-4 cursor-pointer flex items-center justify-between gap-3">
               <div class="min-w-0">
-                <div class="text-sm font-semibold text-[#0F172A] truncate">${escapeHtml(r.title)}</div>
-                <div class="text-xs text-[#475569]">${escapeHtml(r.location)} · Step ${r.step}/4 (${escapeHtml(r.status)})</div>
+                <div class="text-sm font-semibold text-[#1C2420] truncate">${escapeHtml(r.title)}</div>
+                <div class="text-xs text-[#58665F]">${escapeHtml(r.location)} · Step ${r.step}/4 (${escapeHtml(r.status)})</div>
               </div>
               <span class="${r.type === 'LOST' ? 'badge-lost' : 'badge-found'} text-[10px] font-semibold px-2 py-0.5 shrink-0">${r.type}</span>
             </div>
@@ -1109,7 +1115,7 @@ async function loadActivity() {
     if (generation !== accountGeneration || requestId !== activityRequestId) return;
     container.innerHTML = `
       <div class="card-surface p-10 text-center space-y-2">
-        <div class="text-sm font-semibold text-[#0F172A]">Could not load your activity</div>
+        <div class="text-sm font-semibold text-[#1C2420]">Could not load your activity</div>
         <p class="text-xs text-red-600">${escapeHtml(err.message)}</p>
         <div class="pt-2"><button type="button" onclick="loadActivity()" class="btn-secondary px-4 py-2 text-xs">Retry</button></div>
       </div>`;
@@ -1246,43 +1252,43 @@ async function openModal(itemId, lostItemId = null) {
       const done = num <= item.step;
       return `
         <div class="flex flex-col gap-1.5 min-w-0">
-          <div class="h-1.5 rounded-full ${done ? 'bg-[#047857]' : 'bg-[#E2E8F0]'}"></div>
+          <div class="h-1.5 rounded-full ${done ? 'bg-[#276749]' : 'bg-[#D6DED8]'}"></div>
           <div class="flex items-center gap-1 min-w-0">
-            <span class="text-[10px] font-bold shrink-0 ${done ? 'text-[#047857]' : 'text-[#475569]'}">${num}.</span>
-            <span class="text-[10px] sm:text-[11px] font-medium ${done ? 'text-[#0F172A]' : 'text-[#475569]'}">${label}</span>
+            <span class="text-[10px] font-bold shrink-0 ${done ? 'text-[#276749]' : 'text-[#58665F]'}">${num}.</span>
+            <span class="text-[10px] sm:text-[11px] font-medium ${done ? 'text-[#1C2420]' : 'text-[#58665F]'}">${label}</span>
           </div>
         </div>`;
     }).join('');
 
     const verifyBox = document.getElementById('modal-verify-section');
     if (lostDraft) {
-      verifyBox.innerHTML = `<div class="space-y-3 text-xs text-[#475569]"><p>${item.status === 'RETURNED' ? 'This Found item has already been returned.' : pendingIntent?.foundId ? 'Publishing your draft will still take you back to the Found report you started with.' : 'Your Lost report is still open for editing.'}</p><button type="button" onclick="closeModal(); jumpTo('rep-title')" class="btn-primary px-4 py-2 text-xs">Back to your Lost draft</button></div>`;
+      verifyBox.innerHTML = `<div class="space-y-3 text-xs text-[#58665F]"><p>${item.status === 'RETURNED' ? 'This Found item has already been returned.' : pendingIntent?.foundId ? 'Publishing your draft will still take you back to the Found report you started with.' : 'Your Lost report is still open for editing.'}</p><button type="button" onclick="closeModal(); jumpTo('rep-title')" class="btn-primary px-4 py-2 text-xs">Back to your Lost draft</button></div>`;
     } else if (item.status === 'RETURNED') {
-      verifyBox.innerHTML = `<div class="bg-[#F1F5F9] border border-[#E2E8F0] rounded-[8px] p-4 text-xs font-medium text-[#334155]">This report is marked Returned and is view-only.</div>`;
+      verifyBox.innerHTML = `<div class="bg-[#E9EDE7] border border-[#D6DED8] rounded-[8px] p-4 text-xs font-medium text-[#4F5D55]">This report is marked Returned and is view-only.</div>`;
     } else if (item.type !== 'FOUND') {
-      verifyBox.innerHTML = `<div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] p-4 text-xs text-[#475569]">This is a Lost report. Only Found reports can receive ownership claims.</div>`;
+      verifyBox.innerHTML = `<div class="bg-[#F5F6F2] border border-[#D6DED8] rounded-[8px] p-4 text-xs text-[#58665F]">This is a Lost report. Only Found reports can receive ownership claims.</div>`;
     } else if (currentUser && currentUser.id === item.userId) {
-      verifyBox.innerHTML = `<div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] p-4 text-xs text-[#475569]">You posted this report. Manage incoming ownership claims in <button type="button" onclick="switchView('activity')" class="text-[#1D4ED8] font-semibold hover:underline">My Activity</button>.</div>`;
+      verifyBox.innerHTML = `<div class="bg-[#F5F6F2] border border-[#D6DED8] rounded-[8px] p-4 text-xs text-[#58665F]">You posted this report. Manage incoming ownership claims in <button type="button" onclick="switchView('activity')" class="text-[#176B55] font-semibold hover:underline">My Activity</button>.</div>`;
     } else if (!currentUser) {
-      verifyBox.innerHTML = `<div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] p-4 space-y-3 text-xs text-[#475569]"><p>Sign in to link your Lost report and submit proof privately. <span lang="bn">হারানো জিনিসের রিপোর্ট যুক্ত করে গোপনে প্রমাণ দিন।</span></p><button type="button" onclick="signInToClaim()" class="btn-primary px-4 py-2">Sign in to claim</button></div>`;
+      verifyBox.innerHTML = `<div class="bg-[#F5F6F2] border border-[#D6DED8] rounded-[8px] p-4 space-y-3 text-xs text-[#58665F]"><p>Sign in to link your Lost report and submit proof privately. <span lang="bn">হারানো জিনিসের রিপোর্ট যুক্ত করে গোপনে প্রমাণ দিন।</span></p><button type="button" onclick="signInToClaim()" class="btn-primary px-4 py-2">Sign in to claim</button></div>`;
     } else if (!ownedLostReports.length) {
-      verifyBox.innerHTML = `<div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[8px] p-4 space-y-3 text-xs text-[#475569]"><p>First publish a Lost report of your own. We will bring you back here to add private proof.</p><p lang="bn">আগে আপনার হারানো জিনিসের রিপোর্ট দিন। তারপর এখানে গোপনে প্রমাণ দিন।</p><button type="button" onclick="startLinkedReport()" class="btn-primary px-4 py-2 text-xs">Report a Lost Item</button></div>`;
+      verifyBox.innerHTML = `<div class="bg-[#F5F6F2] border border-[#D6DED8] rounded-[8px] p-4 space-y-3 text-xs text-[#58665F]"><p>First publish a Lost report of your own. We will bring you back here to add private proof.</p><p lang="bn">আগে আপনার হারানো জিনিসের রিপোর্ট দিন। তারপর এখানে গোপনে প্রমাণ দিন।</p><button type="button" onclick="startLinkedReport()" class="btn-primary px-4 py-2 text-xs">Report a Lost Item</button></div>`;
     } else {
       verifyBox.innerHTML = `
         <form onsubmit="submitClaim(event)" autocomplete="off" class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-[#0F172A]">Verify Ownership</h3>
-            <span class="text-[11px] text-[#475569]">Reviewed by finder or desk</span>
+            <h3 class="text-sm font-semibold text-[#1C2420]">Verify Ownership</h3>
+            <span class="text-[11px] text-[#58665F]">Reviewed by finder or desk</span>
           </div>
           <div class="space-y-1.5">
-            <label for="verify-lost-item" class="block text-xs font-semibold text-[#0F172A]">Your Lost report</label>
+            <label for="verify-lost-item" class="block text-xs font-semibold text-[#1C2420]">Your Lost report</label>
             <select id="verify-lost-item" name="lostItemId" required class="input-field w-full px-3 py-2.5 text-sm">
               <option value="">Select your unresolved Lost report</option>
               ${ownedLostReports.map((lost) => `<option value="${escapeHtml(lost.id)}" ${lost.id === lostItemId ? 'selected' : ''}>${escapeHtml(lost.title)}</option>`).join('')}
             </select>
           </div>
-          <label for="verify-answer" class="block text-xs font-semibold text-[#0F172A]">Private ownership proof (3-1000 characters)</label>
-          <p id="verify-prompt" class="text-xs text-[#475569]">${escapeHtml(item.verifyPrompt)} <span lang="bn">শুধু মালিক জানেন এমন একটি চিহ্ন লিখুন। এটি প্রকাশ্যে দেখানো হবে না।</span></p>
+          <label for="verify-answer" class="block text-xs font-semibold text-[#1C2420]">Private ownership proof (3-1000 characters)</label>
+          <p id="verify-prompt" class="text-xs text-[#58665F]">${escapeHtml(item.verifyPrompt)} <span lang="bn">শুধু মালিক জানেন এমন একটি চিহ্ন লিখুন। এটি প্রকাশ্যে দেখানো হবে না।</span></p>
           <textarea id="verify-answer" required minlength="3" maxlength="1000" aria-describedby="verify-prompt" rows="2" placeholder="Type your private identifying detail here..." class="input-field w-full px-3.5 py-2.5 text-sm resize-none"></textarea>
           <p class="inline-error" role="alert"></p>
           <div class="flex flex-wrap items-center justify-end gap-2">
@@ -1386,6 +1392,7 @@ document.getElementById('feed-search').addEventListener('input', () => {
 });
 document.getElementById('filter-category').addEventListener('change', loadFeed);
 document.getElementById('filter-zone').addEventListener('change', loadFeed);
+document.getElementById('feed-sort').addEventListener('change', loadFeed);
 byId('match-scope').addEventListener('click', (event) => {
   const scope = event.target.closest('button')?.dataset.scope;
   if (!scope || matchScope === scope) return;
@@ -1393,9 +1400,9 @@ byId('match-scope').addEventListener('click', (event) => {
   loadMatches();
 });
 
-['rep-title', 'rep-desc', 'rep-location-detail', 'rep-occurred-at'].forEach((id) => {
-  document.getElementById(id).addEventListener('input', () => updateLiveMatches({ debounce: true }));
-});
+  ['rep-title', 'rep-desc', 'rep-location-detail', 'rep-occurred-at'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', () => updateLiveMatches({ debounce: true }));
+  });
 document.getElementById('report-form').addEventListener('reset', (event) => {
   event.target.querySelectorAll('option[data-edit-option]').forEach((option) => option.remove());
   updateLiveMatches({ reset: true });

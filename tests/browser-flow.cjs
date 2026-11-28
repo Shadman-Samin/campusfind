@@ -232,15 +232,24 @@ async function flow(student, finder, size) {
   await student.locator('#feed-grid article').first().waitFor();
   assert.equal(await student.locator('#filter-category').inputValue(), 'ALL');
   assert.equal(await student.locator('#filter-zone').inputValue(), 'ALL');
+  assert.equal(await student.locator('#feed-sort').inputValue(), 'newest');
   assert.equal(await student.locator('#status-filter-group .active').getAttribute('data-status'), 'ALL');
+  const oldestFeed = student.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/items' && url.searchParams.get('sort') === 'oldest';
+  });
+  await student.locator('#feed-sort').selectOption('oldest');
+  await oldestFeed;
+  assert.equal(await student.locator('[data-nav="feed"]').getAttribute('aria-current'), 'page');
   await view(student, 'matches');
+  assert.equal(await student.locator('[data-nav="matches"]').getAttribute('aria-current'), 'page');
   await student.locator('#matches-container [data-match-id]').first().waitFor();
   assert.match(await student.locator('#matches-container').textContent(), /Match score: \d+\/100/);
   assert.match(await student.locator('#view-matches').innerText(), /not proof of ownership/i);
   const rescored = student.waitForResponse((r) => new URL(r.url()).pathname === '/api/items/matches/rescore' && r.request().method() === 'POST');
   await student.locator('#refresh-matches-btn').click();
   assert.equal((await rescored).status(), 200);
-  await student.waitForFunction(() => document.getElementById('refresh-matches-btn').textContent === 'Refresh Scores');
+  await student.waitForFunction(() => document.getElementById('refresh-matches-btn').textContent === 'Refresh suggestions');
   const pair = (await (await student.request.get(`${baseURL}/api/items/matches`)).json()).matches
     .find((row) => row.lostReport.id === lost.id && row.foundCandidate.id === found.id);
   assert.ok(pair, 'The published pair appears in the match dashboard');

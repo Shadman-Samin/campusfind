@@ -10,6 +10,8 @@ import { getEmbeddingProvider } from "./ai/provider";
 import { authRoutes } from "./routes/auth";
 import { itemRoutes } from "./routes/items";
 import { claimRoutes } from "./routes/claims";
+import { notificationRoutes } from "./routes/notifications";
+import { watchlistRoutes } from "./routes/watchlists";
 import { isMailEnabled } from "./services/email";
 
 const app = new Hono();
@@ -91,5 +93,7 @@ app.get("/api/uploads/public/:filename", async (c) => {
 app.route("/api/auth", authRoutes);
 app.route("/api/items", itemRoutes);
 app.route("/api/claims", claimRoutes);
+app.route("/api/notifications", notificationRoutes);
+app.route("/api/watchlists", watchlistRoutes);
 
 export default app;

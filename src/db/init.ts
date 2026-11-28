@@ -1,11 +1,12 @@
 import bcrypt from "bcryptjs";
 import { createHmac } from "node:crypto";
-import { and, count, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, count, eq, isNull, notInArray, or, sql } from "drizzle-orm";
 import { client, db } from "./index";
 import { items, matches, notifications, users } from "./schema";
 import { buildItemText, computeMatch, getEmbedding } from "../ai/matcher";
 import { config, IS_PRODUCTION } from "../config";
 import { fixturePhoto } from "./fixture-photo";
+import { ensureSchemaVersion } from "./migrations";
 
 let schemaPromise: Promise<void> | null = null;
 let seedPromise: Promise<void> | null = null;
@@ -35,9 +36,10 @@ async function createTables() {
       title TEXT NOT NULL,
       type TEXT NOT NULL,
       category TEXT NOT NULL,
-      zone TEXT NOT NULL,
-      location_detail TEXT NOT NULL DEFAULT '',
-      description TEXT NOT NULL,
+       zone TEXT NOT NULL,
+       location_detail TEXT NOT NULL DEFAULT '',
+       private_location_detail TEXT NOT NULL DEFAULT '',
+       description TEXT NOT NULL,
       private_verification_detail TEXT NOT NULL DEFAULT '',
       verify_prompt TEXT NOT NULL DEFAULT '',
       custody TEXT NOT NULL DEFAULT 'FINDER',
@@ -83,11 +85,124 @@ async function createTables() {
       read INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS notification_preferences (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      in_app INTEGER NOT NULL DEFAULT 1,
+      email INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, event_type)
+    )`,
+    `CREATE TABLE IF NOT EXISTS notification_events (
+      id TEXT PRIMARY KEY,
+      recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      aggregate_type TEXT NOT NULL,
+      aggregate_id TEXT NOT NULL,
+      dedupe_key TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      notification_id TEXT,
+      created_at INTEGER NOT NULL,
+      UNIQUE (recipient_id, dedupe_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS saved_searches (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      query_json TEXT NOT NULL,
+      query_hash TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (user_id, query_hash)
+    )`,
+    `CREATE TABLE IF NOT EXISTS watchlists (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (user_id, item_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS audit_events (
+      id TEXT PRIMARY KEY,
+      actor_id TEXT REFERENCES users(id),
+      event_type TEXT NOT NULL,
+      aggregate_type TEXT NOT NULL,
+      aggregate_id TEXT NOT NULL,
+      previous_state TEXT,
+      next_state TEXT,
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      request_id TEXT,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS custody_records (
+      item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+      state TEXT NOT NULL DEFAULT 'REPORTER_HELD',
+      desk_location TEXT NOT NULL DEFAULT '',
+      assigned_staff_id TEXT REFERENCES users(id),
+      version INTEGER NOT NULL DEFAULT 0,
+      requested_at INTEGER,
+      received_at INTEGER,
+      ready_at INTEGER,
+      released_at INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS custody_events (
+      id TEXT PRIMARY KEY,
+      item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      actor_id TEXT NOT NULL REFERENCES users(id),
+      previous_state TEXT NOT NULL,
+      next_state TEXT NOT NULL,
+      desk_location TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      idempotency_key TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      UNIQUE (item_id, idempotency_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS scheduled_jobs (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      dedupe_key TEXT NOT NULL,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      run_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      lease_until INTEGER,
+      worker_id TEXT,
+      last_error TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (kind, dedupe_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS image_indexes (
+      item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+      provider TEXT NOT NULL,
+      version TEXT NOT NULL,
+      status TEXT NOT NULL,
+      fingerprint TEXT,
+      vector_json TEXT,
+      error TEXT,
+      updated_at INTEGER NOT NULL
+    )`,
   ];
 
   for (const sql of statements) {
     await client.execute(sql);
   }
+
+  await ensureSchemaVersion(client, [
+    {
+      version: 1,
+      statements: [
+        "CREATE INDEX IF NOT EXISTS items_created_at_idx ON items(created_at)",
+        "CREATE INDEX IF NOT EXISTS notifications_user_read_idx ON notifications(user_id, read, created_at)",
+      ],
+    },
+  ]);
 
   const tx = await client.transaction("write");
   try {
@@ -113,10 +228,14 @@ async function createTables() {
       if (!columns.has(name)) await tx.execute(`ALTER TABLE claims ADD COLUMN ${name} ${definition}`);
     }
 
-    const itemColumns = new Set((await tx.execute("PRAGMA table_info(items)")).rows.map((row) => String(row.name)));
-    if (!itemColumns.has("updated_at")) {
-      await tx.execute("ALTER TABLE items ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
-    }
+     const itemColumns = new Set((await tx.execute("PRAGMA table_info(items)")).rows.map((row) => String(row.name)));
+     if (!itemColumns.has("updated_at")) {
+       await tx.execute("ALTER TABLE items ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
+     }
+     if (!itemColumns.has("private_location_detail")) {
+       await tx.execute("ALTER TABLE items ADD COLUMN private_location_detail TEXT NOT NULL DEFAULT ''");
+     }
+     await tx.execute("UPDATE items SET private_location_detail = location_detail WHERE TRIM(private_location_detail) = '' AND TRIM(location_detail) <> ''");
 
     // Legacy claims have no pair ID: link only an unambiguous, claimant-owned match.
     const legacyLinks = await tx.execute(`SELECT c.id, MIN(m.lost_item_id) AS lost_id
@@ -416,11 +535,13 @@ export async function seedIfEmpty() {
   const insertedItems: Array<typeof seedItems[number] & { embedding: number[] | null }> = [];
   for (const item of seedItems) {
     const embedding = await getEmbedding(buildItemText(item));
-    await db.insert(items).values({
+    const storedItem = {
       ...item,
+      privateLocationDetail: item.locationDetail,
       embeddingJson: embedding ? JSON.stringify(embedding) : null,
-    });
-    insertedItems.push({ ...item, embedding });
+    };
+    await db.insert(items).values(storedItem);
+    insertedItems.push({ ...storedItem, embedding });
   }
 
   // Generate initial cross-type AI matches
@@ -475,7 +596,7 @@ export async function addMissingDemoPhotos() {
     for (const f of fixtures) {
       const untouched = and(eq(items.id, f.id), eq(items.userId, f.userId), eq(items.type, f.type),
         eq(items.category, f.category), eq(items.sensitive, f.sensitive), eq(items.visualType, f.visualType),
-        eq(items.zone, f.zone), eq(items.locationDetail, f.locationDetail), eq(items.updatedAt, 0),
+         eq(items.zone, f.zone), or(eq(items.privateLocationDetail, f.locationDetail), eq(items.locationDetail, f.locationDetail)), eq(items.updatedAt, 0),
         isNull(items.publicImageUrl), isNull(items.privateImageUrl));
       const [row] = await tx.select({ title: items.title, description: items.description }).from(items).where(untouched);
       if (!row) continue;

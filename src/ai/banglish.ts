@@ -54,6 +54,14 @@ const CONCEPT_GROUPS: Array<{ canonical: string; terms: string[] }> = [
     terms: ["bottle", "flask", "botol", "বোতল", "পানির বোতল"],
   },
   {
+    canonical: "closure_cap",
+    terms: ["cap", "lid", "screw cap", "screw-on lid", "ঢাকনা", "ক্যাপ"],
+  },
+  {
+    canonical: "crescent_mark",
+    terms: ["crescent", "moon", "moon-like", "chander", "চাঁদ", "চন্দ্র"],
+  },
+  {
     canonical: "black",
     terms: ["black", "kalo", "কালো", "ম্যাট ব্ল্যাক"],
   },
@@ -112,6 +120,8 @@ const EXTRA_MATCH_GROUPS: Array<{ canonical: string; terms: string[] }> = [
   { canonical: "bronze", terms: ["bronze", "ব্রোঞ্জ"] },
   { canonical: "pink", terms: ["pink", "golapi", "গোলাপি"] },
   { canonical: "remote", terms: ["remote", "রিমোট"] },
+  { canonical: "wired", terms: ["wired", "তারওয়ালা", "তারওয়ালা", "তারযুক্ত"] },
+  { canonical: "wireless", terms: ["wireless", "তারবিহীন", "ওয়্যারলেস", "ওয়্যারলেস"] },
 ];
 
 const COLOR_CONCEPTS = new Set([
@@ -128,6 +138,7 @@ const KIND_TERMS: Array<{ kind: string; terms: string[] }> = [
   { kind: "keys", terms: ["key", "keys", "keychain", "bike key", "chabi", "chaby", "চাবি"] },
   { kind: "powerbank", terms: ["powerbank", "power bank", "anker", "পাওয়ার ব্যাংক", "পাওয়ারব্যাংক"] },
   { kind: "charger", terms: ["charger", "চার্জার"] },
+  { kind: "mouse", terms: ["mouse", "মাউস"] },
   { kind: "phone", terms: ["phone", "mobile", "smartphone", "iphone", "ফোন", "মোবাইল"] },
   { kind: "laptop", terms: ["laptop", "macbook", "notebook", "ল্যাপটপ"] },
   { kind: "glasses", terms: ["glasses", "spectacles", "sunglasses", "choshma", "chosma", "চশমা"] },

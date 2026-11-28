@@ -23,7 +23,85 @@ function isValidVector(vector: unknown): vector is number[] {
   return vector.some((value) => value !== 0);
 }
 
-function detectConflict(a: TextAnalysis, b: TextAnalysis): string | null {
+const DETAIL_PARTS = new Set([
+  "body", "wallet", "purse", "zipper", "handle", "cap", "lid", "wheel", "case", "cover", "sleeve",
+  "strap", "tag", "sticker", "panel", "panels", "kapor", "cloth", "zip", "pull", "jack", "receiver", "leaf", "star", "panda", "bottle", "mouse",
+  "key", "keys", "glasses", "choshma", "হাতল", "ঢাকনা", "ক্যাপ", "চাকা", "কেস", "স্টিকার", "পাতা", "প্যানেল", "কাপড়", "কাপড়", "হুইল", "closure",
+]);
+const DETAIL_PART_ALIASES = new Map([
+  ["panels", "panel"], ["kapor", "panel"], ["cloth", "panel"], ["প্যানেল", "panel"], ["কাপড়", "panel"], ["কাপড়", "panel"],
+  ["zip", "zipper"], ["pull", "zipper"], ["cap", "closure"], ["lid", "closure"], ["হুইল", "wheel"],
+]);
+const CONFLICT_PARTS = new Set(["body", "zipper", "handle", "closure", "cap", "lid", "wheel", "panel", "panels", "key", "keys", "প্যানেল", "কাপড়", "কাপড়"]);
+const ATTRIBUTE_ALIASES = new Map<string, string>([
+  ["black", "black"], ["kalo", "black"], ["কালো", "black"],
+  ["brown", "brown"], ["badami", "brown"], ["বাদামী", "brown"], ["বাদামি", "brown"],
+  ["blue", "blue"], ["nil", "blue"], ["neel", "blue"], ["নীল", "blue"], ["cobalt", "blue"], ["navy", "blue"],
+  ["red", "red"], ["lal", "red"], ["লাল", "red"],
+  ["white", "white"], ["sada", "white"], ["shada", "white"], ["সাদা", "white"],
+  ["green", "green"], ["shobuj", "green"], ["sobuj", "green"], ["সবুজ", "green"],
+  ["yellow", "yellow"], ["holud", "yellow"], ["হলুদ", "yellow"],
+  ["grey", "grey"], ["gray", "grey"], ["ধূসর", "grey"],
+  ["silver", "silver"], ["rupali", "silver"], ["রুপালি", "silver"], ["রূপালি", "silver"],
+  ["brass", "brass"], ["পিতল", "brass"],
+]);
+const GENERIC_DETAIL_WORDS = new Set(
+  "a an the and or but with this that was were lost found missing item object thing wallet purse bag backpack bottle water earbuds earbud earphones headphones key keys glasses umbrella mouse black brown blue red white green yellow grey gray silver brass leather"
+    .split(" "),
+);
+const DISTINCTIVE_CONCEPTS = new Set(["closure_cap", "crescent_mark", "wired", "wireless"]);
+
+function extractAttributeBindings(text: string, analysis: TextAnalysis): Set<string> {
+  if (analysis.colorAmbiguous) return new Set();
+  const words = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
+    .split(/\s+/u)
+    .filter(Boolean);
+  const bindings = new Set<string>();
+  const partName = (word: string) => {
+    const stem = word.replace(/(?:ের|টা|টি|টা)$/u, "");
+    return DETAIL_PART_ALIASES.get(stem) ?? stem;
+  };
+  const addBinding = (attribute: string, word: string) => {
+    const part = partName(word);
+    if (DETAIL_PARTS.has(word) || DETAIL_PARTS.has(part)) bindings.add(`${attribute}:${part}`);
+  };
+  for (let i = 0; i < words.length; i++) {
+    const attribute = ATTRIBUTE_ALIASES.get(words[i]);
+    if (!attribute || (!analysis.colors.includes(attribute) && attribute !== "brass")) continue;
+    for (let j = i + 1; j <= Math.min(i + 4, words.length - 1); j++) {
+      addBinding(attribute, words[j]);
+    }
+    for (let j = Math.max(0, i - 4); j < i; j++) {
+      addBinding(attribute, words[j]);
+    }
+  }
+  return bindings;
+}
+
+function conflictingBindings(a: Set<string>, b: Set<string>): boolean {
+  const attributesByPart = (bindings: Set<string>) => {
+    const parts = new Map<string, Set<string>>();
+    for (const binding of bindings) {
+      const separator = binding.indexOf(":");
+      const attribute = binding.slice(0, separator), part = binding.slice(separator + 1);
+      const values = parts.get(part) ?? new Set<string>();
+      values.add(attribute);
+      parts.set(part, values);
+    }
+    return parts;
+  };
+  const partsA = attributesByPart(a), partsB = attributesByPart(b);
+  for (const [part, attributesA] of partsA) {
+    const attributesB = partsB.get(part);
+    if (!attributesB || !CONFLICT_PARTS.has(part)) continue;
+    if (![...attributesA].some((attribute) => attributesB.has(attribute))) return true;
+  }
+  return false;
+}
+
+function detectConflict(a: TextAnalysis, b: TextAnalysis, bindingsA = new Set<string>(), bindingsB = new Set<string>()): string | null {
   if (a.kinds.length > 0 && b.kinds.length > 0 && !a.kinds.some((kind) => b.kinds.includes(kind))) {
     return `Incompatible item type (${a.kinds[0].replace(/_/g, " ")} vs ${b.kinds[0].replace(/_/g, " ")})`;
   }
@@ -36,11 +114,16 @@ function detectConflict(a: TextAnalysis, b: TextAnalysis): string | null {
   if (contradiction) {
     return `Contradicting details (${contradiction.replace(/_/g, " ")})`;
   }
+  if ((a.concepts.includes("wired") && b.concepts.includes("wireless")) ||
+    (a.concepts.includes("wireless") && b.concepts.includes("wired"))) {
+    return "Contradicting details (wired vs wireless)";
+  }
   if (!a.colorAmbiguous && !b.colorAmbiguous && a.colors.length > 0 && b.colors.length > 0) {
     if (!a.colors.some((color) => b.colors.includes(color))) {
       return `Different color details (${a.colors[0]} vs ${b.colors[0]})`;
     }
   }
+  if (conflictingBindings(bindingsA, bindingsB)) return "Conflicting part details";
   return null;
 }
 
@@ -211,7 +294,9 @@ export function computeMatch(a: MatchableItem, b: MatchableItem): MatchResult {
   const textB = comparableText(b);
 
   const aText = analyzeText(textA), bText = analyzeText(textB);
-  const conflict = detectConflict(aText, bText);
+  const bindingsA = extractAttributeBindings(textA, aText);
+  const bindingsB = extractAttributeBindings(textB, bText);
+  const conflict = detectConflict(aText, bText, bindingsA, bindingsB);
   if (conflict || !textA || !textB) {
     return {
       score: 0,
@@ -224,6 +309,17 @@ export function computeMatch(a: MatchableItem, b: MatchableItem): MatchResult {
   const embA = parseEmbedding(a);
   const embB = parseEmbedding(b);
   const lex = lexicalSimilarity(textA, textB, aText, bText);
+  const tokensA = tokenizeNormalized(textA, aText.concepts);
+  const tokensB = tokenizeNormalized(textB, bText.concepts);
+  const sharedSpecific = new Set(
+    [...tokensA].filter((token) => !token.startsWith("concept:") && !GENERIC_DETAIL_WORDS.has(token) && tokensB.has(token)),
+  );
+  const sharedModels = aText.models.filter((model) => bText.models.includes(model));
+  const matchingBindings = [...bindingsA].filter((binding) => bindingsB.has(binding));
+  const distinctiveBindings = matchingBindings.filter((binding) => CONFLICT_PARTS.has(binding.slice(binding.indexOf(":") + 1)));
+  const sharedConceptCount = lex.sharedConcepts.length;
+  const detailEvidence = sharedModels.length > 0 || distinctiveBindings.length > 1 ||
+    (distinctiveBindings.length > 0 && sharedConceptCount >= 3);
 
   let textScore = lex.score;
   let usedNeural = false;
@@ -231,9 +327,16 @@ export function computeMatch(a: MatchableItem, b: MatchableItem): MatchResult {
   if (embA && embB && embA.length === embB.length) {
     const neural = cosineSimilarity(embA, embB);
     // Blend neural embedding similarity with concept-aware lexical signal
-    textScore = Math.min(1, 0.72 * neural + 0.28 * lex.score);
+    const blended = 0.72 * neural + 0.28 * lex.score;
+    textScore = detailEvidence ? Math.max(blended, lex.score) : blended;
     usedNeural = true;
   }
+
+  // Preserve a concrete lexical detail when a broad embedding prefers a lookalike.
+  const detailBoost = detailEvidence
+    ? Math.min(0.16, distinctiveBindings.length * 0.06 + Math.min(0.08, sharedSpecific.size * 0.035))
+    : 0;
+  textScore = Math.min(1, textScore + detailBoost);
 
   // Metadata (zone/category/time) alone must never create a suggestion.
   if (textScore <= 0) {
@@ -253,14 +356,18 @@ export function computeMatch(a: MatchableItem, b: MatchableItem): MatchResult {
 
   const time = computeTimeScore(a.occurredAt, b.occurredAt);
 
-  // If there is zero text/concept overlap and different categories, dampen false positives
+  // Weak generic text must not become a publishable lead solely through matching metadata.
+  const sharedKind = aText.kinds.some((kind) => bText.kinds.includes(kind));
+  const metadataScale = sharedKind && sharedConceptCount <= 1 && lex.score < 0.55 && !detailEvidence ? 0.35 : 1;
   const rawScore =
-    0.58 * textScore + 0.18 * zoneScore + 0.14 * categoryScore + 0.1 * time.score;
+    0.58 * textScore + metadataScale * (0.18 * zoneScore + 0.14 * categoryScore + 0.1 * time.score);
 
   const finalScore =
     textScore < 0.12 && a.category.trim() && b.category.trim() && !sameCategory
       ? Math.round(rawScore * 55)
-      : Math.min(98, Math.round(rawScore * 100));
+      : Math.min(98, Math.round(rawScore * 100) + (detailEvidence
+        ? Math.min(10, sharedModels.length * 6 + distinctiveBindings.length * 4 + Math.min(4, sharedSpecific.size * 2))
+        : 0));
 
   const reasons: string[] = [];
   const isCrossLingual = hasBanglaScript(textA) !== hasBanglaScript(textB);
@@ -282,7 +389,10 @@ export function computeMatch(a: MatchableItem, b: MatchableItem): MatchResult {
   if (time.label) reasons.push(time.label);
 
   const anchors = extractAlertAnchors(a.title, publicDescription(a.description), aText);
-  const alertEvidence = anchors.size > 0 && Array.from(extractAlertAnchors(b.title, publicDescription(b.description), bText)).some((key) => anchors.has(key));
+  const foundAnchors = extractAlertAnchors(b.title, publicDescription(b.description), bText);
+  const sharedDistinctiveConcept = lex.sharedConcepts.some((concept) => DISTINCTIVE_CONCEPTS.has(concept));
+  const alertEvidence = (anchors.size > 0 && Array.from(foundAnchors).some((key) => anchors.has(key))) ||
+    distinctiveBindings.length >= 2 || (distinctiveBindings.length > 0 && sharedDistinctiveConcept);
   return {
     score: finalScore,
     reasons: [...reasons.slice(0, 4), usedNeural ? NEURAL_RECORD : LEXICAL_RECORD],
