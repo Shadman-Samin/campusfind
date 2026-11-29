@@ -2,6 +2,7 @@ import { client } from '../db';
 import type { Transaction } from '@libsql/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
+import { initializeZones } from './zones';
 export const DEMO_CLOCK = Date.parse('2026-11-29T06:00:00Z');
 export { places } from './places';
 let ready: Promise<void> | undefined;
@@ -36,6 +37,7 @@ async function initialize() {
         "CREATE TRIGGER IF NOT EXISTS network_events_immutable_delete BEFORE DELETE ON network_events WHEN EXISTS(SELECT 1 FROM network_spaces WHERE id=old.space) BEGIN SELECT RAISE(ABORT,'Events are immutable'); END",
         "INSERT OR IGNORE INTO network_spaces(id,clock) VALUES('live',0)",
     ], 'write');
+    await initializeZones(client);
 }
 export type Executor = Pick<Transaction, 'execute'>;
 export type Actor = {

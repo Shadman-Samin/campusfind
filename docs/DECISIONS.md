@@ -17,3 +17,12 @@
 - Deferred features and deviations are recorded in `IMPLEMENTED_VS_SIMULATED.md`: semantic image inference, QR scanning/rendering, persistent email outbox/delivery, advanced organization analytics, OCR redaction, gated 3D and full historical-campus UI/data migration. Ordinary authorized handover is the delivered presentation path.
 
 - Final verified checkpoint: 218-test integrated regression, 13 final recovery checks, production restart/handover and combined Firefox/manual-form checks passed. Mobile network entry uses the existing navigation row to preserve the campus layout. No new dependency or service was introduced.
+# Beacon recovery decisions — 2026-11-29
+
+- Keep `development` and the existing Hono/libSQL architecture. Preserve the baseline with a commit/tag and database copies; additive zone columns retain historical rows and unknown sublocations.
+- Use native CSS/Web Animations, with no animation dependency. The sole runtime addition is Three.js, built locally into an explorer-only dynamic module. Axe is a development-only accessibility tool.
+- Keep the independent campus application compatible while applying Beacon to the network product. No automatic migration of private or historical campus records.
+- Bundle Bricolage Grotesque, Instrument Sans, JetBrains Mono and Bengali fallback locally, with source/license records. Contrast adjustments and theme tokens are documented in DESIGN_BRIEF.
+- Verify the MRT Line 6 excerpt against the official DMTCL route map: https://dmtcl.gov.bd/pages/static-pages/6922ddb2933eb65569e15eb8 . Agargaon precedes Farmgate; intermediate stops are explicitly omitted in this schematic.
+- Reports without a zone stay in an Unspecified area group. Historical sighting timestamps stay unknown instead of receiving invented dates.
+

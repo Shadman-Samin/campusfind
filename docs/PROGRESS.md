@@ -28,3 +28,11 @@
 ## Explicitly deferred
 
 See `IMPLEMENTED_VS_SIMULATED.md` for limitations and cut-list reasons; these are not silently counted as delivered.
+# Beacon recovery checkpoint — 2026-11-29
+
+- Baseline preserved on `development`: commit `2582571`, tag `recovery-baseline-20261129`; database files copied under ignored `.recovery-work/baseline` before additive changes.
+- Recovery gate: dedicated `npm run demo:check` passed 13/13. New persistent venue-zone tests passed 5/5. TypeScript passed.
+- Fresh before screenshots: 42 Chromium captures at 360/768/1280, both themes, under `docs/screenshots/before`.
+- Beacon shell, local fonts, guided reporting, public item details, evidence comparison, simulation and operation queues integrated. Static contrast passes 58/58. Browser refinement and scene integration in progress.
+- Next: visual refinement, accessibility, local 3D/fallback performance, final regression/build/production checks, evidence documents.
+

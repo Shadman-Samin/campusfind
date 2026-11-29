@@ -10,6 +10,7 @@ import { takeAuthSlot } from '../services/auth-limit';
 import { processUploadedImage } from '../services/media';
 import { locationRelevance } from './places';
 import { evidenceFor } from './matching';
+import { validateZone } from './zones';
 import { ensureNetwork, rows, one, atomic, assert, digest, clock, nextId, event, notice, move, reportView, orgFor, reviewer, isStaff, places, DEMO_CLOCK, type Actor, type Executor } from './store';
 export const networkRoutes = new Hono();
 const key = new TextEncoder().encode(config.jwtSecret);
@@ -55,7 +56,7 @@ function text(value: unknown, max = 1000) { return z.string().trim().min(1).max(
 const mask = (value: string) => value.replace(/(?:\+?\d[\d ()-]{7,}\d)|(?:[\w.+-]+@[\w.-]+\.[a-z]{2,})/gi, '[contact detail protected]');
 async function body(c: Context) { const b = await c.req.json().catch(() => null); assert(b && typeof b === 'object' && !Array.isArray(b), 400, 'Invalid request.'); return b; }
 networkRoutes.use('*', async (c, next) => { await ensureNetwork(); await next(); });
-networkRoutes.get('/session', async (c) => c.json({ actor: await actor(c, false), demoEnabled: DEMO, scenarios: DEMO ? scenarios : [], personas: DEMO ? personas : [], matching: 'Deterministic lexical fallback', image: 'Public-photo perceptual fingerprint; semantic image model unavailable', labels: 'Real place names; illustrative schematic; no partnership implied.' }));
+networkRoutes.get('/session', async (c) => c.json({ actor: await actor(c, false), clock: await clock(client, await scope(c)), demoEnabled: DEMO, scenarios: DEMO ? scenarios : [], personas: DEMO ? personas : [], matching: 'Deterministic lexical fallback', image: 'Public-photo perceptual fingerprint; semantic image model unavailable', labels: 'Real place names; illustrative schematic; no partnership implied.' }));
 networkRoutes.post('/logout', c => { deleteCookie(c, 'campusfind_network', { path: '/api/network' }); return c.json({ ok: true }); });
 async function reset(q: Executor, scenario: string) {
     const space = `demo-${scenario}`;
@@ -114,8 +115,33 @@ networkRoutes.get('/places', async (c) => {
     const space = await scope(c), query = (c.req.query('q') || '').toLowerCase(), category = c.req.query('category'), itemCategory = c.req.query('itemCategory');
     const reports = await rows(client, 'SELECT type,category,place_id,state FROM network_reports WHERE space=?', [space]);
     const sightings = await rows(client, "SELECT place_id FROM network_sightings WHERE space=? AND state='visible'", [space]);
-    return c.json({ places: places.filter(p => (!query || `${p.name} ${p.area}`.toLowerCase().includes(query)) && (!category || p.category === category)).map(p => ({ ...p, policy: 'Coordinate collection in a public place. Humans verify ownership. Layout is illustrative.',
+    const zoned = new Set((await rows(client, 'SELECT DISTINCT place_id FROM network_zones')).map(z => z.place_id));
+    return c.json({ places: places.filter(p => (!query || `${p.name} ${p.area}`.toLowerCase().includes(query)) && (!category || p.category === category)).map(p => ({ ...p, has_zones: zoned.has(p.id), policy: 'Coordinate collection in a public place. Humans verify ownership. Layout is illustrative.',
             counts: { lost: reports.filter(r => r.place_id === p.id && r.type === 'lost' && (!itemCategory || r.category === itemCategory)).length, found: reports.filter(r => r.place_id === p.id && r.type === 'found' && (!itemCategory || r.category === itemCategory)).length, sightings: sightings.filter(r => r.place_id === p.id).length } })) });
+});
+networkRoutes.get('/places/:id/zones', async (c) => {
+    const place = c.req.param('id');
+    assert(places.some(p => p.id === place), 404, 'Place not found.');
+    return c.json({ place_id: place, zones: await rows(client, 'SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id', [place]) });
+});
+networkRoutes.get('/places/:id/zone-activity', async (c) => {
+    const place = c.req.param('id'), space = await scope(c);
+    assert(places.some(p => p.id === place), 404, 'Place not found.');
+    const type = c.req.query('type'), sinceText = c.req.query('since');
+    assert(!type || ['lost', 'found', 'sighting'].includes(type), 400, 'Choose lost, found or sighting.');
+    const since = sinceText === undefined ? 0 : Number(sinceText);
+    assert(Number.isSafeInteger(since) && since >= 0, 400, 'Use an epoch-millisecond start time.');
+    const zones = await rows(client, 'SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id', [place]);
+    const reports = (await rows(client, "SELECT * FROM network_reports WHERE space=? AND place_id=? AND state IN ('open','returned','closed') AND created_at>=? ORDER BY created_at DESC,id", [space, place, since]))
+        .map(r => ({ ...reportView(r), report_id: r.id, demo: space !== 'live' }));
+    const sightings = await rows(client, "SELECT s.*,r.title,r.category,r.photo FROM network_sightings s JOIN network_reports r ON r.id=s.report_id AND r.space=s.space WHERE s.space=? AND s.place_id=? AND s.state='visible' AND s.created_at>=? ORDER BY s.created_at DESC,s.id", [space, place, since]);
+    const items = [...reports, ...sightings.map(s => ({ id: s.id, space: s.space, report_id: s.report_id, type: 'sighting', state: s.state, title: s.title, description: s.text, category: s.category, place_id: s.place_id, zone_id: s.zone_id, created_at: s.created_at, occurred_at: s.created_at, demo: space !== 'live', has_photo: Boolean(s.photo), photo_url: s.photo ? `/api/network/reports/${encodeURIComponent(s.report_id)}/photo` : null }))]
+        .filter(item => !type || item.type === type);
+    const group = (zone_id: string | null) => {
+        const grouped = items.filter(item => item.zone_id === zone_id);
+        return { counts: { lost: grouped.filter(i => i.type === 'lost').length, found: grouped.filter(i => i.type === 'found').length, sighting: grouped.filter(i => i.type === 'sighting').length }, items: grouped };
+    };
+    return c.json({ place_id: place, zones: zones.map(zone => ({ ...zone, ...group(zone.id) })), unspecified: { id: null, name: 'Unspecified area', ...group(null) }, clock: await clock(client, space) });
 });
 networkRoutes.post('/places/:id/follow', async (c) => { const a = (await actor(c))!; assert(places.some(p => p.id === c.req.param('id')), 404); await client.execute({ sql: 'INSERT OR IGNORE INTO network_follows VALUES(?,?,?)', args: [a.space, a.id, c.req.param('id')] }); return c.json({ ok: true }); });
 networkRoutes.get('/reports', async (c) => {
@@ -129,6 +155,7 @@ networkRoutes.post('/reports', async (c) => {
     const b = await body(c);
     const parsed = z.object({ type: z.enum(['lost', 'found']), title: z.string().trim().min(3).max(100), description: z.string().trim().min(5).max(1200), category: z.enum(['Bag', 'Electronics', 'Wallet', 'Keys', 'ID Card', 'Other', 'Cards']), place_id: z.string(), color: z.string().max(30).default(''), brand: z.string().max(40).default(''), model: z.string().max(40).default(''), size: z.string().max(30).default(''), answer: z.string().trim().min(3).max(200), occurred_at: z.number().int().positive(), photo: z.string().max(8000000).optional() }).parse(b);
     assert(places.some(p => p.id === parsed.place_id), 400, 'Choose a listed place.');
+    const zone = await validateZone(client, parsed.place_id, b.zone_id);
     let photo: string | null = null;
     let imageFeature = '';
     if (parsed.photo) {
@@ -145,7 +172,7 @@ networkRoutes.post('/reports', async (c) => {
     return c.json(await atomic(async (q) => {
         const id = await nextId(q, 'network_reports', a.space), now = await clock(q, a.space);
         assert(parsed.occurred_at <= now + 60000, 400, 'Occurrence time cannot be in the future.');
-        await q.execute({ sql: 'INSERT INTO network_reports(id,space,actor,type,title,description,category,place_id,color,brand,model,size,answer_hash,photo,image_feature,occurred_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [id, a.space, a.id, parsed.type, mask(parsed.title), mask(parsed.description), parsed.category, parsed.place_id, mask(parsed.color), mask(parsed.brand), mask(parsed.model), mask(parsed.size), digest(`${id}:${parsed.answer}`), photo, imageFeature, parsed.occurred_at, now] });
+        await q.execute({ sql: 'INSERT INTO network_reports(id,space,actor,type,title,description,category,place_id,color,brand,model,size,answer_hash,photo,image_feature,occurred_at,created_at,zone_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [id, a.space, a.id, parsed.type, mask(parsed.title), mask(parsed.description), parsed.category, parsed.place_id, mask(parsed.color), mask(parsed.brand), mask(parsed.model), mask(parsed.size), digest(`${id}:${parsed.answer}`), photo, imageFeature, parsed.occurred_at, now, zone] });
         await event(q, a, 'report', id, null, 'open');
         return { report: reportView(await one(q, 'network_reports', id, a.space)) };
     }), 201);
@@ -191,8 +218,9 @@ networkRoutes.post('/sightings', async (c) => {
         const r = await one(q, 'network_reports', text(b.report_id), a.space);
         assert(r.type === 'lost' && r.state === 'open', 409);
         assert(places.some(p => p.id === b.place_id), 400);
+        const zone = await validateZone(q, b.place_id, b.zone_id);
         const id = await nextId(q, 'network_sightings', a.space);
-        await q.execute({ sql: 'INSERT INTO network_sightings VALUES(?,?,?,?,?,?,?)', args: [id, a.space, r.id, a.id, b.place_id, mask(text(b.text)), 'submitted'] });
+        await q.execute({ sql: 'INSERT INTO network_sightings(id,space,report_id,actor,place_id,text,state,zone_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)', args: [id, a.space, r.id, a.id, b.place_id, mask(text(b.text)), 'submitted', zone, await clock(q, a.space)] });
         await event(q, a, 'sighting', id, null, 'submitted');
         const s = await one(q, 'network_sightings', id, a.space);
         await move(q, a, 'sighting', s, 'visible');
