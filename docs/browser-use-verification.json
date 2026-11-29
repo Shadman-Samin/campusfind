@@ -1,0 +1,6 @@
+{
+  "status": 0,
+  "output": "{'url': 'http://127.0.0.1:32745/network.html#explorer', 'title': 'CampusFind · A signal toward home', 'w': 1280, 'h': 900, 'sx': 0, 'sy': 0, 'pw': 1280, 'ph': 2228}\r\n[('button', 'Switch color theme'), ('heading', 'Recovery, live.'), ('heading', 'Simulated owner submits a private answer; server returns pass/fail'), ('button', '← Back'), ('button', 'Next →'), ('button', 'Replay'), ('button', 'Reset'), ('button', 'Reset all'), ('button', '01 Discover'), ('button', '02 Places & network'), ('button', '03 Lost & found'), ('button', '04 Match intelligence'), ('button', '05 Recovery desk'), ('button', '06 Inbox 1'), ('button', '07 Live simulation'), ('button', '08 Under the hood'), ('heading', 'Farmgate Metro Station'), ('heading', 'Every step leaves a trace.'), ('button', 'Refresh event stream'), ('heading', 'Inside Farmgate.')]\r\n",
+  "error": "",
+  "screenshot": "screenshots/after/browser-use-1280-dark.png"
+}

@@ -1,30 +1,32 @@
-﻿# Implemented, simulated and deferred
+# Implemented, simulated and planned
 
-| Capability | Status | Evidence / boundary |
+Recovery delivery: November 29, 2026, `development`. Implementation status and verification status are separate; the completed checks and measured limits are recorded below. See [TESTING.md](TESTING.md), [VISUAL_QA.md](VISUAL_QA.md) and [PERFORMANCE.md](PERFORMANCE.md) for observed results.
+
+| Capability | Status | Evidence and boundary |
 |---|---|---|
-| Campus auth, reports, bilingual matching, claim and pickup flow | Implemented and preserved | Existing 207-test baseline and Firefox workflows; existing APIs remain available |
-| Place directory, feeds, discovery and following | Implemented | `/api/network/places`, reports, sightings and follow records |
-| Offline 2D Explorer | Implemented | Keyboard-selectable SVG, real counts, place/category/item filters; schematic label |
-| Separate lifecycle entities | Implemented | Network reports, candidates, sightings, claims, custody, handovers, disputes and immutable events |
-| Namespace isolation and replay | Implemented | Generation-scoped signed demo sessions; deterministic real API scripts; transactional reset |
-| Demo safety | Implemented | Explicit `DEMO_MODE=true`, defaults off; production startup guard; demo credentials rejected off |
-| Public match evidence | Implemented | Stored score, normalized signals, weights, contributions, attributes and limitations |
-| Text matching | Implemented fallback | Existing bilingual lexical engine; the network demonstration makes no neural inference claim |
-| Image comparison | Implemented, limited | 64-bit perceptual fingerprint of sanitized public photo; no semantic image model; no field image accuracy evaluation |
-| Private blind verification | Implemented | Hashed answer, constant-size comparison, three-attempt limit, increasing cooldown, account/claim/peer rate limits, safe audit |
-| Protected messages and notifications | Implemented | Claim-scoped messages, safe masking, unread state, preferences and deduplication; separate completion update |
-| Organization desk | Implemented minimum | Explicit organization membership, custody intake/storage/release, claim decisions and authorized handover |
-| Disputes and competing claims | Implemented | Separate records and decisions; unique winning claim for found and lost reports; concurrent approval test |
-| Handover | Implemented | Authorized ordinary handover or optional high-entropy one-use, five-minute text token |
-| Architecture view | Implemented | Repository file/technology/flow panel with status labels |
-| Scenarios A, B/C, D, E | Simulated actors and fixtures, real operations | Real endpoints, matching, database, notifications and events; fixed demo clock |
-| Organization partnerships | Simulated only | Place names are real context; no endorsement, verification or real partnership is asserted |
-| Email | Simulated static safe preview | No delivery, SMTP queue, provider or delivery claim in the network context |
-| Sensitive text protection | Best effort | Contact-number/email masking in public text and messages; no comprehensive NID/address/serial classifier |
-| Upload protection | Implemented, limited | Sharp validation, metadata removal and blur for ID/card/wallet categories; no OCR or automatic content understanding |
-| Advanced organization analytics | Deferred | Real operational queues exist; advanced KPI/aging charts are not implemented |
-| QR encoding/scanning | Deferred | Text token and ordinary handover work. QR UI was not substituted with a fake image |
-| 3D venue and external services | Cut by gate | No half-day 3D budget or complete SHOULD gate; no speculative infrastructure |
-| Real-campus accuracy and hosting performance | Not measured | Synthetic evaluation only; deployment target not supplied |
+| Campus authentication, reports, bilingual matching, claims and pickup | Implemented and preserved | Existing campus APIs, records and `/index.html` remain available; the network does not automatically migrate historical campus records |
+| Beacon network interface | Implemented | Search-first home, grouped place/item suggestions, directory/place feeds, item mosaic/detail, four-step report form and public preview in `public/network.*` |
+| Local design system | Implemented | `tokens.css`, local Bricolage Grotesque/Instrument Sans/JetBrains Mono/Noto Sans Bengali, SVG icons, persisted themes and reduced-motion alternatives; final rendered accessibility/performance gates remain under review |
+| Network schematic | Implemented | Selectable local SVG with real report counts and place details; schematic, not to scale; an excerpt of MRT Line 6, not a complete transit map |
+| Venue zones | Implemented | Eight persistent illustrative Farmgate zones, optional validated report/sighting `zone_id`, scoped `/zones` and `/zone-activity` APIs; unzoned records remain in the unspecified-area list |
+| 3D venue explorer | Implemented; performance review in progress | Lazy local Three.js/OrbitControls scene, real zone activity, report selection, type/time filters, level separation, theme changes and disposal. Only Farmgate has a model; no official survey or partnership is implied |
+| Accessible venue fallback | Implemented | Equivalent SVG and companion list use the same records and selection. Default for reduced motion/low-power devices; selectable explicitly and used when graphics are unavailable |
+| Separate recovery lifecycles | Implemented | Reports, candidates, sightings, claims, custody, handovers, disputes and immutable events in `src/network/store.ts` |
+| Match Intelligence | Implemented, limited | Ranked candidates and synchronized image inspection render stored public scores, signals, weights, contributions, attribute differences and ranking limitations. A suggestion never establishes ownership |
+| Text/image matching | Implemented fallback | Bilingual lexical/structured scoring plus a 64-bit public-photo perceptual fingerprint. No semantic image-model inference or field accuracy claim |
+| Private blind verification | Implemented | Hashed answers, constant-size comparison, three-attempt limit, cooldowns, account/claim/peer quotas and safe audit records |
+| Messages and notifications | Implemented | Claim-scoped coordination, best-effort contact masking, persisted unread inbox, optional preferences and deduplicated updates |
+| Organization operations | Implemented minimum | Explicit membership, scoped queues, custody intake/storage/release, human claim decisions, disputes and authorized handover. No invented analytics |
+| Competing claims | Implemented | Database-enforced winning-claim constraints, concurrent approval coverage and recorded decisions closing other claims after handover |
+| Handover | Implemented | Ordinary authorized handover or optional high-entropy, one-use, five-minute text token; not a QR workflow |
+| Simulation console | Implemented | Script controls, personas, real application records and merged persisted events; reset/replay reconstruct state through ordinary APIs |
+| Demo isolation and production guard | Implemented | Explicit demo flag, defaults off, production rejection, scoped sessions, generation invalidation, namespace-only reset and deterministic replay |
+| Architecture view | Implemented | Repository components and implementation/simulation labels |
+| Actors, scenario fixtures and demo organizations | Simulated | Their reports, matching, notifications and transitions are real operations; people, partnerships and circumstances are simulated and labeled |
+| Email | Simulated safe preview | No network delivery, durable SMTP outbox or delivery claim |
+| Sensitive-content protection | Implemented, best effort | Contact-number/email masking, Sharp validation/metadata removal and selected-category blur; no comprehensive NID/address/serial classifier or OCR understanding |
+| Semantic image AI, QR camera/encoding, durable email delivery | Planned, not delivered | Fallback matching, text tokens and ordinary handover work without them |
+| Advanced analytics and historical campus redesign/migration | Planned, not delivered | Real operational queues exist. The preserved campus interface retains its design and lifecycle |
+| Field accuracy and hosted performance | Not measured | Synthetic evaluation only; no deployment target or real-campus evaluation set supplied |
 
-Network records are an additive recovery context in the same database. Old campus reports are intentionally not automatically copied into it, and the campus interface retains its existing design. Full campus-page redesign, live migration of historical records into the new lifecycle, a persistent email outbox and advanced dashboard analytics remain outside this delivery. These are explicit deviations from the broader master brief, not implied completed features.
+Demo fonts, icons, photos, scripts and venue geometry are local. Three.js loads only on the venue route. Private proof, verification answers and issued tokens must never be copied into public assets or screenshots. Final performance and accessibility acceptance depend on observed evidence, not the presence of a screen.

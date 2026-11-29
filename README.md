@@ -2,7 +2,7 @@
 
 CampusFind helps students compare lost and found reports in English, বাংলা, and Banglish. The matcher suggests leads using public details; a finder or campus desk reviews private ownership proof and confirms the return with a six-digit pickup code.
 
-**Presenting CampusFind?** Run `npm run demo` after installation and open **http://localhost:3001/network.html** for the network showcase. The control center runs Metro, authority, hybrid, sighting and competing-claim journeys through real APIs. Use `npm run demo:check` before presenting. See [the six-minute script](docs/DEMO_SCRIPT.md), [implemented versus simulated](docs/IMPLEMENTED_VS_SIMULATED.md) and [verification results](docs/TESTING.md). The original campus showcase remains at `/index.html`. The [four-minute showcase and evidence guide](docs/showcase.md) includes a fresh bilingual report, a convincing wrong candidate, public screenshots, and the measured limits of the AI.
+**Presenting CampusFind?** Run `npm run demo` after installation and open **http://localhost:3001/network.html** for Beacon, the place-first recovery network. Real API scenarios cover Metro, authority, hybrid, sightings and competing claims. Farmgate adds a lazy local 3D venue with equivalent SVG/list activity. Run `npm run demo:check`; see [the script](docs/DEMO_SCRIPT.md), [status](docs/IMPLEMENTED_VS_SIMULATED.md), [verification](docs/TESTING.md) and [performance](docs/PERFORMANCE.md). Final checks and visual evidence are recorded in [the recovery delivery](docs/RECOVERY_DELIVERY.md). The preserved campus app remains at `/index.html`.
 
 ## Stack
 
@@ -10,7 +10,7 @@ CampusFind helps students compare lost and found reports in English, বাং�
 - **Database:** Drizzle ORM + libSQL (`@libsql/client`) — zero-setup SQLite locally, Turso in cloud/Vercel
 - **AI Matching Engine:** Pluggable `EmbeddingProvider` (Gemini Embeddings / OpenAI Embeddings / local `@huggingface/transformers` ONNX / built-in cross-lingual fallback) + hybrid multi-signal scoring (semantic text + campus zone + category + time decay)
 - **Media Privacy:** Sharp server-side Gaussian blur masking for sensitive items (ID cards, NIDs, bank cards)
-- **Frontend:** Tailwind CSS + modular vanilla JS served directly from `public/`
+- **Frontend:** Vanilla JavaScript, local Beacon tokens/fonts/icons, lazy Three.js venue; preserved Tailwind campus interface
 
 ## Quick Start (Local)
 
@@ -41,6 +41,9 @@ npm run test:browser:local
 npm run typecheck
 npm run build
 npm run test:production
+npm run test:zones
+npm run test:beacon
+npm run check:design
 npm audit
 ```
 

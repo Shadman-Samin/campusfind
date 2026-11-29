@@ -26,3 +26,10 @@
 - Verify the MRT Line 6 excerpt against the official DMTCL route map: https://dmtcl.gov.bd/pages/static-pages/6922ddb2933eb65569e15eb8 . Agargaon precedes Farmgate; intermediate stops are explicitly omitted in this schematic.
 - Reports without a zone stay in an Unspecified area group. Historical sighting timestamps stay unknown instead of receiving invented dates.
 
+
+
+## Mobile venue quality and loading stability — 2026-11-29
+
+Batching alone reduced submission calls but missed the mobile FPS target. The accepted mobile tier therefore removes secondary furniture/window/sign details, disables antialiasing, caps DPR at 0.85 and hides unselected projected zone labels while preserving all 8 zones, realmarkers and the complete accessible list. A fresh mobile-mounted renderer is essential when measuring antialiasing; resizing a desktop-created context cannot change that flag. Actual profile measurements live in PERFORMANCE and browser-metrics, not inferred GPU claims.
+
+The discovery layout now paints before session/timeline requests and reserves the initial main area. A constant-height local/demo strip avoids session-driven layout shifts. The initial requested hash is captured before early rendering, so direct reports/simulation links remain functional. No animation dependency was added.

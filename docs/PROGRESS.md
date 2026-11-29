@@ -1,38 +1,19 @@
-# Progress
+# Recovery progress — November 29, 2026
 
-## Done
+Work is on `development`. Baseline commit `43d88b9` and supplied briefs are preserved by `2582571` and tag `recovery-baseline-20261129`; development database backups are retained in ignored `.recovery-work/baseline`. Tests use separate disposable data.
 
-- Audited the actual stack and baseline; verified the existing development branch.
-- Baseline 207 tests passed; integrated 218-test regression passed; final scenario suite 13/13 passed.
-- Added an isolated network recovery context, entity state machines, immutable merged events, transactional competition constraints, organization scoping, private verification and safe notifications.
-- Added public lexical/attribute/time/place/photo evidence, honest synthetic evaluation and image ablation coverage.
-- Implemented place discovery/Explorer, reports/sightings, claims/messages, inbox/preferences, desk custody/disputes and architecture view.
-- Added five scenario scripts using ordinary API endpoints, reset/replay/back controls, seeded personas and fixed-clock namespace isolation.
-- Verified five journeys and the manual form/token workflow in Firefox; captured 30 screenshots across six responsive/theme combinations.
-- Removed external font requests; preserved UTF-8 text and existing campus contracts.
-- Completed clean-code/security review; fixed replay quotas, notification completion deduplication and mobile link layout.
-- Wrote presentation, matching, decisions, implementation-status and verification documentation.
+## Delivered
 
-## In progress
+- The existing recovery engine, privacy boundaries and campus contracts remain intact. Sequential regression passed 225 tests; the dedicated recovery gate passed 13/13 and venue migration/API checks 5/5.
+- Additive persistent Farmgate zones, optional report/sighting zones and namespace-safe filtered zone activity APIs are implemented and tested.
+- Beacon tokens, both themes, four local font families including Bengali, native SVG icons and distinct search/feed/detail/form/match/simulation/desk/inbox compositions are implemented.
+- Guided public/private reports, public-only draft restoration, real photo upload, stored-evidence comparison, synchronized inspection, entity-specific inbox links and protected message threads use the actual APIs.
+- The local lazy Three.js venue, real markers, mouse/touch orbit controls, separated levels, accessible companion list and equivalent SVG fallback are implemented. Ordinary recovery does not depend on WebGL.
+- The current production build and restart/handover lifecycle passed. Chromium base verification passed all 12 main views in both themes, zero serious/critical axe violations, no unhandled errors and no outbound browser requests. Firefox verified all five scenarios and manual token handover.
+- Profiling fixes brought the focused mobile sample to LCP 2,176ms, CLS 0.00196 and 95.16 active FPS at 4× CPU throttle. Static budgets and 58/58 contrast pairs pass.
 
-- None. Final 13/13 scenario/security checks, production rebuild/restart and combined Firefox verification passed.
+## Completed delivery check
 
-## Next
+The expanded final browser continuations refreshed screenshots and checked map gestures, native dialogs, staff custody, draft restoration, real entity links, message persistence, venue filter/selection parity and deep links. Final results and known limits are recorded in TESTING, PERFORMANCE, VISUAL_QA and RECOVERY_DELIVERY. No production deployment or remote push is requested.
 
-- User acceptance in Firefox using the isolated demo and six-minute script.
-
-## Blocked
-
-- No outstanding blocker. Windows tsx checks require the already-permitted unrestricted execution path.
-
-## Explicitly deferred
-
-See `IMPLEMENTED_VS_SIMULATED.md` for limitations and cut-list reasons; these are not silently counted as delivered.
-# Beacon recovery checkpoint — 2026-11-29
-
-- Baseline preserved on `development`: commit `2582571`, tag `recovery-baseline-20261129`; database files copied under ignored `.recovery-work/baseline` before additive changes.
-- Recovery gate: dedicated `npm run demo:check` passed 13/13. New persistent venue-zone tests passed 5/5. TypeScript passed.
-- Fresh before screenshots: 42 Chromium captures at 360/768/1280, both themes, under `docs/screenshots/before`.
-- Beacon shell, local fonts, guided reporting, public item details, evidence comparison, simulation and operation queues integrated. Static contrast passes 58/58. Browser refinement and scene integration in progress.
-- Next: visual refinement, accessibility, local 3D/fallback performance, final regression/build/production checks, evidence documents.
-
+External email delivery, QR camera/scanning, semantic image inference, comprehensive OCR redaction and advanced analytics are explicitly limited in IMPLEMENTED_VS_SIMULATED; they are not fake completed capabilities.

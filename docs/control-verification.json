@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-29",
+  "runner": "npm run test:browser -- --beacon",
+  "stages": [
+    {
+      "name": "responsive matrix",
+      "result": "passed",
+      "evidence": "72 main views plus6fallbacks; three widths, two themes; no overflow and24axe checks with zero serious/critical violations"
+    },
+    {
+      "name": "staff and application controls",
+      "result": "passed assertions",
+      "evidence": "The controls-only run completed organization custody storage, queue keyboard movement, omnibox, map zoom/pan/reset, dialog closure, draft place/zone/step restoration, Bengali photo report publication, private draft exclusion, comparison zoom, feed/place filters, exact match notification and persisted thread message. It then stopped at a malformed test-only numeric CSS selector in the subsequent venue stage; that selector was corrected before the venue continuation."
+    },
+    {
+      "name": "venue, error, motion and performance continuation",
+      "result": "passed",
+      "evidence": "browser-metrics.json records real marker/list selection parity, type filtering, report navigation, fresh hash deep links, API retry states, WebGL context-loss fallback, reduced motion, idle rendering, native route animation and asserted LCP/CLS/FPS budgets. Browser Use visual capture separately passed after correcting CDP keyword arguments."
+    }
+  ]
+}

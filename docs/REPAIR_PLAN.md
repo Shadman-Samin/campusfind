@@ -11,3 +11,8 @@ Work continues on `development`. Preserve baseline commit `43d88b9`, the supplie
 ## Cut list and boundaries
 
 No framework/database migration, paid service or external demo dependency. Preserve the campus client and data contracts. Semantic image inference, QR camera/scanning, durable external mail delivery, OCR redaction and advanced analytics remain explicitly limited unless implemented and tested separately. The required 3D venue is additive and ordinary recovery always works without WebGL. If performance misses the target, simplify geometry/effects and preserve equivalent SVG/list functionality; do not fabricate measurements.
+
+
+## Completion
+
+All five phases above have delivery evidence in [RECOVERY_DELIVERY.md](RECOVERY_DELIVERY.md). Review used three visual passes, targeted fixes and continuations of unfinished checks rather than repeating the completed matrix. Final byte, contrast, accessibility, control and timing records are committed alongside the source. The explicit cut list remains unchanged.
