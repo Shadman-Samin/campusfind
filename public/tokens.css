@@ -1,0 +1,33 @@
+@font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:200 800;font-display:swap;src:url('/fonts/bricolage-grotesque-latin.woff2') format('woff2')}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('/fonts/instrument-sans-latin.woff2') format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 600;font-display:swap;src:url('/fonts/jetbrains-mono-latin.woff2') format('woff2')}
+@font-face{font-family:'Noto Sans Bengali';font-style:normal;font-weight:400 600;font-display:swap;src:url('/fonts/noto-sans-bengali.woff2') format('woff2');unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0,U+1CD2,U+1CD5-1CD6,U+1CD8,U+1CE1,U+1CEA,U+1CED,U+1CF2,U+1CF5-1CF7,U+200C-200D,U+20B9,U+25CC,U+A8F1,U+11DF0-11DF1}
+:root{
+ color-scheme:light;
+ --bg:#F6F3EE;--surface:#FFFFFF;--surface-raised:#FBF9F5;--border:#E2DCD2;--text:#14181D;--text-muted:#5B6672;
+ --lost:#A85400;--found:#08786E;--sighting:#1A62C2;--match:#3F6B0A;--danger:#C62828;--focus:#1A62C2;
+ --primary:var(--text);--primary-text:var(--surface);--control-border:#7B817F;--map-line:#A3ACA4;--map-water:#E7EDE8;
+ --shadow-1:0 4px 16px #14181D0A;--shadow-2:0 12px 32px #14181D14;
+ --ink:var(--text);--muted:var(--text-muted);--line:var(--border);--tint:var(--surface-raised);--accent:var(--found);--accent-ink:var(--primary-text);--warm:var(--lost);--shadow:var(--shadow-1);
+ --font-display:'Bricolage Grotesque','Noto Sans Bengali',sans-serif;--font-body:'Instrument Sans','Noto Sans Bengali',sans-serif;--font-data:'JetBrains Mono','Noto Sans Bengali',monospace;
+ --text-xs:12px;--text-sm:14px;--text-base:16px;--text-lg:18px;--text-xl:22px;--text-2xl:28px;--text-3xl:36px;--text-4xl:52px;--text-5xl:72px;
+ --line-xs:16px;--line-sm:20px;--line-base:24px;--line-lg:26px;--line-xl:28px;--line-2xl:34px;--line-3xl:42px;--line-4xl:56px;--line-5xl:76px;
+ --weight-normal:400;--weight-medium:500;--weight-semibold:600;--weight-bold:700;--tracking-display:-.03em;--tracking-label:.08em;
+ --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;--s-7:48px;--s-8:64px;--s-9:96px;
+ --r-sm:4px;--r-md:8px;--r-lg:14px;--r-pill:999px;--stroke:1px;--stroke-strong:2px;--icon-stroke:1.5px;--focus-offset:2px;
+ --tap:44px;--icon-sm:16px;--icon-md:20px;--icon-lg:24px;--content-width:1280px;--gutter:24px;
+ --d-fast:120ms;--d-base:200ms;--d-slow:320ms;--d-scene:600ms;--d-ping:1200ms;--d-stagger:80ms;
+ --ease-out:cubic-bezier(.16,1,.3,1);--ease-inout:cubic-bezier(.65,0,.35,1);
+ --masthead-height:80px;--nav-height:64px;--brand-mark:48px;--hero-map-height:400px;--map-height:480px;--map-height-mobile:280px;
+ --feed-rail:224px;--feed-row:320px;--detail-image-height:520px;--thumb-height:96px;--strip-width:280px;--strip-image-height:200px;--preview-image-height:240px;
+ --script-width:224px;--event-width:280px;--timeline-height:384px;--desk-row:40px;--score-size:52px;--modal-width:768px;--popover-width:640px;
+ --venue-height:520px;--venue-height-mobile:360px;--venue-list-height:640px;--venue-label-width:160px;--venue-marker-size:24px;--venue-map-label:2px;--venue-map-title:3px;
+ --z-nav:10;--z-popover:30;--z-demo:40;--z-toast:50;--z-modal:60;
+}
+html[data-theme=dark]{
+ color-scheme:dark;
+ --bg:#0B0F14;--surface:#121820;--surface-raised:#19212B;--border:#263140;--text:#E8EEF5;--text-muted:#8FA0B3;
+ --lost:#FF9F1C;--found:#2EC4B6;--sighting:#5AA9FF;--match:#B8F25B;--danger:#FF5C5C;--focus:#FFD166;
+ --primary:var(--lost);--primary-text:var(--bg);--control-border:#708197;--map-line:#425468;--map-water:#111D27;--shadow-1:none;--shadow-2:none;
+}
+@media(max-width:700px){:root{--gutter:16px;--text-4xl:40px;--line-4xl:44px;--text-5xl:52px;--line-5xl:56px;--hero-map-height:280px;--map-height:360px;--detail-image-height:360px;--feed-row:280px}}

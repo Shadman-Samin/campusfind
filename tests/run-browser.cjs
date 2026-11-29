@@ -91,14 +91,14 @@ function runChild(command, args, env, onChild) {
 
     const result = await runChild(
       process.execPath,
-      [process.argv.includes("--network") ? "tests/network-browser.cjs" : "tests/browser-flow.cjs"],
-      { ...env, CAMPUSFIND_TEST_URL: baseURL },
+      [process.argv.includes("--beacon") || process.argv.includes("--baseline") ? "tests/recovery-browser.cjs" : process.argv.includes("--network") ? "tests/network-browser.cjs" : "tests/browser-flow.cjs"],
+      { ...env, CAMPUSFIND_TEST_URL: baseURL, CAMPUSFIND_BASELINE: process.argv.includes('--baseline') ? 'true' : '' },
       (child) => { browser = child; }
     );
     if (result.code !== 0) {
       throw new Error(`Browser flow failed (code ${result.code}, signal ${result.signal}). See ${logFile}`);
     }
-    if (!process.argv.includes("--network")) {
+    if (!process.argv.includes("--network") && !process.argv.includes('--beacon') && !process.argv.includes('--baseline')) {
       const networkResult = await runChild(process.execPath, ["tests/network-browser.cjs"], { ...env, CAMPUSFIND_TEST_URL: baseURL }, child => { browser = child; });
       if(networkResult.code !== 0) throw new Error("Network browser checks failed.");
     }

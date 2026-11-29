@@ -50,14 +50,17 @@ async function click(page, selector) { await page.locator(selector).click(); awa
             await click(page, '[data-nav="reports"]');
             await click(page, '[data-action="new-report"]');
             await page.selectOption('#report-type', persona === 'owner' ? 'lost' : 'found');
-            await page.selectOption('#report-place', 'metro-farmgate');
             await page.fill('#report-title', 'Light grey canvas backpack');
             await page.fill('#report-desc', 'Light grey canvas backpack with red brand patch and a front pocket.');
             await page.fill('#report-color', 'grey');
+            await click(page, '#report-next');
+            await page.selectOption('#report-place', 'metro-farmgate');
             await page.fill('#report-time', persona === 'owner' ? '2026-11-29T10:00' : '2026-11-29T11:00');
-            await page.fill('#report-answer', 'folded copper star');
+            await click(page, '#report-next');
             await page.setInputFiles('#report-photo', path.resolve(__dirname, '../src/db/photos/backpack.jpg'));
-            await page.locator('#report-form button.primary').click();
+            await click(page, '#report-next');
+            await page.fill('#report-answer', 'folded copper star');
+            await page.locator('#report-publish').click();
             await settled(page);
         }
         await page.selectOption('#persona', 'owner');
@@ -111,7 +114,7 @@ async function click(page, selector) { await page.locator(selector).click(); awa
         await page.locator('svg [role="button"]').first().focus();
         await page.keyboard.press('Enter');
         await settled(page);
-        assert.equal(await page.evaluate(() => state.view), 'place');
+        assert.match(await page.locator('#map-selection').innerText(), /DIU|Daffodil|Farmgate|Agargaon/);
         await page.selectOption('#persona', 'rival');
         await settled(page);
         assert.match(await page.locator('#screen').innerText(), /No claims to review/);

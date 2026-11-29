@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build:css": "tailwindcss -i src/utilities.css --content ./public/index.html,./public/app.js -o public/utilities.css --minify",
-    "prebuild": "npm run build:css",
+    "prebuild": "npm run build:css && npm run build:explorer && npm run check:design",
     "build": "esbuild src/start.ts --bundle --packages=external --format=esm --platform=node --target=node20 --outfile=dist/server.js && node -e \"require('node:fs').cpSync('src/db/photos','dist/photos',{recursive:true})\"",
     "build:vercel": "esbuild api/hono.ts --bundle --packages=external --format=esm --platform=node --target=node20 --outfile=api/index.js",
     "start": "node dist/server.js",
@@ -20,7 +20,12 @@
     "demo:check": "node tests/run.cjs --network",
     "eval:matching": "tsx scripts/eval-matching.ts",
     "seed": "tsx src/db/seed-cli.ts",
-    "eval:network": "tsx scripts/eval-network.ts"
+    "eval:network": "tsx scripts/eval-network.ts",
+    "build:explorer": "node scripts/build-explorer.mjs",
+    "check:design": "node scripts/check-design.mjs",
+    "test:beacon": "node tests/run-browser.cjs --beacon",
+    "test:zones": "node tests/run.cjs --zones",
+    "prebuild:vercel": "npm run build:explorer && npm run check:design"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -32,12 +37,14 @@
     "jose": "^5.9.6",
     "nodemailer": "^10.6.1",
     "sharp": "^0.35.4",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "optionalDependencies": {
     "@huggingface/transformers": "^4.3.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.13.4",
     "esbuild": "~0.28.2",

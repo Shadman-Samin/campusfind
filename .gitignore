@@ -12,3 +12,4 @@ uploads/
 *.log
 .~lock.*#
 .superpowers/
+.recovery-work/

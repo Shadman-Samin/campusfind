@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, development]
   pull_request:
-    branches: [main]
+    branches: [main, development]
 
 jobs:
   verify-release:
@@ -28,8 +28,12 @@ jobs:
       - name: Prepare isolated browser tooling
         run: |
           npm install --prefix "$RUNNER_TEMP/campusfind-browser-tools" --no-save --package-lock=false --ignore-scripts --no-audit playwright@1.65.1
-          node "$RUNNER_TEMP/campusfind-browser-tools/node_modules/playwright/cli.js" install --with-deps firefox
+          node "$RUNNER_TEMP/campusfind-browser-tools/node_modules/playwright/cli.js" install --with-deps firefox chromium
       - name: Verify desktop and mobile recovery in Firefox
         env:
           NODE_PATH: ${{ runner.temp }}/campusfind-browser-tools/node_modules
         run: npm run test:browser
+      - name: Verify Beacon accessibility, offline assets, venues and all viewports
+        env:
+          NODE_PATH: ${{ runner.temp }}/campusfind-browser-tools/node_modules
+        run: npm run test:beacon
