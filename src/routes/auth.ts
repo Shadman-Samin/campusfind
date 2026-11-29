@@ -49,9 +49,9 @@ async function unreadCount(userId: string) {
 
 authRoutes.get("/me", async (c) => {
   const user = await getSessionUser(c);
-  if (!user) return c.json({ user: null, unreadNotifications: 0, demoEnabled: !IS_PRODUCTION });
+  if (!user) return c.json({ user: null, unreadNotifications: 0, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === 'true' });
 
-  return c.json({ user, unreadNotifications: await unreadCount(user.id), demoEnabled: !IS_PRODUCTION });
+  return c.json({ user, unreadNotifications: await unreadCount(user.id), demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === 'true' });
 });
 
 authRoutes.post("/register", async (c) => {
@@ -62,6 +62,7 @@ authRoutes.post("/register", async (c) => {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
+  if (process.env.DEMO_MODE !== 'true' && ['student@diu.edu.bd','finder@diu.edu.bd','desk@diu.edu.bd'].includes(email)) return c.json({error:'Demo accounts are disabled.'},401);
   const retry = await takeAuthSlot("register:account", email, 5);
   if (retry) return throttled(c, retry);
   if (IS_PRODUCTION && ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"].includes(email)) {
@@ -110,6 +111,7 @@ authRoutes.post("/login", async (c) => {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
+  if (process.env.DEMO_MODE !== 'true' && ['student@diu.edu.bd','finder@diu.edu.bd','desk@diu.edu.bd'].includes(email)) return c.json({error:'Demo accounts are disabled.'},401);
   const retry = await takeAuthSlot("login:account", email, 10);
   if (retry) return throttled(c, retry);
   const [user] = await db.select().from(users).where(eq(users.email, email));

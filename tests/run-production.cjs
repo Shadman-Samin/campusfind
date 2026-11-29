@@ -204,6 +204,7 @@ async function main() {
     await inspectEnvelope(env, state);
     phase = 'restart';
     env.NODE_ENV = 'production';
+    env.DEMO_MODE = 'false';
     env.ALLOWED_EMAIL_DOMAIN = 'members.example.test';
     await withServer(env, async ({ request, api }) => {
       phase = 'operator-restricted registration';

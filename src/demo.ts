@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' || process.env.ENV === 'production' || process.env.VERCEL_ENV === 'production' || process.env.VERCEL || process.env.RENDER === 'true') throw new Error('Demo cannot run in production.');
   const args = process.argv.slice(2);
   if (args.some((arg) => arg !== "--prepare-only")) {
     console.error("Usage: tsx src/demo.ts [--prepare-only]");
@@ -26,7 +27,7 @@ async function main() {
   fs.closeSync(fs.openSync(databasePath, "wx", 0o600));
   const databaseUrl = pathToFileURL(databasePath).href;
   Object.assign(process.env, {
-    DATABASE_URL: databaseUrl, STORAGE_MODE: "db", JWT_SECRET: crypto.randomBytes(32).toString("hex"), HANDOVER_KEY: crypto.randomBytes(32).toString("hex"),
+    DEMO_MODE: 'true', DATABASE_URL: databaseUrl, STORAGE_MODE: "db", JWT_SECRET: crypto.randomBytes(32).toString("hex"), HANDOVER_KEY: crypto.randomBytes(32).toString("hex"),
     DOTENV_CONFIG_PATH: path.join(directory, "missing-dotenv-config"), DATABASE_AUTH_TOKEN: "",
     SMTP_HOST: "", SMTP_PORT: "", SMTP_USER: "", SMTP_PASS: "", SMTP_FROM: "",
     GEMINI_API_KEY: "", OPENAI_API_KEY: "", VERCEL: "", RENDER: "", ALLOWED_EMAIL_DOMAIN: "",

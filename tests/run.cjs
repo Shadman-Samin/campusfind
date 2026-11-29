@@ -8,12 +8,13 @@ const { pathToFileURL } = require('node:url');
 (async () => {
   const root = fs.mkdtempSync(path.join(process.env.CAMPUSFIND_TEST_TMP || os.tmpdir(), 'campusfind-tests-'));
   const local = process.argv.includes('--local');
-  const flags = process.argv.slice(2).filter((arg) => arg !== '--local');
+  const network=process.argv.includes('--network');
+  const flags = process.argv.slice(2).filter((arg) => !['--local','--network'].includes(arg));
   try {
     const result = spawnSync(process.execPath, [
       '--expose-gc', '--import', 'tsx', '--test', ...flags,
-      ...(local ? ['tests/local-inference.test.ts', 'tests/matcher.test.ts'] : ['tests/domain-policy.test.ts', 'tests/media.test.ts', 'tests/migration.test.ts', 'tests/workflow.test.ts', 'tests/showcase.test.ts', 'tests/matcher.test.ts', 'tests/eval-metrics.test.ts', 'tests/rescore.test.ts', 'tests/pickup-code.test.ts', 'tests/production.test.ts', 'tests/item-edit.test.ts', 'tests/email.test.ts']),
-    ], { stdio: 'inherit', env: { ...process.env, CAMPUSFIND_TEST_TMP: root, NODE_ENV: 'test', RENDER: '', VERCEL: '',
+      ...(network ? ['tests/network.test.ts'] : local ? ['tests/local-inference.test.ts', 'tests/matcher.test.ts'] : ['tests/domain-policy.test.ts', 'tests/media.test.ts', 'tests/migration.test.ts', 'tests/workflow.test.ts', 'tests/showcase.test.ts', 'tests/matcher.test.ts', 'tests/eval-metrics.test.ts', 'tests/rescore.test.ts', 'tests/pickup-code.test.ts', 'tests/production.test.ts', 'tests/item-edit.test.ts', 'tests/email.test.ts', 'tests/network.test.ts']),
+    ], { stdio: 'inherit', env: { ...process.env, CAMPUSFIND_TEST_TMP: root, NODE_ENV: 'test', DEMO_MODE: 'true', RENDER: '', VERCEL: '',
       DATABASE_URL: pathToFileURL(path.join(root, 'disposable.db')).href, DOTENV_CONFIG_PATH: path.join(root, 'missing-dotenv'),
       JWT_SECRET: randomBytes(32).toString('hex'), HANDOVER_KEY: randomBytes(32).toString('hex'), DATABASE_AUTH_TOKEN: '',
       SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', GEMINI_API_KEY: '', OPENAI_API_KEY: '' } });

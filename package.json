@@ -17,8 +17,10 @@
     "test:browser:local": "node tests/run-browser.cjs --local",
     "test:production": "node tests/run-production.cjs",
     "demo": "tsx src/demo.ts",
+    "demo:check": "node tests/run.cjs --network",
     "eval:matching": "tsx scripts/eval-matching.ts",
-    "seed": "tsx src/db/seed-cli.ts"
+    "seed": "tsx src/db/seed-cli.ts",
+    "eval:network": "tsx scripts/eval-network.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

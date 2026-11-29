@@ -21,7 +21,7 @@ async function main() {
     (info) => {
       console.log(`CampusFind running at http://${info.address}:${info.port}`);
       console.log(`AI Engine: ${getEmbeddingProvider().name} | Storage: ${config.storageMode} | Email: ${isMailEnabled() ? "enabled" : "in-app only"}`);
-      if (!IS_PRODUCTION) console.log("Local demo accounts enabled.");
+      if (!IS_PRODUCTION && process.env.DEMO_MODE === "true") console.log("Local demo accounts enabled.");
     }
   );
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => server.close(() => client.close()));

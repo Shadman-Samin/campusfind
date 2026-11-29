@@ -469,7 +469,7 @@ test("showcase CLI isolates config before imports, uses a random JWT secret and 
     const { sendAlertEmail } = await import(${JSON.stringify(new URL("../src/services/email.ts", import.meta.url).href)});
     await sendAlertEmail('student@diu.edu.bd', 'Synthetic demo alert', 'synthetic-private-pickup-marker');
   `;
-  const result = runDemo({ CAMPUSFIND_DEMO_PORT: "", PORT: "3000", APP_URL: "http://inherited.invalid", JWT_SECRET: "inherited-secret", STORAGE_MODE: "disk", DATABASE_AUTH_TOKEN: "dummy-cloud-token", GEMINI_API_KEY: "dummy-gemini-key", OPENAI_API_KEY: "dummy-openai-key", SMTP_HOST: "smtp.invalid", SMTP_USER: "dummy-user", SMTP_PASS: "dummy-pass", VERCEL: "1" }, script);
+  const result = runDemo({ CAMPUSFIND_DEMO_PORT: "", PORT: "3000", APP_URL: "http://inherited.invalid", JWT_SECRET: "inherited-secret", STORAGE_MODE: "disk", DATABASE_AUTH_TOKEN: "dummy-cloud-token", GEMINI_API_KEY: "dummy-gemini-key", OPENAI_API_KEY: "dummy-openai-key", SMTP_HOST: "smtp.invalid", SMTP_USER: "dummy-user", SMTP_PASS: "dummy-pass", VERCEL: "" }, script);
   assert.equal(result.status, 0, result.stderr);
   assert.ok(!result.stdout.includes("synthetic-private-pickup-marker"), "the demo printed a simulated private email body");
   assert.equal(JSON.parse(result.stdout.trim()).fresh, true);

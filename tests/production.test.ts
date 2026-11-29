@@ -11,7 +11,7 @@ import { createClient } from "@libsql/client";
 const cwd = process.cwd();
 const root = mkdtempSync(path.join(process.env.CAMPUSFIND_TEST_TMP || tmpdir(), "campusfind-production-"));
 const env = {
-  NODE_ENV: "production", DOTENV_CONFIG_PATH: path.join(root, "no-dotenv"),
+  DEMO_MODE: "false", NODE_ENV: "production", DOTENV_CONFIG_PATH: path.join(root, "no-dotenv"),
   JWT_SECRET: randomBytes(32).toString("hex"), HANDOVER_KEY: randomBytes(32).toString("hex"),
   DATABASE_URL: pathToFileURL(path.join(root, "production.db")).href, DATABASE_AUTH_TOKEN: "",
   APP_URL: "https://campus.example.test", AI_PROVIDER: "lexical", STORAGE_MODE: "db",

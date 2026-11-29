@@ -614,7 +614,7 @@ export async function addMissingDemoPhotos() {
  * Initializes the database. Pass `false` to create/migrate the schema only
  * (used by the fresh-database showcase) without inserting the default demo set.
  */
-export async function ensureDbReady(seedDefault = !IS_PRODUCTION) {
+export async function ensureDbReady(seedDefault = !IS_PRODUCTION && process.env.DEMO_MODE === 'true') {
   if (IS_PRODUCTION && seedDefault) throw new Error("Demo seeding is disabled in production.");
   seedRequested ||= seedDefault;
   if (!schemaPromise) {

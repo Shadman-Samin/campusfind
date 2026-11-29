@@ -14,9 +14,12 @@ import { notificationRoutes } from "./routes/notifications";
 import { watchlistRoutes } from "./routes/watchlists";
 import { isMailEnabled } from "./services/email";
 
+import { networkRoutes } from './network/routes';
+import { ZodError } from 'zod';
 const app = new Hono();
 
 app.onError((error, c) => {
+  if (error instanceof ZodError) return c.json({error:'Check the form fields and try again.'},400);
   if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
   const cause = (error as Error & { cause?: { code?: string; extendedCode?: string } }).cause;
   const code = cause?.code || (error as Error & { code?: string }).code;
@@ -53,6 +56,7 @@ app.use("/api/*", (c, next) => {
     (c.req.method === "POST" && /^\/api\/items\/?$/.test(c.req.path)) ||
     (c.req.method === "PATCH" && /^\/api\/items\/[^/]+$/.test(c.req.path))
   );
+  if (c.req.method === 'POST' && c.req.path === '/api/network/reports') return bodyLimit({ maxSize: 8 * 1024 * 1024, onError: c => c.json({error:'Photo is too large.'},413) })(c,next);
   return (upload ? formLimit : textLimit)(c, next);
 });
 
@@ -90,6 +94,7 @@ app.get("/api/uploads/public/:filename", async (c) => {
   }
 });
 
+app.route('/api/network', networkRoutes);
 app.route("/api/auth", authRoutes);
 app.route("/api/items", itemRoutes);
 app.route("/api/claims", claimRoutes);
