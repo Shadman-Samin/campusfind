@@ -1,25 +1,25 @@
-﻿# Progress
+# Progress
 
 ## Done
 
 - Audited the actual stack and baseline; verified the existing development branch.
-- Baseline 207 tests passed; integrated 218-test regression passed.
+- Baseline 207 tests passed; integrated 218-test regression passed; final scenario suite 13/13 passed.
 - Added an isolated network recovery context, entity state machines, immutable merged events, transactional competition constraints, organization scoping, private verification and safe notifications.
 - Added public lexical/attribute/time/place/photo evidence, honest synthetic evaluation and image ablation coverage.
 - Implemented place discovery/Explorer, reports/sightings, claims/messages, inbox/preferences, desk custody/disputes and architecture view.
 - Added five scenario scripts using ordinary API endpoints, reset/replay/back controls, seeded personas and fixed-clock namespace isolation.
-- Verified five journeys and six responsive/theme combinations in Firefox; captured screenshots.
+- Verified five journeys and the manual form/token workflow in Firefox; captured 30 screenshots across six responsive/theme combinations.
 - Removed external font requests; preserved UTF-8 text and existing campus contracts.
 - Completed clean-code/security review; fixed replay quotas, notification completion deduplication and mobile link layout.
 - Wrote presentation, matching, decisions, implementation-status and verification documentation.
 
 ## In progress
 
-- Final post-review scenario/build/production and combined Firefox verification.
+- None. Final 13/13 scenario/security checks, production rebuild/restart and combined Firefox verification passed.
 
 ## Next
 
-- Commit verified changes on development; start an isolated local demo and open Firefox for user acceptance.
+- User acceptance in Firefox using the isolated demo and six-minute script.
 
 ## Blocked
 

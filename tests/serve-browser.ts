@@ -15,6 +15,7 @@ process.env.STORAGE_MODE = "db";
 process.env.JWT_SECRET = crypto.randomBytes(32).toString("hex");
 process.env.HANDOVER_KEY = crypto.randomBytes(32).toString("hex");
 process.env.NODE_ENV = "test";
+process.env.DEMO_MODE = 'true';
 process.env.DATABASE_AUTH_TOKEN = "";
 process.env.SMTP_HOST = "";
 process.env.GEMINI_API_KEY = "";
@@ -24,6 +25,10 @@ process.env.DOTENV_CONFIG_PATH = path.join(root, "missing-dotenv");
 delete process.env.VERCEL;
 delete process.env.RENDER;
 
+if (process.env.CAMPUSFIND_BROWSER_AI !== 'local') {
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=((input: any,init: any)=>{const u=new URL(typeof input==='string'||input instanceof URL?String(input):input.url);if(!['127.0.0.1','localhost','[::1]'].includes(u.hostname))throw new Error('Outbound internet blocked in browser verification');return originalFetch(input,init);}) as typeof fetch;
+}
 const { default: app } = await import("../src/app");
 const { ensureDbReady } = await import("../src/db/init");
 const { client } = await import("../src/db");

@@ -15,3 +15,5 @@
 - Matching includes exact/category/time and place-hierarchy retrieval. Immutable event IDs and sequence numbers provide deterministic merged ordering, even under a fixed demo clock.
 - Network roles are `member` for normal users, or explicit `org_staff`/`org_admin` membership in `network_people` with `space='live'`. Provision organization membership through operator-controlled database administration after verifying authority. Registration and demo persona routes cannot grant live membership.
 - Deferred features and deviations are recorded in `IMPLEMENTED_VS_SIMULATED.md`: semantic image inference, QR scanning/rendering, persistent email outbox/delivery, advanced organization analytics, OCR redaction, gated 3D and full historical-campus UI/data migration. Ordinary authorized handover is the delivered presentation path.
+
+- Final verified checkpoint: 218-test integrated regression, 13 final recovery checks, production restart/handover and combined Firefox/manual-form checks passed. Mobile network entry uses the existing navigation row to preserve the campus layout. No new dependency or service was introduced.

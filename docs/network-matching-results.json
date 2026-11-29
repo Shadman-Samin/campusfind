@@ -1,0 +1,70 @@
+{
+  "synthetic": true,
+  "queries": 40,
+  "foundRecords": 25,
+  "positiveQueries": 30,
+  "threshold": 40,
+  "top1": 0.7333333333333333,
+  "top3": 1,
+  "precision": 0.4225352112676056,
+  "returnedCandidates": 71,
+  "failures": [
+    {
+      "query": "Q-wallet-holdout-bn",
+      "expected": [
+        "F-wallet-brown"
+      ],
+      "first": "F-wallet-brown-snap"
+    },
+    {
+      "query": "Q-id-development-en",
+      "expected": [
+        "F-id-navy"
+      ],
+      "first": "F-id-empty"
+    },
+    {
+      "query": "Q-id-development-bl",
+      "expected": [
+        "F-id-navy"
+      ],
+      "first": "F-id-empty"
+    },
+    {
+      "query": "Q-keys-development-en",
+      "expected": [
+        "F-keys-duck"
+      ],
+      "first": "F-keys-padlock"
+    },
+    {
+      "query": "Q-keys-development-bn",
+      "expected": [
+        "F-keys-duck"
+      ],
+      "first": "F-keys-bluefish"
+    },
+    {
+      "query": "Q-earbuds-development-bn",
+      "expected": [
+        "F-earbuds-pro2"
+      ],
+      "first": "F-earbuds-airpods2"
+    },
+    {
+      "query": "Q-backpack-development-en",
+      "expected": [
+        "F-backpack-blue"
+      ],
+      "first": "F-backpack-red"
+    },
+    {
+      "query": "Q-backpack-holdout-bn",
+      "expected": [
+        "F-backpack-olive"
+      ],
+      "first": "F-backpack-olive-zip"
+    }
+  ],
+  "limitations": "Small synthetic bilingual corpus, not field accuracy. No image pairs are labeled here. Image fingerprint quality is not evaluated. No private fields or image guesses are used."
+}

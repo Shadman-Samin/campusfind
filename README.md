@@ -2,7 +2,7 @@
 
 CampusFind helps students compare lost and found reports in English, বাংলা, and Banglish. The matcher suggests leads using public details; a finder or campus desk reviews private ownership proof and confirms the return with a six-digit pickup code.
 
-**Presenting CampusFind?** Run `npm run demo` after installation. The [four-minute showcase and evidence guide](docs/showcase.md) includes a fresh bilingual report, a convincing wrong candidate, public screenshots, and the measured limits of the AI.
+**Presenting CampusFind?** Run `npm run demo` after installation and open **http://localhost:3001/network.html** for the network showcase. The control center runs Metro, authority, hybrid, sighting and competing-claim journeys through real APIs. Use `npm run demo:check` before presenting. See [the six-minute script](docs/DEMO_SCRIPT.md), [implemented versus simulated](docs/IMPLEMENTED_VS_SIMULATED.md) and [verification results](docs/TESTING.md). The original campus showcase remains at `/index.html`. The [four-minute showcase and evidence guide](docs/showcase.md) includes a fresh bilingual report, a convincing wrong candidate, public screenshots, and the measured limits of the AI.
 
 ## Stack
 
@@ -21,7 +21,7 @@ npm run dev
 
 Open **http://localhost:3000**.
 
-Local development initializes `./data/campusfind.db` and its bilingual seed on first boot. `.env.example` lists optional local settings. For a presentation or acceptance test, use the isolated showcase instead of the development database.
+Local development initializes `./data/campusfind.db` without inserting demo accounts by default. `DEMO_MODE=true` explicitly enables local seed accounts and the isolated presenter routes. It is prohibited in production. `.env.example` lists optional local settings. For a presentation or acceptance test, use the isolated showcase instead of the development database.
 
 Use Node.js **20.9 or newer**. The app and local Transformers provider share one Sharp version to avoid native image-library conflicts.
 

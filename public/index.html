@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'" />
   <title>CampusFind — University AI Lost &amp; Found</title>
   <link rel="stylesheet" href="/utilities.css" />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+
   <style>
     :root {
       --bg: #F5F6F2;
@@ -219,6 +219,7 @@
 
       <!-- Right Controls: Notifications + Auth + Report CTA -->
       <div class="flex items-center gap-2">
+        <a href="/network.html" class="hidden md:flex text-xs font-semibold text-[#176B55] px-2 py-2">Network &rarr;</a>
         <button id="notif-btn" type="button" onclick="openNotifications()" class="hidden relative p-2 rounded-[8px] border border-[#D6DED8] hover:bg-[#E9EDE7] text-[#58665F]" aria-label="Notifications">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
@@ -249,6 +250,7 @@
     </button>
     <button type="button" data-mobile-nav="report" onclick="switchView('report')" class="px-2.5 py-1.5 rounded-[8px] text-[#58665F]">Report</button>
     <button type="button" data-mobile-nav="activity" onclick="switchView('activity')" class="px-2.5 py-1.5 rounded-[8px] text-[#58665F]">Activity</button>
+    <a href="/network.html" class="px-2 py-1.5 text-[#176B55]">Network</a>
   </div>
 
   <!-- Main Content -->
