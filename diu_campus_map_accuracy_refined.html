@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIU Permanent Campus — Interactive 3D Map (Daffodil Smart City)</title>
+  <style>
+    :root {
+      --bg-panel: rgba(13, 20, 33, 0.88);
+      --bg-card: rgba(25, 36, 56, 0.72);
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --accent-blue: #38bdf8;
+      --accent-green: #22c55e;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: #090e17;
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    /* CSS2D Label Styles */
+    .map-label {
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(10, 16, 28, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .map-label:hover, .map-label.active {
+      transform: scale(1.12) translateY(-2px);
+      background: #0284c7;
+      border-color: #7dd3fc;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.55);
+      z-index: 100 !important;
+    }
+
+    .map-label .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .map-label.gate-label {
+      background: rgba(120, 53, 15, 0.9);
+      border-color: rgba(251, 191, 36, 0.55);
+      font-size: 10.5px;
+      padding: 3px 8px;
+    }
+
+    .map-label.zone-label {
+      background: rgba(6, 78, 59, 0.85);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    /* Top Header Bar */
+    #top-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 12px;
+    }
+
+    .brand-card {
+      pointer-events: auto;
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #16a34a);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: #fff;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+    }
+
+    .brand-title h1 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.25;
+    }
+
+    .brand-title p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Controls & Search */
+    .controls-cluster {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 8px 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box input {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      width: 210px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .btn {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: rgba(148, 163, 184, 0.4);
+    }
+
+    .btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    /* Left Sidebar Directory */
+    #sidebar {
+      position: fixed;
+      top: 92px;
+      left: 16px;
+      bottom: 16px;
+      width: 295px;
+      z-index: 15;
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #sidebar.collapsed {
+      transform: translateX(-320px);
+    }
+
+    .sidebar-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .pill {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+
+    .pill:hover {
+      color: #fff;
+    }
+
+    .pill.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+
+    .location-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .location-list::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .location-list::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 4px;
+    }
+
+    .loc-item {
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: var(--bg-card);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+
+    .loc-item:hover {
+      background: rgba(39, 54, 82, 0.85);
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+
+    .loc-item.selected {
+      background: rgba(2, 132, 199, 0.24);
+      border-color: #38bdf8;
+    }
+
+    .loc-color {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+
+    .loc-meta h4 {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    .loc-meta span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Right Inspector Card */
+    #inspector {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      width: 340px;
+      z-index: 20;
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      transform: translateY(120%);
+      opacity: 0;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #inspector.visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .inspector-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .cat-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      margin-bottom: 6px;
+    }
+
+    .inspector-top h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .close-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: #cbd5e1;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .close-btn:hover {
+      background: rgba(244, 63, 94, 0.3);
+      color: #fff;
+    }
+
+    .inspector-desc {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      line-height: 1.5;
+      margin: 10px 0 12px;
+    }
+
+    .coord-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: #38bdf8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .floor-list {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .floor-chip {
+      font-size: 10.5px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border-subtle);
+      padding: 3px 7px;
+      border-radius: 5px;
+      color: #e2e8f0;
+    }
+
+    /* Compass & Hint */
+    #hud-bottom-center {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      background: rgba(13, 20, 33, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 768px) {
+      #sidebar {
+        width: 250px;
+        top: 135px;
+      }
+      #inspector {
+        width: calc(100vw - 32px);
+      }
+      #hud-bottom-center {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top Navigation & Map Controls -->
+  <div id="top-bar">
+    <div class="brand-card">
+      <div class="brand-badge">DIU</div>
+      <div class="brand-title">
+        <h1>Daffodil International University — Permanent Campus</h1>
+        <p>Daffodil Smart City, Birulia, Savar • OSM anchor: Knowledge Tower 23.87680° N, 90.31998° E • Building layout is aerial-interpreted</p>
+      </div>
+    </div>
+
+    <div class="controls-cluster">
+      <button class="btn active" id="btn-toggle-sidebar" title="Toggle Building Directory">☰ Directory</button>
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="Search building, hall, gate..." />
+      </div>
+      <button class="btn active" id="btn-toggle-labels">🏷️ Labels</button>
+      <button class="btn" id="btn-top-view">⌖ Top View</button>
+      <button class="btn" id="btn-reset-cam">🎯 Reset 3D</button>
+      <button class="btn" id="btn-day-night">☀️ Day / Dusk</button>
+    </div>
+  </div>
+
+  <!-- Left Building & Zone Directory -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <div style="font-size: 12px; font-weight: 700; color: #e2e8f0;">CAMPUS ZONES & LANDMARKS</div>
+      <div class="filter-pills" id="filter-pills">
+        <button class="pill active" data-cat="all">All</button>
+        <button class="pill" data-cat="academic">Academic</button>
+        <button class="pill" data-cat="admin">Admin & Hub</button>
+        <button class="pill" data-cat="hall">Halls</button>
+        <button class="pill" data-cat="recreation">Parks & Sports</button>
+        <button class="pill" data-cat="gate">Gates</button>
+        <button class="pill" data-cat="external">Nearby</button>
+      </div>
+    </div>
+    <div class="location-list" id="location-list"></div>
+  </aside>
+
+  <!-- Selected Building / Zone Detail Card -->
+  <section id="inspector">
+    <div class="inspector-top">
+      <div>
+        <span class="cat-tag" id="ins-cat">ACADEMIC</span>
+        <h3 id="ins-title">Knowledge Tower (AB-4)</h3>
+      </div>
+      <button class="close-btn" id="ins-close">✕</button>
+    </div>
+    <p class="inspector-desc" id="ins-desc"></p>
+    <div class="coord-box">
+      <span id="ins-coords">Zone ID: AB4 • Map (X: 0, Z: 0)</span>
+      <a id="ins-source" href="https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf" target="_blank" rel="noopener noreferrer" style="color: #7dd3fc; text-decoration: none;">Source / accuracy</a>
+    </div>
+    <div class="floor-list" id="ins-tags"></div>
+  </section>
+
+  <div id="hud-bottom-center">
+    Left-Drag: Orbit • Right-Drag: Pan • Scroll: Zoom • Click a building or marker • mapped points show GPS; other building placements are aerial estimates
+  </div>
+
+  <!-- Three.js & OrbitControls + CSS2DRenderer via CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    // =========================================================================
+    // 1. DIU SPATIAL DATA — GEO-ANCHORED + OFFICIAL-AERIAL INTERPRETATION
+    // =========================================================================
+    // Local axes: +X = east, +Z = south. Knowledge Tower is the map origin.
+    // Coordinates are only attached to features with a mapped point. Other
+    // placements are interpreted from DIU's labelled 2024 handbook aerial and
+    // later official campus imagery; they are NOT surveyed building coordinates.
+    const MAP_ORIGIN = { lat: 23.8768, lon: 90.31998 }; // OSM Knowledge Tower point
+    const WORLD_UNITS_PER_METER = 0.5;
+    function geoToWorld(lat, lon) {
+      const eastMeters = (lon - MAP_ORIGIN.lon) * 111320 * Math.cos(MAP_ORIGIN.lat * Math.PI / 180);
+      const southMeters = (MAP_ORIGIN.lat - lat) * 111320;
+      return { x: eastMeters * WORLD_UNITS_PER_METER, z: southMeters * WORLD_UNITS_PER_METER };
+    }
+    const aerial = 'DIU Student Handbook 2024 labelled aerial; approximate visual placement';
+    const guidebook = 'DIU Architecture Layout Plan; location verified, footprint approximate';
+    const mapped = 'OpenStreetMap mapped feature; coordinate-based placement';
+    const MAP_SOURCES = [
+      { label: 'DIU Student Handbook 2024 — labelled Daffodil Smart City aerial', url: 'https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf' },
+      { label: 'DIU Architecture Layout Plan — office/building levels', url: 'https://daffodilvarsity.edu.bd/charter-guidebook/Arch%20Layout%20Plan%20for%20DIU%20Students%2C%20Guardians%2C%20and%20Visitors-architecture.pdf' },
+      { label: 'DIU official campus / building information', url: 'https://daffodilvarsity.edu.bd/at-a-glance' },
+      { label: 'OpenStreetMap contributors and data licence', url: 'https://www.openstreetmap.org/copyright' }
+    ];
+
+    const CAMPUS_LOCATIONS = [
+      {
+        id: 'ab4-knowledge-tower', name: 'Knowledge Tower (AB-4)', shortName: 'Knowledge Tower',
+        category: 'academic', color: '#0284c7', ...geoToWorld(23.8768, 90.31998), lat: 23.8768, lon: 90.31998,
+        width: 48, depth: 34, height: 34, style: 'knowledge-tower',
+        positionSource: mapped, accuracy: 'Mapped OSM point; building form is representative, not a surveyed model.',
+        sourceUrl: 'https://mapcarta.com/W587826212',
+        description: 'DIU’s Knowledge Tower (AB-4). DIU’s architecture guidebook places the CC Control Room / Lost & Found and Security at Ground level; Registrar and DSA at Level 1; Library at Level 4; and VC / Pro-VC offices at Level 5.',
+        tags: ['Ground: Security & Lost and Found', 'L1: Registrar / DSA', 'L4: Library', 'L5: VC / Pro-VC', 'L7: BLC']
+      },
+      {
+        id: 'engineering-complex', name: 'Engineering Campus', shortName: 'Engineering Campus', category: 'academic', color: '#0ea5e9',
+        x: 34, z: -22, width: 42, depth: 26, height: 18, style: 'campus-block',
+        positionSource: aerial, accuracy: 'Approximate position read from the official labelled aerial; footprint and height are illustrative.',
+        description: 'Engineering Campus is labelled behind the Knowledge Tower in DIU’s published campus aerial. The architecture guidebook also identifies the Engineering Campus as an office location.',
+        tags: ['Engineering faculty', 'Approximate aerial placement']
+      },
+      {
+        id: 'central-field', name: 'Main Playground', shortName: 'Main Playground', category: 'recreation', color: '#16a34a',
+        x: 43, z: 49, width: 62, depth: 42, height: 0.35, style: 'stadium-field',
+        positionSource: aerial, accuracy: 'Field position and orientation interpreted from DIU’s official labelled aerial; dimensions are not surveyed.',
+        description: 'The large central Playground shown in DIU’s campus map, between the Knowledge Tower side of campus and the Inspiration / eastern facilities.',
+        tags: ['Main campus playground', 'Approximate field outline']
+      },
+      {
+        id: 'ab1-inspiration', name: 'Inspiration Building (AB-1)', shortName: 'Inspiration (AB-1)', category: 'academic', color: '#2563eb',
+        x: 76, z: 37, width: 38, depth: 30, height: 18, style: 'inspiration-courtyard',
+        positionSource: aerial, accuracy: 'Approximate position from official aerial; U-shaped massing follows DIU’s published building photograph.',
+        description: 'Inspiration (AB-1), shown on the eastern side of the main playground. DIU’s architecture guidebook places Accounts at Level 1, Examinations at Level 2, and Treasurer / Finance & Accounts offices at Level 3.',
+        tags: ['L1: Accounts', 'L2: Examinations', 'L3: Treasurer / F&A', 'Courtyard building']
+      },
+      {
+        id: 'admission-building', name: 'Admission Building', shortName: 'Admission Office', category: 'admin', color: '#f59e0b',
+        x: 40, z: 78, width: 18, depth: 12, height: 7, style: 'modern-pavilion',
+        positionSource: aerial, accuracy: 'Approximate aerial placement. DIU’s guidebook confirms it is inside the Gate 2 & 3 area.',
+        description: 'Admission Office building located inside the Gate 2 and Gate 3 entrance area, as specified in DIU’s architecture guidebook.',
+        tags: ['Level 1 & 2', 'Inside Gate 2 & 3']
+      },
+      {
+        id: 'food-court-store', name: 'Food Court & Campus Store', shortName: 'Food Court / Store', category: 'admin', color: '#ec4899',
+        x: 9, z: 43, width: 22, depth: 15, height: 8, style: 'campus-block',
+        positionSource: aerial, accuracy: 'Approximate position from the labelled campus aerial; internal footprint is illustrative.',
+        description: 'The campus Food Court and Campus Store are labelled facilities. DIU’s architecture guidebook locates the 1-Card Office on Level 2 and the Proctor Office on Level 3 of the Campus Store.',
+        tags: ['Food Court', 'L2: 1-Card Office', 'L3: Proctor Office']
+      },
+      {
+        id: 'knowledge-valley', name: 'Knowledge Valley', shortName: 'Knowledge Valley', category: 'recreation', color: '#10b981',
+        x: 15, z: 28, width: 20, depth: 13, height: 0.5, style: 'amphitheater',
+        positionSource: aerial, accuracy: 'Approximate zone placement from official campus imagery.',
+        description: 'Knowledge Valley is named in DIU campus material. This marker represents the outdoor campus zone, not a surveyed boundary.',
+        tags: ['Outdoor student area', 'Approximate zone']
+      },
+      {
+        id: 'swimming-pool', name: 'Swimming Pool', shortName: 'Swimming Pool', category: 'recreation', color: '#06b6d4',
+        x: -8, z: 70, width: 20, depth: 10, height: 0.3, style: 'pool',
+        positionSource: aerial, accuracy: 'Approximate position from DIU’s labelled aerial; pool dimensions are illustrative.',
+        description: 'Swimming Pool, labelled on DIU’s 2024 Daffodil Smart City campus aerial.',
+        tags: ['Sports facility', 'Approximate placement']
+      },
+      {
+        id: 'golf-court', name: 'Golf Court / Practice Area', shortName: 'Golf Court', category: 'recreation', color: '#84cc16',
+        x: 5, z: 82, width: 25, depth: 13, height: 0.2, style: 'landscape-zone',
+        positionSource: aerial, accuracy: 'Approximate position from official campus aerial.',
+        description: 'Golf Court / practice area shown near the swimming pool and the southern campus frontage in DIU’s published aerial.',
+        tags: ['Golf practice area', 'Approximate zone']
+      },
+      {
+        id: 'golf-sculpture', name: 'Golf Sculpture', shortName: 'Golf Sculpture', category: 'recreation', color: '#a3a3a3',
+        x: 20, z: 91, width: 7, depth: 7, height: 4, style: 'sculpture',
+        positionSource: aerial, accuracy: 'Approximate marker placement from the labelled aerial.',
+        description: 'Golf Sculpture is separately labelled on DIU’s 2024 campus aerial. This is a representative landmark marker.',
+        tags: ['Campus landmark', 'Approximate placement']
+      },
+      {
+        id: 'shahid-minar', name: 'Shaheed Minar', shortName: 'Shaheed Minar', category: 'admin', color: '#a78bfa',
+        x: 27, z: 91, width: 8, depth: 7, height: 5, style: 'monument',
+        positionSource: aerial, accuracy: 'Approximate placement from official aerial; monument geometry is illustrative.',
+        description: 'Shaheed Minar, separately labelled near the southern campus side in DIU’s published aerial.',
+        tags: ['Campus monument', 'Approximate placement']
+      },
+      {
+        id: 'prayer-dining-room', name: 'Prayer Dining Room', shortName: 'Prayer Dining Room', category: 'admin', color: '#818cf8',
+        x: 13, z: 48, width: 14, depth: 11, height: 6, style: 'campus-block',
+        positionSource: aerial, accuracy: 'Approximate visual placement from official aerial.',
+        description: 'Prayer Dining Room, a separately labelled facility on DIU’s campus map.',
+        tags: ['Campus facility', 'Approximate placement']
+      },
+      {
+        id: 'amar-food-lab', name: 'Amar Food Lab', shortName: 'Amar Food Lab', category: 'admin', color: '#fb923c',
+        x: -34, z: 42, width: 18, depth: 12, height: 7, style: 'campus-block',
+        positionSource: aerial, accuracy: 'Approximate visual placement from official aerial.',
+        description: 'Amar Food Lab, labelled on DIU’s 2024 campus aerial. The 3D footprint is illustrative.',
+        tags: ['Food lab', 'Approximate placement']
+      },
+      {
+        id: 'bonomaya-lake', name: 'Bonomaya', shortName: 'Bonomaya', category: 'recreation', color: '#22d3ee',
+        x: 99, z: 13, width: 26, depth: 18, height: 0.25, style: 'landscape-zone',
+        positionSource: aerial, accuracy: 'Approximate zone placement from official aerial; not a surveyed water boundary.',
+        description: 'Bonomaya, labelled near the Inspiration side of DIU’s published campus aerial. Kept separate from the broader DSC lake / water landscape.',
+        tags: ['Bonomaya campus area', 'Approximate zone']
+      },
+      {
+        id: 'central-mosque', name: 'Campus Mosque', shortName: 'Mosque', category: 'admin', color: '#6366f1',
+        x: 100, z: 50, width: 16, depth: 13, height: 10, style: 'mosque',
+        positionSource: aerial, accuracy: 'Approximate placement from the labelled campus aerial; not an OSM building pin.',
+        description: 'Mosque, labelled as a campus facility in DIU’s published aerial. This is distinct from Dottopara Central Jame Mosjid outside the campus.',
+        tags: ['Campus mosque', 'Approximate placement']
+      },
+      {
+        id: 'falcon', name: 'Falcon', shortName: 'Falcon', category: 'admin', color: '#a3e635',
+        x: 112, z: 61, width: 17, depth: 11, height: 7, style: 'campus-block',
+        positionSource: aerial, accuracy: 'Approximate placement from official aerial; facility footprint is not surveyed.',
+        description: 'Falcon is a named location on DIU’s 2024 campus aerial. Its exact building footprint and function are not asserted here.',
+        tags: ['Named campus location', 'Function not inferred']
+      },
+      {
+        id: 'green-garden', name: 'Green Garden', shortName: 'Green Garden', category: 'recreation', color: '#22c55e',
+        x: 112, z: 79, width: 26, depth: 20, height: 0.25, style: 'landscape-zone',
+        positionSource: aerial, accuracy: 'Approximate landscape-zone placement from official aerial.',
+        description: 'Green Garden, labelled along the eastern side of the main playground in DIU’s published aerial.',
+        tags: ['Green space', 'Approximate zone']
+      },
+      {
+        id: 'basketball-ground', name: 'Basketball Ground', shortName: 'Basketball Ground', category: 'recreation', color: '#14b8a6',
+        ...geoToWorld(23.87554, 90.3211), lat: 23.87554, lon: 90.3211,
+        width: 25, depth: 17, height: 0.35, style: 'basketball',
+        positionSource: mapped, accuracy: 'Mapped OSM feature coordinate; court dimensions are representative.',
+        sourceUrl: 'https://mapcarta.com/W587820832',
+        description: 'Basketball Ground mapped as a leisure pitch and basketball sport feature in OpenStreetMap. This is one of the few nearby campus facilities with an independently mapped coordinate.',
+        tags: ['OSM mapped point', 'Basketball pitch']
+      },
+      {
+        id: 'diu-cafeteria', name: 'DIU Cafeteria', shortName: 'DIU Cafeteria', category: 'admin', color: '#f472b6',
+        ...geoToWorld(23.87512, 90.32146), lat: 23.87512, lon: 90.32146,
+        width: 18, depth: 12, height: 7, style: 'modern-pavilion',
+        positionSource: mapped, accuracy: 'Mapped OSM point; footprint and height are illustrative.',
+        sourceUrl: 'https://mapcarta.com/W587817464',
+        description: 'DIU Cafeteria, mapped as a restaurant/building in OpenStreetMap. Kept distinct from the handbook’s separately labelled Food Court and Campus Store.',
+        tags: ['OSM mapped point', 'Restaurant / building']
+      },
+      {
+        id: 'gym-medical', name: 'Gym Building & Medical Center', shortName: 'Gym / Medical Center', category: 'recreation', color: '#14b8a6',
+        x: 21, z: 61, width: 20, depth: 14, height: 9, style: 'campus-block',
+        positionSource: aerial, accuracy: 'Gym is a documented DIU facility; this footprint is approximate because no building coordinate was verified.',
+        description: 'DIU’s guidebook locates the Medical Center on Level 1 of the Gym Building. The building marker is approximate; the internal office location is documented.',
+        tags: ['L1: Medical Center', 'Gym Building', 'Approximate footprint']
+      },
+      {
+        id: 'shadhinota-kendro', name: 'Shadhinota Sommelon Kendro', shortName: 'Central Auditorium', category: 'admin', color: '#8b5cf6',
+        x: -18, z: 32, width: 30, depth: 22, height: 9, style: 'auditorium-block',
+        positionSource: aerial, accuracy: 'Campus venue is documented; this position and massing are illustrative pending a mapped building footprint.',
+        description: 'Shadhinota Sommelon Kendro / Central Auditorium is a DIU venue. The previous fictional dome and unsupported 6,000-seat label have been removed; this is a neutral massing placeholder.',
+        tags: ['Central Auditorium', 'Massing illustrative']
+      },
+      {
+        id: 'yksg-halls', name: 'Younus Khan Scholars’ Garden (YKSG)', shortName: 'YKSG Halls', category: 'hall', color: '#ea580c',
+        x: 66, z: -25, width: 48, depth: 24, height: 27, style: 'hall-cluster',
+        positionSource: aerial, accuracy: 'Hall cluster position interpreted from DIU aerials; individual building footprints are approximate.',
+        description: 'Residential hall cluster. DIU’s hall administration lists YKSG-1, YKSG-2 and YKSG-3. The 2024/2026 aerials show multiple separate hall blocks; this grouped model is for orientation only.',
+        tags: ['YKSG-1', 'YKSG-2', 'YKSG-3', 'Approximate cluster']
+      },
+      {
+        id: 'rasg-halls', name: 'RASG-02', shortName: 'RASG-02', category: 'hall', color: '#db2777',
+        x: 18, z: -9, width: 25, depth: 18, height: 22, style: 'hall-cluster-female',
+        positionSource: aerial, accuracy: 'Approximate building placement interpreted from the labelled aerial; not a surveyed footprint.',
+        description: 'RASG-02, identified in DIU hall information and labelled in the campus aerial. This marker is placed approximately.',
+        tags: ['Rowshan Ara Scholars’ Garden', 'Approximate placement']
+      },
+      {
+        id: 'rasg-01', name: 'RASG-01', shortName: 'RASG-01', category: 'hall', color: '#db2777',
+        x: 132, z: -8, width: 24, depth: 17, height: 22, style: 'hall-cluster-female',
+        positionSource: aerial, accuracy: 'Approximate building placement interpreted from the labelled aerial; not a surveyed footprint.',
+        description: 'RASG-01, labelled on DIU’s campus aerial. Its displayed placement is approximate.',
+        tags: ['Rowshan Ara Scholars’ Garden', 'Approximate placement']
+      },
+      {
+        id: 'rasg-01-extension', name: 'RASG-01 (Extension)', shortName: 'RASG Extension', category: 'hall', color: '#db2777',
+        x: -47, z: 106, width: 22, depth: 15, height: 18, style: 'campus-block',
+        positionSource: aerial, accuracy: 'Separate extension label appears on DIU’s aerial; placement is approximate.',
+        description: 'RASG-01 Extension, separately labelled in DIU’s campus aerial. Do not treat this marker as a GPS survey.',
+        tags: ['Hall extension', 'Approximate placement']
+      },
+      {
+        id: 'transport-pool', name: 'Transport Pool & Transport Office', shortName: 'Transport Pool', category: 'admin', color: '#64748b',
+        x: 93, z: -57, width: 33, depth: 20, height: 4, style: 'bus-depot',
+        positionSource: guidebook, accuracy: 'DIU guidebook says Transport Pool is behind Scholars’ Home; exact pin/footprint not verified.',
+        description: 'Transport Pool / Transport Office. DIU’s architecture guidebook describes the Transport Pool as behind Scholars’ Home. The map position is indicative.',
+        tags: ['Behind Scholars’ Home', 'Transport Office', 'Approximate placement']
+      },
+      {
+        id: 'gate-4', name: 'Gate 04', shortName: 'Gate 04', category: 'gate', color: '#f59e0b',
+        x: -9, z: 100, width: 9, depth: 5, height: 6, style: 'gate-arch',
+        positionSource: aerial, accuracy: 'Gate number verified from DIU aerial; relative placement is approximate.',
+        description: 'Gate 04. The official campus aerial shows Gate 04 at the left end of the front entrance line.',
+        tags: ['Official map label', 'Approximate location']
+      },
+      {
+        id: 'gate-3', name: 'Gate 03', shortName: 'Gate 03', category: 'gate', color: '#f59e0b',
+        x: 25, z: 109, width: 9, depth: 5, height: 6, style: 'gate-arch',
+        positionSource: aerial, accuracy: 'Gate number verified from DIU aerial; relative placement is approximate.',
+        description: 'Gate 03, shown between Gate 04 and Gate 02 in DIU’s official campus aerial.',
+        tags: ['Official map label', 'Approximate location']
+      },
+      {
+        id: 'gate-2-3', name: 'Gate 02', shortName: 'Gate 02', category: 'gate', color: '#f59e0b',
+        x: 60, z: 112, width: 9, depth: 5, height: 6, style: 'gate-arch',
+        aliases: ['gate-2'], positionSource: aerial, accuracy: 'Gate number verified from DIU aerial; relative placement is approximate.',
+        description: 'Gate 02. DIU’s architecture guidebook places the Admission Building inside the Gate 2 & 3 entrance area.',
+        tags: ['Official map label', 'Admission Building nearby']
+      },
+      {
+        id: 'gate-1', name: 'Gate 01', shortName: 'Gate 01', category: 'gate', color: '#f59e0b',
+        x: 113, z: 119, width: 9, depth: 5, height: 6, style: 'gate-arch',
+        positionSource: aerial, accuracy: 'Gate number verified from DIU aerial; relative placement is approximate.',
+        description: 'Gate 01, shown at the right end of the front entrance line in DIU’s official campus aerial.',
+        tags: ['Official map label', 'Approximate location']
+      },
+      {
+        id: 'savora-nearby', name: 'Savora Restaurant', shortName: 'Savora (nearby)', category: 'external', color: '#94a3b8',
+        ...geoToWorld(23.87595, 90.32298), lat: 23.87595, lon: 90.32298,
+        width: 12, depth: 9, height: 4, style: 'external-pavilion',
+        positionSource: mapped, accuracy: 'Mapped OSM point; outside/near the DIU campus area, not represented as a university facility.',
+        sourceUrl: 'https://mapcarta.com/W1249020760',
+        description: 'Nearby restaurant mapped in OpenStreetMap. Shown only as surrounding-area context; not a DIU facility.',
+        tags: ['Nearby context', 'OSM mapped point']
+      },
+      {
+        id: 'dottopara-mosque-nearby', name: 'Dottopara Central Jame Mosjid', shortName: 'Dottopara Mosque', category: 'external', color: '#94a3b8',
+        ...geoToWorld(23.87269, 90.31986), lat: 23.87269, lon: 90.31986,
+        width: 12, depth: 10, height: 7, style: 'external-pavilion',
+        positionSource: mapped, accuracy: 'Mapped OSM point outside the campus; shown as geographic context.',
+        sourceUrl: 'https://mapcarta.com/W587817383',
+        description: 'Dottopara Central Jame Mosjid is a nearby mapped mosque south of Knowledge Tower. It is not the campus Mosque labelled in DIU’s aerial.',
+        tags: ['Outside campus', 'OSM mapped point']
+      },
+      {
+        id: 'dattapara-eidgah-nearby', name: 'Dattapara Eidgah', shortName: 'Dattapara Eidgah', category: 'external', color: '#94a3b8',
+        ...geoToWorld(23.87222, 90.31947), lat: 23.87222, lon: 90.31947,
+        width: 12, depth: 10, height: 0.5, style: 'landscape-zone',
+        positionSource: mapped, accuracy: 'Mapped OSM point outside the campus; shown as geographic context.',
+        sourceUrl: 'https://mapcarta.com/W587823110',
+        description: 'Dattapara Eidgah, a nearby mapped place south-west of Knowledge Tower. Included to orient the campus in its surroundings.',
+        tags: ['Outside campus', 'OSM mapped point']
+      }
+    ];
+
+    // Compatibility aliases for earlier report integrations.
+    const resolveLocationId = (id) => {
+      const loc = CAMPUS_LOCATIONS.find((entry) => entry.id === id || (entry.aliases || []).includes(id));
+      return loc || null;
+    };
+
+    // =========================================================================
+    // 2. SCENE, CAMERA, RENDERER & CONTROLS
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1322);
+    scene.fog = new THREE.FogExp2(0x0b1322, 0.0021);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1200);
+    const defaultCamPos = new THREE.Vector3(52, 220, 274);
+    const defaultTarget = new THREE.Vector3(48, 0, 30);
+    camera.position.copy(defaultCamPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    container.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.style.position = 'fixed';
+    labelRenderer.domElement.style.top = '0px';
+    labelRenderer.domElement.style.left = '0px';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    labelRenderer.domElement.style.zIndex = '5';
+    container.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2.12;
+    controls.minDistance = 28;
+    controls.maxDistance = 520;
+    controls.target.copy(defaultTarget);
+
+    // =========================================================================
+    // 3. LIGHTING (Sun + Hemisphere + Atmospheric Glow)
+    // =========================================================================
+    let isDayMode = true;
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.85);
+    dirLight.position.set(110, 160, 95);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 20;
+    dirLight.shadow.camera.far = 420;
+    const d = 220;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // =========================================================================
+    // 4. PROCEDURAL TEXTURES & CAMPUS GROUND / ROADS / LANDSCAPING
+    // =========================================================================
+    function createWindowTexture(baseHex, glassHex, rows = 8, cols = 12) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const padX = 256 / cols;
+      const padY = 256 / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          ctx.fillStyle = glassHex;
+          ctx.fillRect(c * padX + 4, r * padY + 5, padX - 8, padY - 9);
+          // Subtle reflection highlight
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          ctx.fillRect(c * padX + 5, r * padY + 6, (padX - 10) * 0.45, padY - 11);
+        }
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    // Surrounding Daffodil Smart City Base Terrain
+    const outerGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(750, 750),
+      new THREE.MeshStandardMaterial({ color: 0x16261d, roughness: 0.95 })
+    );
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.y = -0.2;
+    outerGround.receiveShadow = true;
+    scene.add(outerGround);
+
+    // Campus parcel: intentionally soft-edged and illustrative; DIU's public
+    // sources do not expose a surveyed parcel boundary. Avoid false perimeter walls.
+    // World-space outline points (x, z), mapped to Shape's (x, -z) plane.
+    const campusOutline = [
+      [-65, -75], [-55, -20], [-42, 30], [-27, 65], [-8, 95],
+      [30, 116], [72, 133], [115, 138], [146, 112], [152, 70],
+      [150, 25], [126, -28], [95, -58], [38, -75], [-18, -75]
+    ];
+    const campusShape = new THREE.Shape();
+    campusShape.moveTo(campusOutline[0][0], -campusOutline[0][1]);
+    campusOutline.slice(1).forEach(([x, z]) => campusShape.lineTo(x, -z));
+    campusShape.closePath();
+    const campusPad = new THREE.Mesh(
+      new THREE.ShapeGeometry(campusShape),
+      new THREE.MeshStandardMaterial({ color: 0x254d34, roughness: 0.96, side: THREE.DoubleSide })
+    );
+    campusPad.rotation.x = -Math.PI / 2;
+    campusPad.position.y = 0.015;
+    campusPad.receiveShadow = true;
+    scene.add(campusPad);
+
+    // Subtle, non-surveyed site edge. It is a visual campus extent, not a legal boundary.
+    const edgePoints = campusOutline.map(([x, z]) => new THREE.Vector3(x, 0.12, z));
+    const edgeGeometry = new THREE.BufferGeometry().setFromPoints(edgePoints);
+    const campusEdge = new THREE.LineLoop(edgeGeometry, new THREE.LineBasicMaterial({ color: 0x83a98a, transparent: true, opacity: 0.3 }));
+    scene.add(campusEdge);
+
+    // Aerial-informed access paths. These are visual paths, not a surveyed road network.
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x303a45, roughness: 0.9 });
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0x8b9692, roughness: 0.95 });
+    function addRoadSegment(x1, z1, x2, z2, width = 5.5, material = roadMat, y = 0.13) {
+      const dx = x2 - x1, dz = z2 - z1;
+      const length = Math.hypot(dx, dz);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, 0.16, width), material);
+      mesh.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+      mesh.rotation.y = -Math.atan2(dz, dx);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    }
+    // Frontage road / Gate 04 → Gate 03 → Gate 02 → Gate 01.
+    addRoadSegment(-38, 124, 145, 143, 8.5, roadMat, 0.12);
+    addRoadSegment(-9, 124, -9, 101, 5.2, roadMat);
+    addRoadSegment(25, 127, 25, 110, 5.2, roadMat);
+    addRoadSegment(60, 129, 60, 113, 5.2, roadMat);
+    addRoadSegment(113, 136, 113, 120, 5.2, roadMat);
+    // Internal campus spine and cross-connections, inferred from the aerial arrangement.
+    addRoadSegment(0, 101, 17, 65, 5.0, roadMat);
+    addRoadSegment(17, 65, 43, 48, 5.0, roadMat);
+    addRoadSegment(43, 48, 75, 37, 4.8, roadMat);
+    addRoadSegment(25, 93, 40, 78, 4.5, pathMat, 0.2);
+    addRoadSegment(60, 94, 40, 78, 4.5, pathMat, 0.2);
+    addRoadSegment(43, 48, 66, 10, 4.0, pathMat, 0.2);
+    addRoadSegment(34, -22, 18, -4, 4.0, pathMat, 0.2);
+    addRoadSegment(66, -25, 91, -2, 4.0, pathMat, 0.2);
+    addRoadSegment(76, 37, 100, 50, 4.0, pathMat, 0.2);
+
+    // =========================================================================
+    // 5. ARCHITECTURAL 3D BUILDING GENERATORS
+    // =========================================================================
+    const interactiveMeshes = [];
+    const buildingGroups = new Map();
+    const labelObjects = [];
+
+    const texBlueFacade = createWindowTexture('#cbd5e1', '#0369a1', 10, 14);
+    const texTerracottaFacade = createWindowTexture('#b45309', '#1e293b', 8, 12);
+    const texCreamFacade = createWindowTexture('#e2e8f0', '#0f172a', 7, 12);
+    const texRoseFacade = createWindowTexture('#fbcfe8', '#334155', 7, 10);
+
+    function buildLandmarkMesh(loc) {
+      const group = new THREE.Group();
+      group.position.set(loc.x, 0.2, loc.z);
+      group.userData = { location: loc };
+
+      const registerHitbox = (mesh) => {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { location: loc };
+        interactiveMeshes.push(mesh);
+      };
+
+      if (loc.style === 'knowledge-tower') {
+        // Reference: DIU's published Knowledge Tower photograph shows a broad
+        // multi-wing white/blue academic tower with a prominent curved glazed podium.
+        const facade = new THREE.MeshStandardMaterial({ map: texBlueFacade, roughness: 0.46, color: 0xe8eef4 });
+        const glass = new THREE.MeshStandardMaterial({ color: 0x3286a5, metalness: 0.22, roughness: 0.22, transparent: true, opacity: 0.82 });
+        const trim = new THREE.MeshStandardMaterial({ color: 0x8ea6b5, roughness: 0.48 });
+        const rearWing = new THREE.Mesh(new THREE.BoxGeometry(43, 31, 17), facade);
+        rearWing.position.set(2, 15.5, -7);
+        registerHitbox(rearWing);
+        const westWing = new THREE.Mesh(new THREE.BoxGeometry(16, 29, 28), facade);
+        westWing.position.set(-16, 14.5, 2);
+        registerHitbox(westWing);
+        const eastWing = new THREE.Mesh(new THREE.BoxGeometry(16, 31, 27), facade);
+        eastWing.position.set(19, 15.5, 1);
+        registerHitbox(eastWing);
+        // Curved glazed front podium / entrance volume.
+        const podium = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 12, 40, 1, false, Math.PI * 0.08, Math.PI * 0.84), glass);
+        podium.rotation.y = Math.PI / 2;
+        podium.scale.set(1.0, 1.0, 0.72);
+        podium.position.set(3, 6.5, 13);
+        registerHitbox(podium);
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(27, 1.4, 11), trim);
+        canopy.position.set(3, 12.7, 13);
+        registerHitbox(canopy);
+        group.add(rearWing, westWing, eastWing, podium, canopy);
+      } else if (loc.style === 'inspiration-courtyard') {
+        // Reference: DIU's official Inspiration photo shows a multi-storey U-shaped
+        // courtyard building with cream balcony bands and a red-brick ground level.
+        const brick = new THREE.MeshStandardMaterial({ color: 0x9b5b48, roughness: 0.85 });
+        const cream = new THREE.MeshStandardMaterial({ color: 0xd9d0bd, roughness: 0.68 });
+        const glass = new THREE.MeshStandardMaterial({ color: 0x6d98a4, roughness: 0.3, metalness: 0.12 });
+        const w = loc.width, d = loc.depth, h = loc.height;
+        const rear = new THREE.Mesh(new THREE.BoxGeometry(w, h, 7), cream);
+        rear.position.set(0, h / 2, -d / 2 + 3.5);
+        registerHitbox(rear);
+        const left = new THREE.Mesh(new THREE.BoxGeometry(7, h, d - 7), cream);
+        left.position.set(-w / 2 + 3.5, h / 2, 0);
+        registerHitbox(left);
+        const right = new THREE.Mesh(new THREE.BoxGeometry(7, h, d - 7), cream);
+        right.position.set(w / 2 - 3.5, h / 2, 0);
+        registerHitbox(right);
+        const baseRear = new THREE.Mesh(new THREE.BoxGeometry(w, 3.4, 7), brick);
+        baseRear.position.set(0, 1.7, -d / 2 + 3.5);
+        registerHitbox(baseRear);
+        const baseLeft = new THREE.Mesh(new THREE.BoxGeometry(7, 3.4, d - 7), brick);
+        baseLeft.position.set(-w / 2 + 3.5, 1.7, 0);
+        registerHitbox(baseLeft);
+        const baseRight = new THREE.Mesh(new THREE.BoxGeometry(7, 3.4, d - 7), brick);
+        baseRight.position.set(w / 2 - 3.5, 1.7, 0);
+        registerHitbox(baseRight);
+        const courtyard = new THREE.Mesh(new THREE.BoxGeometry(w - 15, 0.22, d - 13), new THREE.MeshStandardMaterial({ color: 0x657b5d, roughness: 0.92 }));
+        courtyard.position.set(0, 0.12, 2.5);
+        group.add(rear, left, right, baseRear, baseLeft, baseRight, courtyard);
+        // Horizontal balcony / floor bands give the real facade rhythm.
+        for (let level = 1; level <= 4; level++) {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.48, 0.85), glass);
+          band.position.set(0, 3.7 + level * 3.0, d / 2 - 0.45);
+          group.add(band);
+        }
+      } else if (loc.style === 'campus-block') {
+        const wall = new THREE.MeshStandardMaterial({ map: texCreamFacade, color: 0xe1e7e7, roughness: 0.62 });
+        const brick = new THREE.MeshStandardMaterial({ color: 0x9a5948, roughness: 0.85 });
+        const main = new THREE.Mesh(new THREE.BoxGeometry(loc.width, loc.height, loc.depth), wall);
+        main.position.y = loc.height / 2;
+        registerHitbox(main);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(loc.width + 0.4, 2.4, loc.depth + 0.4), brick);
+        base.position.y = 1.2;
+        registerHitbox(base);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(loc.width + 1, 0.9, loc.depth + 1), new THREE.MeshStandardMaterial({ color: 0x9daeb2, roughness: 0.6 }));
+        roof.position.y = loc.height + 0.45;
+        registerHitbox(roof);
+        group.add(main, base, roof);
+      } else if (loc.style === 'auditorium-block') {
+        const wall = new THREE.MeshStandardMaterial({ color: 0xd8dce1, roughness: 0.55 });
+        const glass = new THREE.MeshStandardMaterial({ color: 0x544b81, roughness: 0.28, metalness: 0.2 });
+        const base = new THREE.Mesh(new THREE.BoxGeometry(loc.width, loc.height * 0.62, loc.depth), wall);
+        base.position.y = loc.height * 0.31;
+        registerHitbox(base);
+        const front = new THREE.Mesh(new THREE.BoxGeometry(loc.width * 0.68, loc.height * 0.6, 0.7), glass);
+        front.position.set(0, loc.height * 0.38, loc.depth / 2 + 0.4);
+        registerHitbox(front);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(loc.width + 1.5, 1.1, loc.depth + 1.5), wall);
+        roof.position.y = loc.height * 0.62 + 0.55;
+        registerHitbox(roof);
+        group.add(base, front, roof);
+      } else if (loc.style === 'pool') {
+        const water = new THREE.Mesh(new THREE.BoxGeometry(loc.width, 0.35, loc.depth), new THREE.MeshPhysicalMaterial({ color: 0x1298c5, roughness: 0.18, metalness: 0.12, clearcoat: 0.8 }));
+        water.position.y = 0.18;
+        registerHitbox(water);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(loc.width + 3, 0.24, loc.depth + 3), new THREE.MeshStandardMaterial({ color: 0xbab9aa, roughness: 0.9 }));
+        deck.position.y = 0.03;
+        group.add(deck, water);
+      } else if (loc.style === 'basketball') {
+        const court = new THREE.Mesh(new THREE.BoxGeometry(loc.width, 0.3, loc.depth), new THREE.MeshStandardMaterial({ color: 0x3d8a76, roughness: 0.8 }));
+        court.position.y = 0.16;
+        registerHitbox(court);
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
+        const mid = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.34, loc.depth - 1), lineMat);
+        mid.position.y = 0.33;
+        const edgeA = new THREE.Mesh(new THREE.BoxGeometry(loc.width - 1, 0.34, 0.25), lineMat);
+        edgeA.position.set(0, 0.33, -loc.depth / 2 + 0.5);
+        const edgeB = edgeA.clone(); edgeB.position.z = loc.depth / 2 - 0.5;
+        group.add(court, mid, edgeA, edgeB);
+      } else if (loc.style === 'landscape-zone') {
+        const patch = new THREE.Mesh(new THREE.CircleGeometry(Math.max(loc.width, loc.depth) * 0.52, 32), new THREE.MeshStandardMaterial({ color: loc.id === 'bonomaya-lake' ? 0x2e8ca0 : 0x39794e, roughness: 0.88, transparent: true, opacity: 0.9 }));
+        patch.rotation.x = -Math.PI / 2;
+        patch.position.y = 0.12;
+        patch.scale.set(1.25, 0.78, 1);
+        registerHitbox(patch);
+        group.add(patch);
+      } else if (loc.style === 'sculpture' || loc.style === 'monument') {
+        const stone = new THREE.MeshStandardMaterial({ color: loc.style === 'monument' ? 0xe5e7eb : 0xb5a58a, roughness: 0.72 });
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(loc.width, 0.7, loc.depth), stone);
+        plinth.position.y = 0.35;
+        registerHitbox(plinth);
+        const form = loc.style === 'monument'
+          ? new THREE.Mesh(new THREE.BoxGeometry(1.2, loc.height, 0.7), stone)
+          : new THREE.Mesh(new THREE.TorusKnotGeometry(1.8, 0.42, 64, 8), stone);
+        form.position.y = loc.height / 2 + 0.7;
+        registerHitbox(form);
+        group.add(plinth, form);
+      } else if (loc.style === 'external-pavilion') {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(loc.width, Math.max(2, loc.height), loc.depth), new THREE.MeshStandardMaterial({ color: 0x858f91, roughness: 0.76 }));
+        base.position.y = Math.max(2, loc.height) / 2;
+        registerHitbox(base);
+        group.add(base);
+      } else if (loc.style === 'tower-courtyard') {
+        // Knowledge Tower (AB-4): Iconic hollow-square / U-shaped multi-story academic tower
+        const matWall = new THREE.MeshStandardMaterial({ map: texBlueFacade, roughness: 0.45 });
+        const matTrim = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3 });
+        const t = 11; // wing thickness
+        const w = loc.width;
+        const d = loc.depth;
+        const h = loc.height;
+
+        const front = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), matWall);
+        front.position.set(0, h / 2, d / 2 - t / 2);
+        registerHitbox(front);
+
+        const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), matWall);
+        back.position.set(0, h / 2, -d / 2 + t / 2);
+        registerHitbox(back);
+
+        const left = new THREE.Mesh(new THREE.BoxGeometry(t, h, d - t * 2), matWall);
+        left.position.set(-w / 2 + t / 2, h / 2, 0);
+        registerHitbox(left);
+
+        const right = new THREE.Mesh(new THREE.BoxGeometry(t, h, d - t * 2), matWall);
+        right.position.set(w / 2 - t / 2, h / 2, 0);
+        registerHitbox(right);
+
+        // Roof parapet & glass atrium skylight
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 1.5, d + 1.2), matTrim);
+        roof.position.set(0, h + 0.75, 0);
+        registerHitbox(roof);
+
+        const atrium = new THREE.Mesh(
+          new THREE.BoxGeometry(w - t * 2, h * 0.4, d - t * 2),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+        );
+        atrium.position.set(0, h * 0.2, 0);
+        group.add(atrium);
+
+        group.add(front, back, left, right, roof);
+      } else if (loc.style === 'modern-wing') {
+        const mat = new THREE.MeshStandardMaterial({ map: texCreamFacade, roughness: 0.5 });
+        const accent = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 });
+        const main = new THREE.Mesh(new THREE.BoxGeometry(loc.width, loc.height, loc.depth), mat);
+        main.position.y = loc.height / 2;
+        registerHitbox(main);
+
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(loc.width + 1, 1.4, loc.depth + 1), accent);
+        crown.position.y = loc.height + 0.7;
+        registerHitbox(crown);
+
+        // Entrance portico
+        const porch = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 5), accent);
+        porch.position.set(0, 2.5, loc.depth / 2 + 2);
+        registerHitbox(porch);
+
+        group.add(main, crown, porch);
+      } else if (loc.style === 'l-shape') {
+        const mat = new THREE.MeshStandardMaterial({ map: texBlueFacade, roughness: 0.5 });
+        const wing1 = new THREE.Mesh(new THREE.BoxGeometry(loc.width, loc.height, 13), mat);
+        wing1.position.set(0, loc.height / 2, -loc.depth / 2 + 6.5);
+        registerHitbox(wing1);
+
+        const wing2 = new THREE.Mesh(new THREE.BoxGeometry(15, loc.height, loc.depth), mat);
+        wing2.position.set(-loc.width / 2 + 7.5, loc.height / 2, 0);
+        registerHitbox(wing2);
+
+        group.add(wing1, wing2);
+      } else if (loc.style === 'auditorium-dome') {
+        // Shadhinota Sommelon Kendro
+        const baseMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
+        const domeMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.3, metalness: 0.25 });
+
+        const hallBase = new THREE.Mesh(new THREE.CylinderGeometry(loc.width / 2, loc.width / 1.85, loc.height * 0.65, 24), baseMat);
+        hallBase.position.y = (loc.height * 0.65) / 2;
+        registerHitbox(hallBase);
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(loc.width / 2.05, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+          domeMat
+        );
+        dome.scale.set(1, 0.42, 0.85);
+        dome.position.y = loc.height * 0.65;
+        registerHitbox(dome);
+
+        group.add(hallBase, dome);
+      } else if (loc.style === 'stadium-field') {
+        // Central Football & Cricket Ground
+        const pitchMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.85 });
+        const pitch = new THREE.Mesh(new THREE.BoxGeometry(loc.width, 0.35, loc.depth), pitchMat);
+        pitch.position.y = 0.18;
+        registerHitbox(pitch);
+
+        // White pitch markings
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const borderN = new THREE.Mesh(new THREE.BoxGeometry(loc.width - 4, 0.4, 0.4), lineMat);
+        borderN.position.set(0, 0.2, -loc.depth / 2 + 2);
+        const borderS = borderN.clone();
+        borderS.position.z = loc.depth / 2 - 2;
+        const midLine = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, loc.depth - 4), lineMat);
+        midLine.position.set(0, 0.2, 0);
+
+        const centerCircle = new THREE.Mesh(new THREE.RingGeometry(4.5, 5.0, 32), lineMat);
+        centerCircle.rotation.x = -Math.PI / 2;
+        centerCircle.position.y = 0.41;
+
+        group.add(pitch, borderN, borderS, midLine, centerCircle);
+      } else if (loc.style === 'lake-park') {
+        // DSC Lake + Bonomaya 01 & 02 Pavilions
+        const waterMat = new THREE.MeshStandardMaterial({
+          color: 0x0284c7,
+          roughness: 0.15,
+          metalness: 0.35
+        });
+        const lake = new THREE.Mesh(new THREE.BoxGeometry(loc.width, 0.25, loc.depth), waterMat);
+        lake.position.y = 0.1;
+        registerHitbox(lake);
+
+        // Wooden Bridge & Bonomaya Gazebo
+        const deckMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 });
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(5, 0.6, loc.depth + 4), deckMat);
+        bridge.position.set(-6, 0.45, 0);
+        registerHitbox(bridge);
+
+        const gazeboRoof = new THREE.Mesh(
+          new THREE.ConeGeometry(5.5, 3.2, 6),
+          new THREE.MeshStandardMaterial({ color: 0xd97706 })
+        );
+        gazeboRoof.position.set(-6, 4.2, 0);
+        registerHitbox(gazeboRoof);
+
+        group.add(lake, bridge, gazeboRoof);
+      } else if (loc.style === 'hall-cluster' || loc.style === 'hall-cluster-female') {
+        const isFemale = loc.style === 'hall-cluster-female';
+        const mat = new THREE.MeshStandardMaterial({
+          map: isFemale ? texRoseFacade : texTerracottaFacade,
+          roughness: 0.55
+        });
+        const count = isFemale ? 2 : 3;
+        const blockW = (loc.width - (count - 1) * 5) / count;
+        for (let i = 0; i < count; i++) {
+          const bx = -loc.width / 2 + blockW / 2 + i * (blockW + 5);
+          const block = new THREE.Mesh(new THREE.BoxGeometry(blockW, loc.height, loc.depth), mat);
+          block.position.set(bx, loc.height / 2, 0);
+          registerHitbox(block);
+          group.add(block);
+        }
+      } else if (loc.style === 'mosque') {
+        const mat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+        const gold = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.4, roughness: 0.3 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(loc.width, 9, loc.depth), mat);
+        body.position.y = 4.5;
+        registerHitbox(body);
+
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(6, 20, 16), gold);
+        dome.position.y = 9.5;
+        registerHitbox(dome);
+
+        const minaret = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 19, 12), mat);
+        minaret.position.set(loc.width / 2 + 2, 9.5, loc.depth / 2 - 2);
+        registerHitbox(minaret);
+
+        group.add(body, dome, minaret);
+      } else if (loc.style === 'bus-depot') {
+        const lot = new THREE.Mesh(
+          new THREE.BoxGeometry(loc.width, 0.35, loc.depth),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+        );
+        lot.position.y = 0.18;
+        registerHitbox(lot);
+        group.add(lot);
+
+        // Parked DIU Buses (Green & White)
+        const busGreen = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.4 });
+        for (let i = -16; i <= 16; i += 6.5) {
+          const bus = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 9.5), busGreen);
+          bus.position.set(i, 1.6, 0);
+          registerHitbox(bus);
+          group.add(bus);
+        }
+      } else if (loc.style === 'gate-arch') {
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 });
+        const topMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
+
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, loc.height, 2.5), pillarMat);
+        p1.position.set(-loc.width / 2 + 1.1, loc.height / 2, 0);
+        registerHitbox(p1);
+
+        const p2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, loc.height, 2.5), pillarMat);
+        p2.position.set(loc.width / 2 - 1.1, loc.height / 2, 0);
+        registerHitbox(p2);
+
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(loc.width + 2, 2.2, 3.2), topMat);
+        lintel.position.set(0, loc.height + 0.6, 0);
+        registerHitbox(lintel);
+
+        group.add(p1, p2, lintel);
+      } else {
+        // Default modern pavilion / amphitheater / terrace block
+        const mat = new THREE.MeshStandardMaterial({
+          color: loc.style === 'amphitheater' ? 0x15803d : 0xdbeafe,
+          roughness: 0.55
+        });
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(loc.width, loc.height, loc.depth), mat);
+        mesh.position.y = loc.height / 2;
+        registerHitbox(mesh);
+        group.add(mesh);
+      }
+
+      // Floating HTML CSS2D Label
+      const labelDiv = document.createElement('div');
+      labelDiv.className = `map-label ${loc.category === 'gate' ? 'gate-label' : ''} ${
+        loc.category === 'recreation' ? 'zone-label' : ''
+      }`;
+      labelDiv.innerHTML = `<span class="dot" style="background:${loc.color}"></span><span>${loc.shortName}</span>`;
+      labelDiv.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectLocation(loc.id, true);
+      });
+
+      const labelObj = new CSS2DObject(labelDiv);
+      labelObj.position.set(0, Math.max(loc.height + 4.5, 5.5), 0);
+      group.add(labelObj);
+      labelObjects.push({ id: loc.id, obj: labelObj, el: labelDiv, category: loc.category });
+
+      scene.add(group);
+      buildingGroups.set(loc.id, group);
+    }
+
+    CAMPUS_LOCATIONS.forEach(buildLandmarkMesh);
+
+    // =========================================================================
+    // 6. PROCEDURAL LUSH GREENERY (Trees across Daffodil Smart City)
+    // =========================================================================
+    const treePositions = [
+      [-51, -52], [-38, -60], [-18, -66], [5, -65], [28, -62], [53, -58], [78, -54], [107, -43], [129, -22],
+      [142, 4], [144, 31], [142, 65], [134, 93], [115, 113], [87, 126], [55, 130], [21, 126], [-17, 118], [-45, 101],
+      [-48, 77], [-42, 55], [-38, 30], [-28, 10], [8, 11], [20, 17], [60, 14], [91, 17], [93, 70], [123, 75],
+      [-26, 72], [-19, 86], [2, 58], [8, -10], [27, -8], [45, -42], [93, -35], [116, -11]
+    ];
+
+    const trunkGeo = new THREE.CylinderGeometry(0.45, 0.7, 3.2, 6);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+    const foliageGeo = new THREE.DodecahedronGeometry(2.8, 1);
+    const foliageMat1 = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+    const foliageMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8 });
+
+    treePositions.forEach(([tx, tz], idx) => {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.y = 1.6;
+      trunk.castShadow = true;
+
+      const crown = new THREE.Mesh(foliageGeo, idx % 2 === 0 ? foliageMat1 : foliageMat2);
+      crown.position.y = 4.3;
+      const scale = 0.85 + (idx % 4) * 0.18;
+      crown.scale.set(scale, scale * 1.1, scale);
+      crown.castShadow = true;
+
+      tree.add(trunk, crown);
+      tree.position.set(tx, 0.2, tz);
+      scene.add(tree);
+    });
+
+    // =========================================================================
+    // 7. SELECTION RING & CAMERA FOCUS ANIMATION
+    // =========================================================================
+    const selectionRing = new THREE.Mesh(
+      new THREE.RingGeometry(1, 1.14, 48),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    selectionRing.rotation.x = -Math.PI / 2;
+    selectionRing.position.y = 0.55;
+    selectionRing.visible = false;
+    scene.add(selectionRing);
+
+    let activeLocationId = null;
+    let cameraAnim = null;
+
+    function selectLocation(id, flyTo = true) {
+      const loc = resolveLocationId(id);
+      if (!loc) return;
+
+      activeLocationId = id;
+
+      // Update highlight ring around selected structure
+      const radius = Math.max(loc.width, loc.depth) * 0.68;
+      selectionRing.scale.set(radius, radius, 1);
+      selectionRing.userData.lastPulse = 1;
+      selectionRing.position.set(loc.x, 0.58, loc.z);
+      selectionRing.visible = true;
+
+      // Highlight label & sidebar item
+      labelObjects.forEach((item) => {
+        item.el.classList.toggle('active', item.id === id);
+      });
+      document.querySelectorAll('.loc-item').forEach((el) => {
+        el.classList.toggle('selected', el.dataset.id === id);
+      });
+
+      // Populate Inspector Panel
+      document.getElementById('ins-cat').textContent = loc.category.toUpperCase();
+      document.getElementById('ins-title').textContent = loc.name;
+      document.getElementById('ins-desc').textContent = `${loc.description} ${loc.accuracy || ''}`.trim();
+      document.getElementById('ins-coords').textContent = Number.isFinite(loc.lat) && Number.isFinite(loc.lon)
+        ? `${loc.lat.toFixed(5)}° N, ${loc.lon.toFixed(5)}° E`
+        : `Local map position • ${loc.id}`;
+      const sourceEl = document.getElementById('ins-source');
+      if (sourceEl) {
+        sourceEl.textContent = loc.positionSource === mapped ? 'OSM mapped' : loc.positionSource === guidebook ? 'DIU guidebook' : 'Aerial estimate';
+        sourceEl.href = loc.sourceUrl || (loc.positionSource === guidebook ? MAP_SOURCES[1].url : MAP_SOURCES[0].url);
+        sourceEl.title = loc.accuracy || loc.positionSource;
+      }
+
+      const tagsContainer = document.getElementById('ins-tags');
+      tagsContainer.innerHTML = '';
+      loc.tags.forEach((t) => {
+        const chip = document.createElement('span');
+        chip.className = 'floor-chip';
+        chip.textContent = t;
+        tagsContainer.appendChild(chip);
+      });
+
+      document.getElementById('inspector').classList.add('visible');
+
+      if (flyTo) {
+        const targetPos = new THREE.Vector3(loc.x, 0, loc.z);
+        const camOffset = new THREE.Vector3(loc.x + 38, Math.max(loc.height + 46, 55), loc.z + 56);
+        cameraAnim = {
+          startCam: camera.position.clone(),
+          endCam: camOffset,
+          startTarget: controls.target.clone(),
+          endTarget: targetPos,
+          progress: 0
+        };
+      }
+    }
+
+    // Raycasting for 3D Building Clicks
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      if (dist > 5) return; // Ignore orbit drags
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.location) {
+        selectLocation(hits[0].object.userData.location.id, true);
+      }
+    });
+
+    // =========================================================================
+    // 8. SIDEBAR DIRECTORY, SEARCH & UI CONTROLS
+    // =========================================================================
+    const listEl = document.getElementById('location-list');
+    let currentFilter = 'all';
+    let searchQuery = '';
+
+    function renderDirectory() {
+      listEl.innerHTML = '';
+      const filtered = CAMPUS_LOCATIONS.filter((loc) => {
+        const matchCat = currentFilter === 'all' || loc.category === currentFilter;
+        const q = searchQuery.toLowerCase();
+        const matchText =
+          !q ||
+          loc.name.toLowerCase().includes(q) ||
+          loc.description.toLowerCase().includes(q) ||
+          loc.tags.some((t) => t.toLowerCase().includes(q));
+        return matchCat && matchText;
+      });
+
+      filtered.forEach((loc) => {
+        const item = document.createElement('div');
+        item.className = `loc-item ${activeLocationId === loc.id ? 'selected' : ''}`;
+        item.dataset.id = loc.id;
+        item.innerHTML = `
+          <span class="loc-color" style="background:${loc.color}"></span>
+          <div class="loc-meta">
+            <h4>${loc.name}</h4>
+            <span>${loc.tags.slice(0, 2).join(' • ')}</span>
+          </div>
+        `;
+        item.addEventListener('click', () => selectLocation(loc.id, true));
+        listEl.appendChild(item);
+      });
+    }
+
+    renderDirectory();
+
+    document.getElementById('filter-pills').addEventListener('click', (e) => {
+      if (!e.target.classList.contains('pill')) return;
+      document.querySelectorAll('.pill').forEach((p) => p.classList.remove('active'));
+      e.target.classList.add('active');
+      currentFilter = e.target.dataset.cat;
+      renderDirectory();
+    });
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim();
+      renderDirectory();
+    });
+
+    document.getElementById('btn-toggle-sidebar').addEventListener('click', (e) => {
+      const sb = document.getElementById('sidebar');
+      sb.classList.toggle('collapsed');
+      e.target.classList.toggle('active', !sb.classList.contains('collapsed'));
+    });
+
+    let labelsVisible = true;
+    document.getElementById('btn-toggle-labels').addEventListener('click', (e) => {
+      labelsVisible = !labelsVisible;
+      e.target.classList.toggle('active', labelsVisible);
+      labelObjects.forEach((l) => {
+        l.obj.visible = labelsVisible;
+      });
+    });
+
+    document.getElementById('btn-top-view').addEventListener('click', () => {
+      cameraAnim = {
+        startCam: camera.position.clone(),
+        endCam: new THREE.Vector3(48, 340, 30),
+        startTarget: controls.target.clone(),
+        endTarget: new THREE.Vector3(50, 0, 35),
+        progress: 0
+      };
+    });
+
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+      cameraAnim = {
+        startCam: camera.position.clone(),
+        endCam: defaultCamPos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: defaultTarget.clone(),
+        progress: 0
+      };
+    });
+
+    document.getElementById('btn-day-night').addEventListener('click', () => {
+      isDayMode = !isDayMode;
+      if (isDayMode) {
+        scene.background.setHex(0x0b1322);
+        scene.fog.color.setHex(0x0b1322);
+        hemiLight.intensity = 0.95;
+        dirLight.intensity = 1.85;
+        dirLight.color.setHex(0xfffbeb);
+      } else {
+        scene.background.setHex(0x050811);
+        scene.fog.color.setHex(0x050811);
+        hemiLight.intensity = 0.45;
+        dirLight.intensity = 0.75;
+        dirLight.color.setHex(0x93c5fd);
+      }
+    });
+
+    document.getElementById('ins-close').addEventListener('click', () => {
+      document.getElementById('inspector').classList.remove('visible');
+      selectionRing.visible = false;
+      activeLocationId = null;
+      labelObjects.forEach((item) => item.el.classList.remove('active'));
+      document.querySelectorAll('.loc-item').forEach((el) => el.classList.remove('selected'));
+    });
+
+    // =========================================================================
+    // 9. PUBLIC API FOR LOST & FOUND SYSTEM INTEGRATION
+    // =========================================================================
+    const activePins = [];
+    function removePin(pin) {
+      scene.remove(pin);
+      pin.traverse((obj) => {
+        if (obj.geometry && obj.geometry.dispose) obj.geometry.dispose();
+        if (obj.material) {
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          materials.forEach((m) => m.dispose && m.dispose());
+        }
+      });
+    }
+    window.DIUCampusMap = {
+      locations: CAMPUS_LOCATIONS,
+      sources: MAP_SOURCES,
+      origin: { ...MAP_ORIGIN },
+      focusZone: (zoneId) => {
+        const loc = resolveLocationId(zoneId);
+        if (loc) selectLocation(loc.id, true);
+      },
+      latLonToWorld: (lat, lon) => geoToWorld(lat, lon),
+      getLocation: (id) => resolveLocationId(id),
+      addLostFoundMarker: ({ zoneId, lat, lon, itemTitle = 'Reported item', type = 'lost', offsetX = 0, offsetZ = 0, reportId = null } = {}) => {
+        const zone = zoneId ? resolveLocationId(zoneId) : null;
+        const hasGeo = Number.isFinite(lat) && Number.isFinite(lon);
+        if (!zone && !hasGeo) return null;
+        const local = hasGeo ? geoToWorld(lat, lon) : { x: zone.x + offsetX, z: zone.z + offsetZ };
+        const groundY = zone ? zone.height : 0;
+        const pinColor = type === 'lost' ? 0xf43f5e : type === 'sighting' ? 0xf59e0b : 0x22c55e;
+        const pinGroup = new THREE.Group();
+        pinGroup.position.set(local.x, groundY + 0.2, local.z);
+        pinGroup.userData = { type, itemTitle, reportId, zoneId: zone ? zone.id : null, lat: hasGeo ? lat : null, lon: hasGeo ? lon : null };
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.18, 5.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
+        );
+        stem.position.y = 2.6;
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(2.0, 18, 18),
+          new THREE.MeshStandardMaterial({ color: pinColor, emissive: pinColor, emissiveIntensity: 0.38, roughness: 0.25 })
+        );
+        head.position.y = 5.5;
+        const halo = new THREE.Mesh(
+          new THREE.RingGeometry(2.7, 3.15, 32),
+          new THREE.MeshBasicMaterial({ color: pinColor, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+        );
+        halo.rotation.x = -Math.PI / 2;
+        halo.position.y = 0.12;
+        pinGroup.add(stem, head, halo);
+        scene.add(pinGroup);
+        activePins.push(pinGroup);
+        return pinGroup;
+      },
+      clearMarkers: () => {
+        while (activePins.length) removePin(activePins.pop());
+      }
+    };
+
+    // =========================================================================
+    // 10. ANIMATION LOOP & RESIZE HANDLER
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      if (cameraAnim) {
+        cameraAnim.progress = Math.min(cameraAnim.progress + 0.035, 1);
+        const ease = 1 - Math.pow(1 - cameraAnim.progress, 3);
+        camera.position.lerpVectors(cameraAnim.startCam, cameraAnim.endCam, ease);
+        controls.target.lerpVectors(cameraAnim.startTarget, cameraAnim.endTarget, ease);
+        if (cameraAnim.progress >= 1) cameraAnim = null;
+      }
+
+      if (selectionRing.visible) {
+        const pulse = 1 + Math.sin(elapsed * 4) * 0.04;
+        selectionRing.scale.x *= pulse / (selectionRing.userData.lastPulse || 1);
+        selectionRing.scale.y *= pulse / (selectionRing.userData.lastPulse || 1);
+        selectionRing.userData.lastPulse = pulse;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>

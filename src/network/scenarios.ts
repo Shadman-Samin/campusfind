@@ -13,7 +13,7 @@ export type Step = {
 export function scenarioSteps(scenario: string): Step[] {
     const place = scenario === 'authority' || scenario === 'competing' ? 'diu' : scenario === 'hybrid' ? 'diu-library' : scenario === 'sighting' ? 'metro-agargaon' : 'metro-farmgate';
     const staff = ['authority', 'hybrid', 'competing'].includes(scenario), reviewer = staff ? 'staff' : 'finder';
-    const report = (type: string) => ({ type, title: 'Light grey canvas backpack', description: 'Light grey canvas backpack with red brand patch and front pocket. Public description for comparison.', category: 'Bag', place_id: place, zone_id: scenario === 'hero' ? (type === 'lost' ? 'concourse' : 'gates') : null, color: 'grey', brand: '', model: '', size: 'medium', answer: 'violet paper crane', occurred_at: DEMO_CLOCK - (type === 'lost' ? 7200000 : 3600000) });
+    const report = (type: string) => ({ type, title: 'Light grey canvas backpack', description: 'Light grey canvas backpack with red brand patch and front pocket. Public description for comparison.', category: 'Bag', place_id: place, zone_id: scenario === 'hero' ? (type === 'lost' ? 'concourse' : 'gates') : ['authority','competing'].includes(scenario) ? (type === 'lost' ? 'ab4-knowledge-tower' : 'central-field') : null, color: 'grey', brand: '', model: '', size: 'medium', answer: 'violet paper crane', occurred_at: DEMO_CLOCK - (type === 'lost' ? 7200000 : 3600000) });
     const base: Step[] = [
         { label: 'Owner publishes a lost backpack', persona: 'owner', screen: 'reports', path: '/reports', body: report('lost'), save: 'lost' },
     ];

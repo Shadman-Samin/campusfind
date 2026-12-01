@@ -3,14 +3,17 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { SignJWT, jwtVerify } from 'jose';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { eq, gte } from 'drizzle-orm';
 import { config } from '../config';
-import { client } from '../db';
+import { client, db } from '../db';
+import { items as beaconItems, matches as beaconMatchesTable, matchDismissals } from '../db/schema';
+import { PUBLISHED_MATCH_SCORE } from '../ai/matcher';
 import { getSessionUser } from '../services/auth';
 import { takeAuthSlot } from '../services/auth-limit';
 import { processUploadedImage } from '../services/media';
 import { locationRelevance } from './places';
 import { evidenceFor } from './matching';
-import { validateZone } from './zones';
+import { beaconZoneFor, validateZone, zoneSpatialMetadata } from './zones';
 import { ensureNetwork, rows, one, atomic, assert, digest, clock, nextId, event, notice, move, reportView, orgFor, reviewer, isStaff, places, DEMO_CLOCK, type Actor, type Executor } from './store';
 export const networkRoutes = new Hono();
 const key = new TextEncoder().encode(config.jwtSecret);
@@ -122,7 +125,8 @@ networkRoutes.get('/places', async (c) => {
 networkRoutes.get('/places/:id/zones', async (c) => {
     const place = c.req.param('id');
     assert(places.some(p => p.id === place), 404, 'Place not found.');
-    return c.json({ place_id: place, zones: await rows(client, 'SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id', [place]) });
+    const zones = await rows(client, 'SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id', [place]);
+    return c.json({ place_id: place, zones: zones.map(zone => ({ ...zone, ...(zoneSpatialMetadata(zone.id) || {}) })) });
 });
 networkRoutes.get('/places/:id/zone-activity', async (c) => {
     const place = c.req.param('id'), space = await scope(c);
@@ -135,13 +139,41 @@ networkRoutes.get('/places/:id/zone-activity', async (c) => {
     const reports = (await rows(client, "SELECT * FROM network_reports WHERE space=? AND place_id=? AND state IN ('open','returned','closed') AND created_at>=? ORDER BY created_at DESC,id", [space, place, since]))
         .map(r => ({ ...reportView(r), report_id: r.id, demo: space !== 'live' }));
     const sightings = await rows(client, "SELECT s.*,r.title,r.category,r.photo FROM network_sightings s JOIN network_reports r ON r.id=s.report_id AND r.space=s.space WHERE s.space=? AND s.place_id=? AND s.state='visible' AND s.created_at>=? ORDER BY s.created_at DESC,s.id", [space, place, since]);
-    const items = [...reports, ...sightings.map(s => ({ id: s.id, space: s.space, report_id: s.report_id, type: 'sighting', state: s.state, title: s.title, description: s.text, category: s.category, place_id: s.place_id, zone_id: s.zone_id, created_at: s.created_at, occurred_at: s.created_at, demo: space !== 'live', has_photo: Boolean(s.photo), photo_url: s.photo ? `/api/network/reports/${encodeURIComponent(s.report_id)}/photo` : null }))]
+    const beaconReports = place === 'diu' ? (await db.select({ id: beaconItems.id, type: beaconItems.type, title: beaconItems.title,
+        description: beaconItems.description, category: beaconItems.category, zone: beaconItems.zone, status: beaconItems.status,
+        occurredAt: beaconItems.occurredAt, createdAt: beaconItems.createdAt, publicImageUrl: beaconItems.publicImageUrl,
+        updatedAt: beaconItems.updatedAt }).from(beaconItems))
+        .filter(item => item.createdAt >= since)
+        .map(item => {
+            const photo = item.publicImageUrl?.startsWith('data:image/jpeg;base64,')
+                ? `/api/items/${encodeURIComponent(item.id)}/thumbnail?v=${item.updatedAt}`
+                : item.publicImageUrl && !item.publicImageUrl.startsWith('data:') ? item.publicImageUrl : null;
+            return { id: item.id, report_id: item.id, source: 'beacon', type: item.type.toLowerCase(), state: item.status.toLowerCase(),
+                title: item.title, description: item.description, category: item.category, place_id: 'diu', zone_id: beaconZoneFor(item.zone),
+                source_zone: item.zone || null, created_at: item.createdAt, occurred_at: item.occurredAt || item.createdAt,
+                demo: DEMO, has_photo: Boolean(photo), photo_url: photo };
+        }) : [];
+    const items = [...reports, ...sightings.map(s => ({ id: s.id, space: s.space, report_id: s.report_id, type: 'sighting', state: s.state, title: s.title, description: s.text, category: s.category, place_id: s.place_id, zone_id: s.zone_id, created_at: s.created_at, occurred_at: s.created_at, demo: space !== 'live', has_photo: Boolean(s.photo), photo_url: s.photo ? `/api/network/reports/${encodeURIComponent(s.report_id)}/photo` : null })), ...beaconReports]
         .filter(item => !type || item.type === type);
+    const reportMap = new Map(beaconReports.filter(item => item.zone_id && item.state !== 'returned').map(item => [item.id, item]));
+    let beacon_matches: { id: string; match_id: string; source: string; lost_id: string; found_id: string; lost_title: string; found_title: string; evidence: { score: number } }[] = [];
+    const user = place === 'diu' ? await getSessionUser(c) : null;
+    if (user) {
+        const dismissedRows = await db.select({ matchId: matchDismissals.matchId }).from(matchDismissals).where(eq(matchDismissals.userId, user.id));
+        const dismissed = new Set(dismissedRows.map(row => row.matchId));
+        const stored = await db.select({ id: beaconMatchesTable.id, lostId: beaconMatchesTable.lostItemId,
+            foundId: beaconMatchesTable.foundItemId, score: beaconMatchesTable.score }).from(beaconMatchesTable)
+            .where(gte(beaconMatchesTable.score, PUBLISHED_MATCH_SCORE));
+        beacon_matches = stored.filter(match => !dismissed.has(match.id) && reportMap.has(match.lostId) && reportMap.has(match.foundId))
+            .map(match => ({ id: `beacon:${match.id}`, match_id: match.id, source: 'beacon', lost_id: match.lostId,
+                found_id: match.foundId, lost_title: reportMap.get(match.lostId)!.title, found_title: reportMap.get(match.foundId)!.title,
+                evidence: { score: match.score } }));
+    }
     const group = (zone_id: string | null) => {
         const grouped = items.filter(item => item.zone_id === zone_id);
         return { counts: { lost: grouped.filter(i => i.type === 'lost').length, found: grouped.filter(i => i.type === 'found').length, sighting: grouped.filter(i => i.type === 'sighting').length }, items: grouped };
     };
-    return c.json({ place_id: place, zones: zones.map(zone => ({ ...zone, ...group(zone.id) })), unspecified: { id: null, name: 'Unspecified area', ...group(null) }, clock: await clock(client, space) });
+    return c.json({ place_id: place, zones: zones.map(zone => ({ ...zone, ...group(zone.id) })), unspecified: { id: null, name: 'Unspecified area', ...group(null) }, beacon_matches, beacon_matches_locked: place === 'diu' && !user, clock: await clock(client, space) });
 });
 networkRoutes.post('/places/:id/follow', async (c) => { const a = (await actor(c))!; assert(places.some(p => p.id === c.req.param('id')), 404); await client.execute({ sql: 'INSERT OR IGNORE INTO network_follows VALUES(?,?,?)', args: [a.space, a.id, c.req.param('id')] }); return c.json({ ok: true }); });
 networkRoutes.get('/reports', async (c) => {

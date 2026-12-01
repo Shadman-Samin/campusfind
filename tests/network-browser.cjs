@@ -93,6 +93,52 @@ async function click(page, selector) { await page.locator(selector).click(); awa
         const manual = await (await context.request.get(base + '/api/network/reports')).json();
         assert.equal(manual.reports.filter(r => r.state === 'returned').length, 2);
         console.log('PASS Firefox manual forms: reports, photo upload, claim, private verification, message, human approval and one-time token handover');
+
+        await page.evaluate(() => show('explorer', 'diu'));
+        await page.waitForFunction(() => document.querySelector('#venue-root')?.__venueExplorer);
+        assert.match(await page.locator('[data-venue=list]').innerText(), /Sign in to the CampusFind app/);
+        const accountLogin = await page.evaluate(async () => {
+            const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'student@diu.edu.bd', password: 'demo1234' }) });
+            return response.status;
+        });
+        assert.equal(accountLogin, 200, 'CampusFind account session enables stored Beacon matches');
+        await page.evaluate(() => document.querySelector('#venue-root').__venueExplorer.refresh());
+        assert(await page.locator('[data-venue-item="lost:CF-1043"]').isVisible(), 'Beacon lost report appears in the Knowledge Tower zone');
+        assert(await page.locator('[data-venue-item="found:CF-1041"]').isVisible(), 'Beacon found report appears in the Knowledge Tower zone');
+        assert(await page.locator('[data-venue-item="found:CF-1040"]').isVisible(), 'Mapped cafeteria report appears in its area');
+        assert(await page.locator('[data-venue-item="found:CF-1039"]').isVisible(), 'A report with an unsupported area remains discoverable in the list');
+        assert.match(await page.locator('[data-venue-item="found:CF-1039"]').innerText(), /Innovation Lab · unplaced/);
+        assert.equal(await page.locator('[data-venue-zone="innovation-lab"]').count(), 0, 'Unsupported area aliases do not create map pins');
+        assert(await page.locator('.venue-match-row').count() > 0, 'Signed-in stored Beacon match appears in the explorer');
+        await page.locator('[data-venue=search]').fill('earbuds');
+        await page.waitForFunction(() => document.querySelectorAll('.venue-match-row').length > 0);
+        await page.evaluate(() => { const toast = document.querySelector('#toast'); if (toast) toast.hidden = true; });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(100);
+        await page.screenshot({ path: path.join(shots, 'network-diu-explorer-1280-light.png'), fullPage: true });
+        await page.setViewportSize({ width: 360, height: 900 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(200);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'DIU explorer has no horizontal overflow at 360px');
+        await page.screenshot({ path: path.join(shots, 'network-diu-explorer-360-light.png'), fullPage: true });
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.locator('[data-venue-item="lost:CF-1043"]').click();
+        assert.equal(await page.locator('[data-venue-report]').getAttribute('data-source'), 'beacon');
+        await page.locator('[data-venue-report]').click();
+        await page.waitForSelector('#detail-modal[open]');
+        assert.match(await page.locator('#modal-title').innerText(), /Wireless Earbuds/);
+
+        await page.goto(base + '/network.html');
+        await settled(page);
+        await page.evaluate(() => show('explorer', 'diu'));
+        await page.waitForFunction(() => document.querySelector('#venue-root')?.__venueExplorer);
+        await page.locator('.venue-match-row').first().click();
+        await page.waitForFunction(() => location.hash === '#matches' && document.querySelector('#view-matches:not(.hidden) [data-match-id]'));
+        assert(await page.locator('#view-matches [data-match-id]').count() > 0, 'Stored match deep link opens Beacon Match Intelligence');
+        console.log('PASS DIU explorer merges public Beacon reports, maps supported zones, and opens stored report/match details');
+
+        await page.goto(base + '/network.html');
+        await settled(page);
         await click(page, '[data-action="reset"]');
         for (let i = 0; i < 5; i++)
             await click(page, '[data-action="next"]');

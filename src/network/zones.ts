@@ -13,6 +13,55 @@ export const metroZones = [
     { id: 'platform-2', name: 'Platform 2', type: 'platform', level: 1, x: 0, z: 4, width: 40, depth: 5 },
 ];
 
+const knowledgeTowerPoint = { latitude: 23.8768, longitude: 90.31998 };
+function mappedDiuPoint(latitude: number, longitude: number) {
+    const latitudeScale = 111_320;
+    const longitudeScale = latitudeScale * Math.cos(knowledgeTowerPoint.latitude * Math.PI / 180);
+    const unitsPerMetre = 0.1;
+    return {
+        x: -12 + (longitude - knowledgeTowerPoint.longitude) * longitudeScale * unitsPerMetre,
+        z: -(latitude - knowledgeTowerPoint.latitude) * latitudeScale * unitsPerMetre,
+    };
+}
+
+// Relative campus positions are schematic scene coordinates (not latitude/
+// longitude). Sizes describe clickable display areas, not building footprints.
+// Keep provenance beside the data instead of embedding it in the renderer.
+export const diuZones = [
+    { id: 'diu-campus-grounds', name: 'DIU Permanent Campus', type: 'campus', level: 0, x: 0, z: 0, width: 60, depth: 48, spatial_confidence: 'illustrative', geometry_confidence: 'illustrative', floor_verified: false, spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Illustrative extent only; no site boundary is established. Schematic scene units, not GPS coordinates.' },
+    { id: 'ab4-knowledge-tower', name: 'Knowledge Tower / AB-4', type: 'academic-building', level: 0, x: -12, z: 0, width: 10, depth: 8, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024 aerial; OSM feature way 587826212 mapped point https://mapcarta.com/W587826212', spatial_basis: 'Western side of the central academic area; scene position is schematic and separate from the mapped source point.' },
+    { id: 'ab1-inspiration', name: 'Inspiration Building / AB-1', type: 'academic-building', level: 0, x: 13, z: 0, width: 10, depth: 8, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Eastern side of the central academic area; schematic position only.' },
+    { id: 'diu-cafeteria', name: 'DIU Cafeteria', type: 'food-service', level: 0, ...mappedDiuPoint(23.87512, 90.32146), width: 8, depth: 6, spatial_confidence: 'mapped', geometry_confidence: 'illustrative', spatial_source: 'OSM way 587817464 mapped point https://mapcarta.com/W587817464', spatial_basis: 'Scene position is derived from the mapped point relative to the Knowledge Tower mapped point, then scaled for this schematic. Footprint and marker spacing are illustrative.' },
+    { id: 'basketball-ground', name: 'Basketball Ground', type: 'sports-ground', level: 0, ...mappedDiuPoint(23.87554, 90.3211), width: 8, depth: 6, spatial_confidence: 'mapped', geometry_confidence: 'illustrative', spatial_source: 'OSM way 587820832 mapped point https://mapcarta.com/W587820832', spatial_basis: 'Scene position is derived from the mapped point relative to the Knowledge Tower mapped point, then scaled for this schematic. Court boundary and marker spacing are illustrative.' },
+    { id: 'engineering-complex', name: 'Engineering Campus', type: 'academic-area', level: 0, x: -23, z: 5, width: 12, depth: 10, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Western side of the central campus area; schematic position only.' },
+    { id: 'central-field', name: 'Central playground', type: 'playground', level: 0, x: 0, z: 7, width: 15, depth: 11, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Central landmark between the academic areas; schematic position only.' },
+    { id: 'central-mosque', name: 'Mosque', type: 'facility', level: 0, x: 19, z: 12, width: 7, depth: 6, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Approximate landmark placement; schematic scene units only.' },
+    { id: 'residential-areas', name: 'Residential areas', type: 'residential', level: 0, x: -20, z: 16, width: 13, depth: 9, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Approximate residential cluster area; not a building or unit locator.' },
+    { id: 'bonomaya-lake', name: 'Bonomaya', type: 'facility', level: 0, x: -7, z: -20, width: 8, depth: 6, spatial_confidence: 'illustrative', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Name appears on the map; its exact northern position is not georeferenced.' },
+    { id: 'lake-side-facilities', name: 'Lake-side facilities', type: 'facility-area', level: 0, x: 10, z: -20, width: 13, depth: 8, spatial_confidence: 'illustrative', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Illustrative northern area only; no facility is individually located.' },
+    { id: 'gate-4', name: 'Gate 04', type: 'gate', level: 0, x: -18, z: 28, width: 5, depth: 4, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed.' },
+    { id: 'gate-3', name: 'Gate 03', type: 'gate', level: 0, x: -6, z: 28, width: 5, depth: 4, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed.' },
+    { id: 'gate-2-3', name: 'Gate 02', type: 'gate', level: 0, x: 6, z: 28, width: 5, depth: 4, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed.' },
+    { id: 'gate-1', name: 'Gate 01', type: 'gate', level: 0, x: 18, z: 28, width: 5, depth: 4, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed.' },
+] as const;
+
+const beaconZoneAliases = new Map([
+    ['ab4', 'ab4-knowledge-tower'],
+    ['knowledge tower', 'ab4-knowledge-tower'],
+    ['central library', 'ab4-knowledge-tower'],
+    ['cafeteria', 'diu-cafeteria'],
+]);
+
+export function beaconZoneFor(value: string) {
+    return beaconZoneAliases.get(value.trim().toLocaleLowerCase()) ?? null;
+}
+
+const spatialMetadata = new Map<string, { spatial_confidence: string; geometry_confidence: string; floor_verified: boolean; level_semantics: string; spatial_source: string; spatial_basis: string }>(diuZones.map(({ id, spatial_confidence, geometry_confidence, spatial_source, spatial_basis }) => [id, { spatial_confidence, geometry_confidence, floor_verified: false, level_semantics: 'schematic-display-layer', spatial_source, spatial_basis }]));
+
+export function zoneSpatialMetadata(id: string) {
+    return spatialMetadata.get(id) ?? null;
+}
+
 export async function initializeZones(client: Client) {
     await client.execute('CREATE TABLE IF NOT EXISTS network_zones (id TEXT NOT NULL, place_id TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, level INTEGER NOT NULL, x REAL NOT NULL, z REAL NOT NULL, width REAL NOT NULL, depth REAL NOT NULL, PRIMARY KEY(place_id,id))');
     for (const [table, definitions] of [
@@ -26,6 +75,10 @@ export async function initializeZones(client: Client) {
     await client.batch(metroZones.map(zone => ({
         sql: 'INSERT OR IGNORE INTO network_zones(id,place_id,name,type,level,x,z,width,depth) VALUES(?,?,?,?,?,?,?,?,?)',
         args: [zone.id, 'metro-farmgate', zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth],
+    })), 'write');
+    await client.batch(diuZones.map(zone => ({
+        sql: 'INSERT OR IGNORE INTO network_zones(id,place_id,name,type,level,x,z,width,depth) VALUES(?,?,?,?,?,?,?,?,?)',
+        args: [zone.id, 'diu', zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth],
     })), 'write');
     // SQLite cannot add a composite foreign key with ALTER TABLE. These checks
     // preserve existing rows while enforcing the same invariant on every write.

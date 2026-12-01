@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-11-29T16:19:38.660Z",
+  "measuredAt": "2026-12-01T18:16:24.151Z",
   "tokenSource": "public/tokens.css",
   "scope": "Beacon network and venue assets; legacy campus stylesheet excluded.",
   "pass": true,
@@ -675,8 +675,8 @@
   },
   "assets": {
     "initialJavaScript": {
-      "bytes": 70764,
-      "gzipBytes": 21487,
+      "bytes": 71633,
+      "gzipBytes": 21707,
       "files": [
         {
           "file": "public/theme-init.js",
@@ -690,32 +690,32 @@
         },
         {
           "file": "public/network.js",
-          "bytes": 68049,
-          "gzipBytes": 20183
+          "bytes": 68918,
+          "gzipBytes": 20403
         }
       ],
       "budgetGzipBytes": 174080,
       "pass": true
     },
     "lazyExplorerJavaScript": {
-      "bytes": 18374,
-      "gzipBytes": 5792,
+      "bytes": 27055,
+      "gzipBytes": 7858,
       "files": [
         {
           "file": "public/explorer.js",
-          "bytes": 18374,
-          "gzipBytes": 5792
+          "bytes": 27055,
+          "gzipBytes": 7858
         }
       ]
     },
     "lazySceneJavaScript": {
-      "bytes": 579935,
-      "gzipBytes": 146252,
+      "bytes": 596171,
+      "gzipBytes": 150998,
       "files": [
         {
           "file": "public/vendor/scene.js",
-          "bytes": 579935,
-          "gzipBytes": 146252
+          "bytes": 596171,
+          "gzipBytes": 150998
         }
       ],
       "budgetGzipBytes": 256000,
@@ -734,8 +734,8 @@
       },
       {
         "file": "public/explorer.css",
-        "bytes": 9312,
-        "gzipBytes": 2117
+        "bytes": 11878,
+        "gzipBytes": 2588
       }
     ],
     "localFonts": [

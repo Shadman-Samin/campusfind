@@ -11,12 +11,13 @@ Object.assign(process.env, { DATABASE_URL: pathToFileURL(path.join(root, 'zones.
 const { default: app } = await import('../src/app');
 const { client } = await import('../src/db');
 const { ensureDbReady } = await import('../src/db/init');
-const { initializeZones, metroZones } = await import('../src/network/zones');
+const { initializeZones, metroZones, diuZones, beaconZoneFor } = await import('../src/network/zones');
 await ensureDbReady();
 after(() => client.close());
 let cookie = '';
+let appCookie = '';
 async function request(url: string, body?: object, status = 200) {
-    const response = await app.request('/api/network' + url, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const response = await app.request('/api/network' + url, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', Cookie: [cookie, appCookie].filter(Boolean).join('; ') }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const next = response.headers.get('set-cookie');
     if (next) cookie = next.split(';')[0];
     const result = await response.json() as any;
@@ -26,16 +27,80 @@ async function request(url: string, body?: object, status = 200) {
 async function as(persona: string, scenario = 'hero') { await request('/demo/session', { persona, scenario }); }
 const report = (extra = {}) => ({ type: 'lost', title: 'A canvas backpack', description: 'Canvas backpack with a front pocket', category: 'Bag', place_id: 'metro-farmgate', answer: 'never disclose this private answer', occurred_at: Date.parse('2026-11-29T04:00:00Z'), ...extra });
 
-test('venue zones persist with exact stable IDs and documented dimensions; unsupported places stay empty', async () => {
+test('Farmgate zones stay unchanged while DIU zones expose honest spatial metadata', async () => {
     const data = await request('/places/metro-farmgate/zones');
     assert.equal(data.place_id, 'metro-farmgate');
     assert.deepEqual(data.zones.map((z: any) => z.id).sort(), metroZones.map(z => z.id).sort());
     for (const zone of metroZones) assert.deepEqual(data.zones.find((z: any) => z.id === zone.id), { ...zone, place_id: 'metro-farmgate' });
-    assert.equal((await request('/places/diu/zones')).zones.length, 0);
+    const campus = await request('/places/diu/zones');
+    assert.equal(campus.place_id, 'diu');
+    const zoneIds = ['diu-campus-grounds', 'ab4-knowledge-tower', 'ab1-inspiration', 'diu-cafeteria', 'basketball-ground', 'engineering-complex', 'central-field', 'central-mosque', 'residential-areas', 'bonomaya-lake', 'lake-side-facilities', 'gate-4', 'gate-3', 'gate-2-3', 'gate-1'];
+    assert.deepEqual(diuZones.map((z: any) => z.id).sort(), zoneIds.slice().sort());
+    assert.deepEqual(campus.zones.map((z: any) => z.id).sort(), zoneIds.slice().sort());
+    assert.equal(campus.zones.find((z: any) => z.id === 'diu-campus-grounds').spatial_confidence, 'illustrative');
+    const knowledge = campus.zones.find((z: any) => z.id === 'ab4-knowledge-tower');
+    assert.equal(knowledge.spatial_confidence, 'aerial-interpreted');
+    assert.equal(knowledge.geometry_confidence, 'illustrative');
+    assert.equal(knowledge.floor_verified, false);
+    assert.match(knowledge.spatial_source, /Student Handbook 2024|mapcarta\.com/);
+    assert.match(knowledge.spatial_basis, /schematic/);
+    assert.equal(campus.zones.find((z: any) => z.id === 'bonomaya-lake').spatial_confidence, 'illustrative');
+    assert.equal(campus.zones.find((z: any) => z.id === 'lake-side-facilities').spatial_confidence, 'illustrative');
+    assert.equal(campus.zones.find((z: any) => z.id === 'diu-cafeteria').spatial_confidence, 'mapped');
+    assert.equal(campus.zones.find((z: any) => z.id === 'basketball-ground').spatial_confidence, 'mapped');
+    assert.equal(beaconZoneFor('Central Library'), 'ab4-knowledge-tower');
+    assert.equal(beaconZoneFor(' Cafeteria '), 'diu-cafeteria');
+    assert.equal(beaconZoneFor('Innovation Lab'), null);
+    for (const zone of campus.zones) {
+        assert.equal(typeof zone.x, 'number');
+        assert.equal(typeof zone.z, 'number');
+        assert.equal(zone.floor_verified, false);
+        assert.equal(zone.geometry_confidence, 'illustrative');
+        assert.equal('latitude' in zone || 'longitude' in zone || 'lat' in zone || 'lng' in zone, false);
+    }
     await request('/places/not-a-place/zones', undefined, 404);
     const places = (await request('/places')).places;
     assert.equal(places.find((p: any) => p.id === 'metro-farmgate').has_zones, true);
-    assert.equal(places.find((p: any) => p.id === 'diu').has_zones, false);
+    assert.equal(places.find((p: any) => p.id === 'diu').has_zones, true);
+});
+
+test('DIU map exposes public Beacon reports at supported precision and signed-in stored matches', async () => {
+    const anonymous = await request('/places/diu/zone-activity');
+    assert.equal(anonymous.beacon_matches_locked, true);
+    const all = [...anonymous.zones.flatMap((z: any) => z.items), ...anonymous.unspecified.items];
+    const report = (id: string) => all.find((item: any) => item.id === id);
+    assert.equal(report('CF-1043').zone_id, 'ab4-knowledge-tower');
+    assert.equal(report('CF-1043').type, 'lost');
+    assert.equal(report('CF-1041').zone_id, 'ab4-knowledge-tower');
+    assert.equal(report('CF-1040').zone_id, 'diu-cafeteria');
+    assert.equal(report('CF-1037').zone_id, 'ab4-knowledge-tower');
+    assert.equal(report('CF-1039').zone_id, null);
+    assert.equal(report('CF-1039').source_zone, 'Innovation Lab');
+    assert.equal(report('CF-1038').zone_id, null);
+    assert.equal(anonymous.beacon_matches.length, 0);
+    assert.doesNotMatch(JSON.stringify(anonymous), /privateVerificationDetail|privateLocationDetail|privateImageUrl|locationDetail|verifyPrompt|passwordHash/);
+
+    const login = await app.request('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'student@diu.edu.bd', password: 'demo1234' }) });
+    assert.equal(login.status, 200);
+    appCookie = login.headers.get('set-cookie')!.split(';')[0];
+    const signedIn = await request('/places/diu/zone-activity');
+    assert.equal(signedIn.beacon_matches_locked, false);
+    assert(signedIn.beacon_matches.some((m: any) => m.source === 'beacon' && m.lost_id === 'CF-1043' && m.found_id === 'CF-1041'));
+    assert(signedIn.beacon_matches.every((m: any) => !('reasonsJson' in m) && !('reasons' in m)));
+    assert.equal((await request('/places/metro-farmgate/zone-activity')).beacon_matches.length, 0);
+    appCookie = '';
+});
+
+test('DIU reports with and without a zone stay at their supported public precision', async () => {
+    await as('owner', 'authority');
+    const building = (await request('/reports', report({ place_id: 'diu', zone_id: 'ab4-knowledge-tower' }), 201)).report;
+    const unspecified = (await request('/reports', report({ place_id: 'diu', title: 'A campus item', answer: 'private answer' }), 201)).report;
+    const data = await request('/places/diu/zone-activity');
+    assert(data.zones.find((z: any) => z.id === 'ab4-knowledge-tower').items.some((r: any) => r.id === building.id));
+    assert.equal(data.unspecified.items.find((r: any) => r.id === unspecified.id).zone_id, null);
+    assert.equal(data.unspecified.items.find((r: any) => r.id === unspecified.id).spatial_position, undefined);
+    assert.doesNotMatch(JSON.stringify(data), /private answer|answer_hash|image_feature/);
+    assert.equal(data.zones.flatMap((z: any) => z.items).filter((r: any) => r.source !== 'beacon').length, 1);
 });
 
 test('Hero reports bind to real zones, counts and filtered activity match persisted data without private material', async () => {
@@ -103,7 +168,7 @@ test('additive zone migration preserves historical rows and is idempotent', asyn
         ]);
         await initializeZones(historical);
         await initializeZones(historical);
-        assert.equal((await historical.execute('SELECT COUNT(*) n FROM network_zones')).rows[0].n, 8);
+        assert.equal((await historical.execute('SELECT COUNT(*) n FROM network_zones')).rows[0].n, 8 + diuZones.length);
         assert.deepEqual((await historical.execute('SELECT * FROM network_reports')).rows[0], { id: 'old-report', place_id: 'metro-farmgate', zone_id: null });
         assert.deepEqual((await historical.execute('SELECT * FROM network_sightings')).rows[0], { id: 'old-sighting', place_id: 'metro-farmgate', zone_id: null, created_at: 0 });
     } finally { historical.close(); }

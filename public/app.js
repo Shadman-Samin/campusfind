@@ -1457,6 +1457,10 @@ document.addEventListener('keydown', (e) => {
 
 (async function bootstrap() {
   await loadSession();
+  const routeParams = new URLSearchParams(location.search);
+  const requestedReport = routeParams.get('report');
+  const requestedMatch = routeParams.get('match');
+  if (requestedMatch) matchScope = 'all';
   async function syncSession(reset = false) {
     const before = accountGeneration;
     if (await loadSession(reset) && accountGeneration !== before) await Promise.all([loadFeed(), loadMatches(), loadActivity()]);
@@ -1480,9 +1484,20 @@ document.addEventListener('keydown', (e) => {
     navigateHash();
   });
   window.addEventListener('hashchange', navigateHash);
-  const viewLoad = byId('auth-modal').open && (!location.hash || location.hash === '#feed') ? loadFeed() : switchView(location.hash.slice(1), true);
+  const initialView = requestedMatch ? 'matches' : location.hash.slice(1);
+  const viewLoad = byId('auth-modal').open && (!initialView || initialView === 'feed') ? loadFeed() : switchView(initialView, true);
   if (currentView !== 'matches') await loadMatches();
   await viewLoad;
+  if (requestedReport) await openModal(requestedReport);
+  if (requestedMatch) {
+    const matchCard = document.querySelector(`[data-match-id="${CSS.escape(requestedMatch)}"]`);
+    if (matchCard) {
+      matchCard.tabIndex = -1;
+      matchCard.scrollIntoView({ block: 'center' });
+      matchCard.focus({ preventScroll: true });
+    }
+  }
+  if (requestedReport || requestedMatch) history.replaceState(history.state, '', `${location.pathname}${location.hash}`);
   try {
     const health = await api('/api/health');
     if (Number.isInteger(health.maxPhotoBytes) && health.maxPhotoBytes > 0) maxPhotoBytes = health.maxPhotoBytes;
