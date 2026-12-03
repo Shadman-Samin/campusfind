@@ -1,5 +1,7 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchDemoPreview: "প্রিভিউয়ের জন্য ডেমো তথ্য",
+
   matchConnectedReports: "সংযুক্ত হারানো ও পাওয়া রিপোর্ট",
 
   matchTimeNearlySame: "প্রায় একই সময়ের রিপোর্ট",

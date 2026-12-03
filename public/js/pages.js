@@ -162,7 +162,7 @@ export async function matches() {
     state.matchFilter = 'all';
     const strongCount = rows.filter(isStrongMatch).length;
     const number = value => new Intl.NumberFormat(getLanguage() === 'bn' ? 'bn-BD' : 'en-GB').format(value);
-    return heading(s.copyFollowAFamiliarDetail, s.copyALeadNotAPromise, s.copyTheseConnectionsInvolveYourReportsCompareTheDetailsThen) + `<div class="section-head matches-toolbar">
+    return (state.demo ? `<div class="banner matches-demo-banner">${s.matchDemoPreview}</div>` : '') + heading(s.copyFollowAFamiliarDetail, s.copyALeadNotAPromise, s.copyTheseConnectionsInvolveYourReportsCompareTheDetailsThen) + `<div class="section-head matches-toolbar">
 <div class="match-controls"><span class="chip found">${number(rows.length)} ${rows.length === 1 ? s.copyMatch : s.copyMatches}</span>
 <div class="match-filters" role="group" aria-label="${s.matchFilterLabel}">${[['all', s.matchAll, rows.length], ['strong', s.matchStrong, strongCount], ['possible', s.matchPossible, rows.length - strongCount]].map(([value, label, count]) => `<button type="button" class="chip" data-action="match-filter" data-id="${value}" aria-pressed="${value === 'all'}">${label} (${number(count)})</button>`).join('')}</div></div>${btn(s.copyCheckForUpdates, 'rescore')}</div><div id="match-results" aria-live="polite">${matchResults()}</div>`;
 }
@@ -183,7 +183,7 @@ function matchCard(m, i) {
 <p class="eyebrow">${s.copyConnection} ${i + 1}</p>
 <h2>${isStrongMatch(m) ? s.strong : s.possible}</h2></div>
 <div class="strength-meter" data-strength="${isStrongMatch(m) ? 'strong' : 'possible'}" role="img" aria-label="${isStrongMatch(m) ? s.matchStrengthStrong : s.matchStrengthPossible}">${[0, 1, 2].map(index => `<span data-filled="${index < (isStrongMatch(m) ? 3 : 2)}" aria-hidden="true"></span>`).join('')}</div></div>
-<div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r)}<p class="small">${text(r.description)}</p></div>`).join(`<span class="connection-badge" role="img" aria-label="${s.matchConnectedReports}">${icon('match', 16)}</span>`)}</div>
+<div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r, 'matches')}<p class="small">${text(r.description)}</p></div>`).join(`<span class="connection-badge" role="img" aria-label="${s.matchConnectedReports}">${icon('match', 16)}</span>`)}</div>
 ${matchSignals(m)}
 ${matchDifferences(m)}
 ${matchTimeGap(m)}

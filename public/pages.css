@@ -344,3 +344,5 @@
 
 .compare-grid>.connection-badge{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:var(--s-6);height:var(--s-6);border:var(--stroke-strong) solid var(--found);border-radius:var(--r-pill);background:var(--surface);color:var(--found)}
 @media(max-width:767px){.compare-grid>.connection-badge{position:static;transform:none;justify-self:center}}
+
+.matches-demo-banner{padding:var(--s-2) var(--s-4)}
