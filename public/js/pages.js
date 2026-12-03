@@ -183,7 +183,7 @@ function matchCard(m, i) {
 <p class="eyebrow">${s.copyConnection} ${i + 1}</p>
 <h2>${isStrongMatch(m) ? s.strong : s.possible}</h2></div>
 <div class="strength-meter" data-strength="${isStrongMatch(m) ? 'strong' : 'possible'}" role="img" aria-label="${isStrongMatch(m) ? s.matchStrengthStrong : s.matchStrengthPossible}">${[0, 1, 2].map(index => `<span data-filled="${index < (isStrongMatch(m) ? 3 : 2)}" aria-hidden="true"></span>`).join('')}</div></div>
-<div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r)}<p class="small">${text(r.description)}</p></div>`).join('<span class="connection-line" aria-hidden="true"></span>')}</div>
+<div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r)}<p class="small">${text(r.description)}</p></div>`).join(`<span class="connection-badge" role="img" aria-label="${s.matchConnectedReports}">${icon('match', 16)}</span>`)}</div>
 ${matchSignals(m)}
 ${matchDifferences(m)}
 ${matchTimeGap(m)}

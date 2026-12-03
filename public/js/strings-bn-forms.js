@@ -1,5 +1,7 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchConnectedReports: "সংযুক্ত হারানো ও পাওয়া রিপোর্ট",
+
   matchTimeNearlySame: "প্রায় একই সময়ের রিপোর্ট",
   matchTimeAfter: "হারানোর {gap} পরে পাওয়া গেছে",
   matchTimeBefore: "হারানোর রিপোর্টের {gap} আগে পাওয়া গেছে",
