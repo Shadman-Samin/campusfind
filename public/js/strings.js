@@ -4,6 +4,9 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  matchTranslate: "Translate",
+  matchComingSoon: "Coming soon",
+
   matchHiddenForPrivacy: "Hidden for privacy",
 
   matchDemoPreview: "Demo data for preview",

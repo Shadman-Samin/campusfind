@@ -144,6 +144,14 @@ function matchTimeGap(m) {
     }
     return `<p class="small muted match-time-gap">${esc(label)}</p>`;
 }
+function matchTranslationLink(m) {
+    const language = value => /[\u0980-\u09ff]/.test(value || '') ? 'bn' : /[a-z]/i.test(value || '') ? 'en' : '';
+    const mismatched = ['title', 'description'].some(key => {
+        const lost = language(m.lostReport[key]), found = language(m.foundCandidate[key]);
+        return lost && found && lost !== found;
+    });
+    return mismatched ? `<a class="match-translate small muted" role="link" tabindex="0" aria-disabled="true" title="${s.matchComingSoon}" aria-label="${s.matchTranslate}: ${s.matchComingSoon}">${s.matchTranslate}</a>` : '';
+}
 function matchReason(reason) {
     const keys = {
         'The public descriptions have details in common.': 'matchReasonDescriptions',
@@ -183,7 +191,7 @@ function matchCard(m, i) {
 <p class="eyebrow">${s.copyConnection} ${i + 1}</p>
 <h2>${isStrongMatch(m) ? s.strong : s.possible}</h2></div>
 <div class="strength-meter" data-strength="${isStrongMatch(m) ? 'strong' : 'possible'}" role="img" aria-label="${isStrongMatch(m) ? s.matchStrengthStrong : s.matchStrengthPossible}">${[0, 1, 2].map(index => `<span data-filled="${index < (isStrongMatch(m) ? 3 : 2)}" aria-hidden="true"></span>`).join('')}</div></div>
-<div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r, 'matches')}<p class="small">${text(r.description)}</p></div>`).join(`<span class="connection-badge" role="img" aria-label="${s.matchConnectedReports}">${icon('match', 16)}</span>`)}</div>
+<div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r, 'matches')}<p class="small">${text(r.description)}</p>${matchTranslationLink(m)}</div>`).join(`<span class="connection-badge" role="img" aria-label="${s.matchConnectedReports}">${icon('match', 16)}</span>`)}</div>
 ${matchSignals(m)}
 ${matchDifferences(m)}
 ${matchTimeGap(m)}

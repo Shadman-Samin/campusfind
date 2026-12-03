@@ -1,5 +1,8 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchTranslate: "অনুবাদ",
+  matchComingSoon: "শিগগিরই আসছে",
+
   matchHiddenForPrivacy: "গোপনীয়তার জন্য আড়াল করা হয়েছে",
 
   matchDemoPreview: "প্রিভিউয়ের জন্য ডেমো তথ্য",
