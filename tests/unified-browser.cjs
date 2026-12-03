@@ -1602,13 +1602,14 @@ async function pdf(browser) {
 }
 (async () => {
   for (const [name, engine] of [['Chromium', chromium], ['Firefox', firefox]]) {
-    if ((performanceOnly || artifactOnly || metroOnly || campusOnly || dmcOnly || bashundharaOnly || trafficOnly || areasOnly || navigationOnly || matchesOnly) && name !== 'Chromium') continue;
+    if ((performanceOnly || artifactOnly || metroOnly || campusOnly || dmcOnly || bashundharaOnly || trafficOnly || areasOnly || navigationOnly) && name !== 'Chromium') continue;
+    if (matchesOnly && name !== 'Chromium' && process.env.CAMPUSFIND_MATCHES_BROWSERS !== 'all') continue;
     const localBrowsers = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
     const installed = name === 'Chromium' ? path.join(localBrowsers,'chromium-1254/chrome-win64/chrome.exe') : path.join(localBrowsers,'firefox-1572/firefox/firefox.exe');
     const browser = await engine.launch({ headless: true, ...(fs.existsSync(installed)?{executablePath:installed}:{}), ...(name === 'Chromium' ? { args: ['--use-angle=swiftshader', '--enable-webgl'] } : {}) });
     try {
       if (matchesOnly) {
-        const result = await require('./matches-polish-browser.cjs')(browser, base, shots, Number(process.env.CAMPUSFIND_MATCHES_PHASE ?? 12));
+        const result = await require('./matches-polish-browser.cjs')(browser, base, shots, Number(process.env.CAMPUSFIND_MATCHES_PHASE ?? 12), name);
         for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
         metrics.browsers.push(name);
         continue;
@@ -1654,5 +1655,5 @@ async function pdf(browser) {
   assert.deepEqual(metrics.errors, [], 'No uncaught browser errors');
   assert.deepEqual(metrics.warnings, [], 'No browser console warnings');
   assert.equal(metrics.accessibility.flatMap(a => a.violations).length, 0, 'Zero serious or critical axe violations');
-  console.log(trafficOnly ? `PASS traffic: ${metrics.traffic.length} viewport checks` : navigationOnly ? `PASS navigation: ${metrics.navigation.length} place/input checks` : areasOnly ? `PASS clickable areas: ${metrics.clickableAreas.length} place/viewport checks` : bashundharaOnly ? `PASS Bashundhara: ${metrics.bashundhara.length} viewport/theme checks` : dmcOnly ? `PASS DMC: ${metrics.dmc.length} viewport/theme checks` : campusOnly ? `PASS campus: ${metrics.campus.length} viewport/theme checks` : metroOnly ? `PASS metro stations: ${metrics.metroStations.length} station/viewport checks` : performanceOnly ? `PASS performance: CLS ${metrics.feedPerformance.cls}, ${metrics.feedPerformance.feedRequests} initial report request` : artifactOnly ? `PASS artifacts: ${metrics.screens.length} theme-checked screenshots and axe scans` : `PASS unified app: ${metrics.flows.length} full flows, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`);
+  console.log(matchesOnly ? `PASS Matches: ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans (${metrics.browsers.join(', ')})` : trafficOnly ? `PASS traffic: ${metrics.traffic.length} viewport checks` : navigationOnly ? `PASS navigation: ${metrics.navigation.length} place/input checks` : areasOnly ? `PASS clickable areas: ${metrics.clickableAreas.length} place/viewport checks` : bashundharaOnly ? `PASS Bashundhara: ${metrics.bashundhara.length} viewport/theme checks` : dmcOnly ? `PASS DMC: ${metrics.dmc.length} viewport/theme checks` : campusOnly ? `PASS campus: ${metrics.campus.length} viewport/theme checks` : metroOnly ? `PASS metro stations: ${metrics.metroStations.length} station/viewport checks` : performanceOnly ? `PASS performance: CLS ${metrics.feedPerformance.cls}, ${metrics.feedPerformance.feedRequests} initial report request` : artifactOnly ? `PASS artifacts: ${metrics.screens.length} theme-checked screenshots and axe scans` : `PASS unified app: ${metrics.flows.length} full flows, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`);
 })().catch(error => { fs.writeFileSync(metricsFile, JSON.stringify({ ...metrics, failure: {name:error.name,operator:error.operator,location:error.stack?.split('\n').find(line=>line.includes('unified-browser.cjs:'))?.trim()} }, null, 2) + '\n'); console.error(error); process.exitCode = 1; });

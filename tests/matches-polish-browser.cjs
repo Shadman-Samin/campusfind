@@ -5,6 +5,10 @@ const AxeBuilder = require('@axe-core/playwright').default;
 
 const isStrong = match => match.distinctive && match.band === 'Strong lead';
 const same = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+const languagesDiffer = match => ['title', 'description'].some(key => {
+  const a = match.lostReport[key], b = match.foundCandidate[key];
+  return a && b && /[\u0980-\u09ff]/.test(a) !== /[\u0980-\u09ff]/.test(b);
+});
 
 async function ready(page) {
   await page.waitForFunction(() => document.querySelector('#screen')?.getAttribute('aria-busy') === 'false');
@@ -83,6 +87,8 @@ async function checkRows(page, rows, phase) {
       const filtered = filter === 'all' ? expected : expected.filter(row => Boolean(isStrong(row)) === (filter === 'strong'));
       assert.deepEqual(await ids(page), filtered.map(row => row.id));
       assert.equal(await button.getAttribute('aria-pressed'), 'true');
+      const count = new Intl.NumberFormat(locale === 'bn' ? 'bn-BD' : 'en-GB').format(filtered.length);
+      assert.equal((await button.innerText()).match(/\(([^)]+)\)/)?.[1], count, 'Each filter announces its localized result count');
       assert.ok((await button.boundingBox()).height >= 40, 'Filter tap target is at least 40px');
     }
     page.off('request', countFetch);
@@ -98,12 +104,15 @@ async function checkRows(page, rows, phase) {
   }
   if (phase >= 8) {
     const overlays = page.locator('.privacy-overlay');
+    const privatePhotos = rows.flatMap(match => [match.lostReport, match.foundCandidate]).filter(report => report.sensitive && report.publicImageUrl);
+    assert.equal(await overlays.count(), privatePhotos.length, 'Every protected public photo carries exactly one privacy overlay');
     for (let i = 0; i < await overlays.count(); i++) {
       assert.ok((await overlays.nth(i).innerText()).trim());
       assert.equal(await overlays.nth(i).locator('svg').count(), 1);
     }
   }
   if (phase >= 9) {
+    assert.equal(await page.locator('.match-translate').count(), rows.filter(languagesDiffer).length * 2, 'Both reports offer Translate only when nonempty text languages differ');
     for (const link of await page.locator('.match-translate').all()) {
       assert.equal(await link.getAttribute('aria-disabled'), 'true');
       assert.ok(await link.getAttribute('title'), 'Unavailable translation explains Coming soon');
@@ -114,6 +123,34 @@ async function checkRows(page, rows, phase) {
     const time = page.locator('#matches-last-checked time');
     assert.equal(await time.count(), 1);
     assert.ok(Number.isFinite(Date.parse(await time.getAttribute('datetime'))), 'Last checked stores the actual successful fetch timestamp');
+  }
+  if (phase >= 6) {
+    const purple = await page.locator('#screen').evaluate(screen => {
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const colors = ['--match', '--match-bg'].map(token => {
+        probe.style.color = `var(${token})`;
+        return getComputedStyle(probe).color;
+      });
+      probe.remove();
+      const failures = [];
+      for (const element of screen.querySelectorAll('*')) {
+        if (!element.getClientRects().length) continue;
+        for (const pseudo of [null, '::before', '::after']) {
+          const css = getComputedStyle(element, pseudo);
+          if (css.display === 'none' || css.visibility === 'hidden' || (pseudo && ['none', 'normal'].includes(css.content))) continue;
+          const properties = ['color', 'backgroundColor'];
+          for (const edge of ['Top', 'Right', 'Bottom', 'Left']) {
+            if (parseFloat(css[`border${edge}Width`]) > 0 && css[`border${edge}Style`] !== 'none') properties.push(`border${edge}Color`);
+          }
+          for (const property of properties) {
+            if (colors.includes(css[property])) failures.push({ element: element.className.baseVal ?? element.className, pseudo, property });
+          }
+        }
+      }
+      return failures;
+    });
+    assert.deepEqual(purple, [], 'Matches does not render the purple match tokens');
   }
 }
 
@@ -135,7 +172,7 @@ async function fixtureChecks(page, base, original, phase) {
     rows[1].foundCandidate.category = '';
   }
   if (phase >= 5) {
-    rows.push(fixture('missing-time', false, 0), fixture('invalid-time', false, 0));
+    rows.push(fixture('missing-time', false, 0), fixture('invalid-time', false, 0), fixture('one-day', false, 86400000));
     rows[4].lostReport.occurredAt = null;
     rows[4].foundCandidate.occurredAt = null;
     rows[5].lostReport.occurredAt = 'not-a-date';
@@ -145,6 +182,7 @@ async function fixtureChecks(page, base, original, phase) {
     rows[0].lostReport.description = 'ক্যাম্পাসে ব্যাগটি হারিয়েছে।';
     rows[0].foundCandidate.title = 'Found backpack';
     rows[0].foundCandidate.description = 'A backpack found on campus.';
+    rows[5].lostReport.title = '';
   }
   await page.route('**/api/items/matches', route => route.fulfill({ json: { matches: rows } }));
   await page.goto(`${base}/?matches-fixtures#matches`);
@@ -161,6 +199,18 @@ async function fixtureChecks(page, base, original, phase) {
     assert.match(await page.locator('[data-match-id=strong-a] .match-time-gap').innerText(), /2.*days/i);
     assert.match(await page.locator('[data-match-id=possible-b] .match-time-gap').innerText(), /10.*before/i);
     assert.match(await page.locator('[data-match-id=strong-b] .match-time-gap').innerText(), /nearly the same/i);
+    assert.match(await page.locator('[data-match-id=one-day] .match-time-gap').innerText(), /1 day\b/);
+    await page.evaluate(() => localStorage.setItem('campusfind-language', 'bn'));
+    await page.reload();
+    await ready(page);
+    await checkRows(page, rows, phase);
+    assert.match(await page.locator('[data-match-id=possible-a] .match-time-gap').innerText(), /২৫/);
+    assert.match(await page.locator('[data-match-id=strong-a] .match-time-gap').innerText(), /২/);
+    assert.match(await page.locator('[data-match-id=possible-b] .match-time-gap').innerText(), /১০/);
+    assert.match(await page.locator('[data-match-id=one-day] .match-time-gap').innerText(), /১/);
+    await page.evaluate(() => localStorage.setItem('campusfind-language', 'en'));
+    await page.reload();
+    await ready(page);
   }
   if (phase >= 9) assert.ok(await page.locator('[data-match-id=possible-a] .match-translate').count(), 'Mixed Bengali/English reports offer the unavailable translation affordance');
   if (phase >= 12) {
@@ -179,7 +229,7 @@ async function fixtureChecks(page, base, original, phase) {
   }
 }
 
-module.exports = async function matchesPolish(browser, base, shots, phase = 12) {
+module.exports = async function matchesPolish(browser, base, shots, phase = 12, engine = 'Chromium') {
   const result = { screens: [], accessibility: [], responsive: [], states: [], errors: [] };
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   try {
@@ -213,10 +263,10 @@ module.exports = async function matchesPolish(browser, base, shots, phase = 12) 
       const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
       const violations = scan.violations.filter(violation => ['serious', 'critical'].includes(violation.impact));
       assert.deepEqual(violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => node.target) })), [], `${language} ${width}px ${theme} has no serious or critical accessibility violations`);
-      const file = `matches-polish-${phase}-${language}-${width}-${theme}.png`;
+      const file = `matches-polish-${phase}-${engine.toLowerCase()}-${language}-${width}-${theme}.png`;
       await page.screenshot({ path: path.join(shots, file), fullPage: true, animations: 'disabled' });
-      result.screens.push({ name: 'matches-polish', language, width, theme, file });
-      result.accessibility.push({ name: 'matches-polish', language, width, theme, violations: [] });
+      result.screens.push({ name: 'matches-polish', engine, language, width, theme, file });
+      result.accessibility.push({ name: 'matches-polish', engine, language, width, theme, violations: [] });
       result.responsive.push({ language, width, theme, overflow: false });
     }
     await page.evaluate(() => localStorage.setItem('campusfind-language', 'en'));

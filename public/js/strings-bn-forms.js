@@ -1,5 +1,8 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchDiffers: "অমিল:",
+  matchDifferencePair: "{lost} বনাম {found}",
+
   matchFilterLabel: "মিলের মাত্রা অনুযায়ী দেখুন",
   matchAll: "সব",
   matchStrong: "জোরালো",

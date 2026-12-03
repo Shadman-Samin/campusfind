@@ -122,6 +122,12 @@ function matchSignals(m) {
     ].filter(Boolean);
     return signals.length ? `<div class="match-signals">${signals.map(label => `<span class="chip found">${icon('check', 16)} ${esc(label)}</span>`).join('')}</div>` : '';
 }
+function matchDifferences(m) {
+    const fields = m.evidence?.fields || ['category', 'zone'].map(key => ({ key, lost: m.lostReport[key], found: m.foundCandidate[key] }));
+    const differences = fields.filter(field => ['category', 'zone'].includes(field.key) && field.lost && field.found && field.lost.toLowerCase() !== field.found.toLowerCase())
+        .map(field => `${field.key === 'zone' ? s.copyPlace : s.copyCategory}: ${s.matchDifferencePair.replace('{lost}', localizeValue(field.lost)).replace('{found}', localizeValue(field.found))}`);
+    return differences.length ? `<p class="small muted match-differences">${esc(s.matchDiffers)} ${esc(differences.join('; '))}</p>` : '';
+}
 function matchReason(reason) {
     const keys = {
         'The public descriptions have details in common.': 'matchReasonDescriptions',
@@ -163,6 +169,7 @@ function matchCard(m, i) {
 <div class="strength-meter" data-strength="${isStrongMatch(m) ? 'strong' : 'possible'}" role="img" aria-label="${isStrongMatch(m) ? s.matchStrengthStrong : s.matchStrengthPossible}">${[0, 1, 2].map(index => `<span data-filled="${index < (isStrongMatch(m) ? 3 : 2)}" aria-hidden="true"></span>`).join('')}</div></div>
 <div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r)}<p class="small">${text(r.description)}</p></div>`).join('<span class="connection-line" aria-hidden="true"></span>')}</div>
 ${matchSignals(m)}
+${matchDifferences(m)}
 <details>
 <summary>${s.copyHowThisWasRanked}</summary>
 <p>${s.rankNote}</p>

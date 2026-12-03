@@ -4,6 +4,9 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  matchDiffers: "Differs:",
+  matchDifferencePair: "{lost} vs {found}",
+
   matchFilterLabel: "Filter matches by strength",
   matchAll: "All",
   matchStrong: "Strong",
