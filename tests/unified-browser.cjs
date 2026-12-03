@@ -26,6 +26,7 @@ const trafficOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='traffic';
 const areasOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='areas';
 const navigationOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='navigation';
 const reportsOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='reports';
+const matchesOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='matches';
 const sceneAreas = JSON.parse(fs.readFileSync(path.join(root, 'public/scene-areas.json'), 'utf8'));
 let navigation=0;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -1601,11 +1602,17 @@ async function pdf(browser) {
 }
 (async () => {
   for (const [name, engine] of [['Chromium', chromium], ['Firefox', firefox]]) {
-    if ((performanceOnly || artifactOnly || metroOnly || campusOnly || dmcOnly || bashundharaOnly || trafficOnly || areasOnly || navigationOnly) && name !== 'Chromium') continue;
+    if ((performanceOnly || artifactOnly || metroOnly || campusOnly || dmcOnly || bashundharaOnly || trafficOnly || areasOnly || navigationOnly || matchesOnly) && name !== 'Chromium') continue;
     const localBrowsers = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
     const installed = name === 'Chromium' ? path.join(localBrowsers,'chromium-1254/chrome-win64/chrome.exe') : path.join(localBrowsers,'firefox-1572/firefox/firefox.exe');
     const browser = await engine.launch({ headless: true, ...(fs.existsSync(installed)?{executablePath:installed}:{}), ...(name === 'Chromium' ? { args: ['--use-angle=swiftshader', '--enable-webgl'] } : {}) });
     try {
+      if (matchesOnly) {
+        const result = await require('./matches-polish-browser.cjs')(browser, base, shots, Number(process.env.CAMPUSFIND_MATCHES_PHASE ?? 12));
+        for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
+        metrics.browsers.push(name);
+        continue;
+      }
       if (performanceOnly) { await performanceProbe(browser); metrics.browsers.push(name); continue; }
       if (artifactOnly) { await artifactProbe(browser); metrics.browsers.push(name); continue; }
       if (metroOnly) { await metroStations(browser); metrics.browsers.push(name); continue; }

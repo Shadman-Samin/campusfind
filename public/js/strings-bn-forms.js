@@ -1,5 +1,13 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchCloseInTime: "সময় কাছাকাছি",
+  matchDistinctiveDetail: "বিশেষ বিবরণ মিলেছে",
+  matchReasonDescriptions: "প্রকাশ্য বিবরণে কিছু তথ্যের মিল রয়েছে।",
+  matchReasonCategory: "দুটি রিপোর্টেই একই ধরনের জিনিসের কথা বলা হয়েছে।",
+  matchReasonPlace: "দুটি রিপোর্টই একই স্থানের।",
+  matchReasonTime: "রিপোর্টে উল্লেখ করা সময় কাছাকাছি।",
+  matchReasonDistinctive: "রিপোর্ট দুটিতে একটি বিশেষ প্রকাশ্য বিবরণের মিল রয়েছে।",
+
   postedBy: "রিপোর্ট করেছেন", anonymousReporter: "নাম প্রকাশে অনিচ্ছুক", campusMember: "ক্যাম্পাসের সদস্য",
   postedAnonymously: "নাম গোপন রেখে পোস্ট করেছেন", reporterStudentId: "শিক্ষার্থী আইডি",
   postAnonymously: "নাম গোপন রেখে পোস্ট করুন",

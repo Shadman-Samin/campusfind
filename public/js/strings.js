@@ -4,6 +4,14 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  matchCloseInTime: "Close in time",
+  matchDistinctiveDetail: "Distinctive detail",
+  matchReasonDescriptions: "The public descriptions have details in common.",
+  matchReasonCategory: "Both reports describe the same kind of item.",
+  matchReasonPlace: "Both reports are from the same place.",
+  matchReasonTime: "The reported times are close together.",
+  matchReasonDistinctive: "The reports share a distinctive public detail.",
+
   homeMotion: {
     headline: "Where did you lose something?", lead: "Where did you", verb: "lose",
     words: ["something?", "your ID card?", "your earbuds?", "your umbrella?"],

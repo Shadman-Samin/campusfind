@@ -109,6 +109,27 @@ export async function detail(id) {
 <section>
 <h2>${s.copyEveryStepBringsItCloser}</h2>${timeline(r.step)}<p class="muted">${s.statuses[r.status] || s.copyACommunityLead}</p></section><section id="report-sightings"><h2>${s.pages.sightingsTitle}</h2><p class="small muted">${s.pages.sightingsHint}</p>${sightings.map(n => `<article class="card"><p>${text(n.text)}</p><time class="small muted">${date(Number(n.createdAt))}</time></article>`).join('') || `<p class="muted">${s.pages.sightingsEmpty}</p>`}</section>`;
 }
+function matchSignals(m) {
+    const lost = m.lostReport, found = m.foundCandidate;
+    const same = key => lost[key] && found[key] && lost[key].toLowerCase() === found[key].toLowerCase();
+    const signals = [
+        same('category') && `${s.copyCategory}: ${localizeValue(lost.category)}`,
+        same('zone') && `${s.copyPlace}: ${localizeValue(lost.zone)}`,
+        lost.occurredAt && found.occurredAt && Math.abs(lost.occurredAt - found.occurredAt) < 172800000 && s.matchCloseInTime,
+        m.distinctive && s.matchDistinctiveDetail,
+    ].filter(Boolean);
+    return signals.length ? `<div class="match-signals">${signals.map(label => `<span class="chip found">${icon('check', 16)} ${esc(label)}</span>`).join('')}</div>` : '';
+}
+function matchReason(reason) {
+    const keys = {
+        'The public descriptions have details in common.': 'matchReasonDescriptions',
+        'Both reports describe the same kind of item.': 'matchReasonCategory',
+        'Both reports are from the same place.': 'matchReasonPlace',
+        'The reported times are close together.': 'matchReasonTime',
+        'The reports share a distinctive public detail.': 'matchReasonDistinctive',
+    };
+    return s[keys[reason]] || reason;
+}
 export async function matches() {
     if (!state.user)
         return gated();
@@ -122,11 +143,12 @@ export async function matches() {
 <h2>${m.distinctive && m.band === s.strong ? s.strong : s.possible}</h2></div>
 <meter min="0" max="101" value="${Math.min(m.score, 99)}" aria-label="${s.copyRelativeSimilarity}">${s.possible}</meter></div>
 <div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r)}<p class="small">${text(r.description)}</p></div>`).join('<span class="connection-line" aria-hidden="true"></span>')}</div>
-<div class="evidence-list">${['category', 'zone'].map(k => `<p>
-<span class="chip">${m.lostReport[k] === m.foundCandidate[k] ? s.copyShared : s.copyDifferent}</span> ${k === 'zone' ? s.copyPlace : s.copyCategory}: ${esc(m.lostReport[k] || s.copyNotShared)} ${m.lostReport[k] !== m.foundCandidate[k] ? ' / ' + esc(m.foundCandidate[k] || s.copyNotShared) : ''}</p>`).join('')}${(m.plainReasons || []).map(r => `<p>${icon('check', 16)} ${esc(r)}</p>`).join('')}</div>
+${matchSignals(m)}
 <details>
 <summary>${s.copyHowThisWasRanked}</summary>
 <p>${s.rankNote}</p>
+${['category', 'zone'].filter(key => m.lostReport[key]?.toLowerCase() !== m.foundCandidate[key]?.toLowerCase()).map(key => `<p>${key === 'zone' ? s.copyPlace : s.copyCategory}: ${esc(localizeValue(m.lostReport[key] || s.copyNotShared))} / ${esc(localizeValue(m.foundCandidate[key] || s.copyNotShared))}</p>`).join('')}
+${(m.plainReasons || []).map(reason => `<p>${esc(matchReason(reason))}</p>`).join('')}
 <p>${s.copySimilarity} ${Math.min(m.score, 99)}. ${s.copyRankingExplanation}</p></details>
 <div class="toolbar">${!m.foundCandidate.isOwn ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div></article>`).join('') || empty(s.copyNoLeadsJustYet, s.copyWeLlKeepYourReportsConnectedToNewPossibilities));
 }

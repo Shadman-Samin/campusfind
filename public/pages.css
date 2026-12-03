@@ -328,3 +328,6 @@
 @media(max-width:389px){.report-strip,.hero+section>.report-grid{grid-template-columns:1fr}.hero-search .search-field>.button{padding-inline:var(--s-3)}.hero-copy h1{font-size:44px;line-height:48px}.place-layout .report-grid{grid-template-columns:1fr}.filters{grid-template-columns:1fr}.hero-copy .toolbar{gap:var(--s-2)}}
 
 @media(max-width:900px){.desk-review-queue .saved-row{flex-wrap:wrap}.desk-review-queue .saved-row>strong{flex:1 1 100%}.desk-review-queue .saved-row>.button{margin-left:auto}}
+
+.match-signals{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-block:var(--s-4)}
+.match-signals .chip{white-space:normal;max-width:100%;overflow-wrap:anywhere}
