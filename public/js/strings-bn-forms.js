@@ -1,5 +1,8 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchLastChecked: "সর্বশেষ দেখা হয়েছে {time}",
+  matchJustNow: "এইমাত্র",
+
   matchClaimHelper: "আগে একটি ব্যক্তিগত প্রশ্নের উত্তর দেবেন। এখনো কিছু শেয়ার করা হয়নি।",
 
   matchTranslate: "অনুবাদ",

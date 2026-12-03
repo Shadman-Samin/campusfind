@@ -1,0 +1,383 @@
+{
+  "suite": "unified",
+  "browsers": [
+    "Chromium",
+    "Firefox"
+  ],
+  "screens": [
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "en",
+      "width": 1280,
+      "theme": "light",
+      "file": "matches-polish-12-chromium-en-1280-light.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "en",
+      "width": 1280,
+      "theme": "dark",
+      "file": "matches-polish-12-chromium-en-1280-dark.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "en",
+      "width": 375,
+      "theme": "light",
+      "file": "matches-polish-12-chromium-en-375-light.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "en",
+      "width": 375,
+      "theme": "dark",
+      "file": "matches-polish-12-chromium-en-375-dark.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "bn",
+      "width": 1280,
+      "theme": "light",
+      "file": "matches-polish-12-chromium-bn-1280-light.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "bn",
+      "width": 1280,
+      "theme": "dark",
+      "file": "matches-polish-12-chromium-bn-1280-dark.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "bn",
+      "width": 375,
+      "theme": "light",
+      "file": "matches-polish-12-chromium-bn-375-light.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "bn",
+      "width": 375,
+      "theme": "dark",
+      "file": "matches-polish-12-chromium-bn-375-dark.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "en",
+      "width": 1280,
+      "theme": "light",
+      "file": "matches-polish-12-firefox-en-1280-light.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "en",
+      "width": 1280,
+      "theme": "dark",
+      "file": "matches-polish-12-firefox-en-1280-dark.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "en",
+      "width": 375,
+      "theme": "light",
+      "file": "matches-polish-12-firefox-en-375-light.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "en",
+      "width": 375,
+      "theme": "dark",
+      "file": "matches-polish-12-firefox-en-375-dark.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "bn",
+      "width": 1280,
+      "theme": "light",
+      "file": "matches-polish-12-firefox-bn-1280-light.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "bn",
+      "width": 1280,
+      "theme": "dark",
+      "file": "matches-polish-12-firefox-bn-1280-dark.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "bn",
+      "width": 375,
+      "theme": "light",
+      "file": "matches-polish-12-firefox-bn-375-light.png"
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "bn",
+      "width": 375,
+      "theme": "dark",
+      "file": "matches-polish-12-firefox-bn-375-dark.png"
+    }
+  ],
+  "accessibility": [
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "en",
+      "width": 1280,
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "en",
+      "width": 1280,
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "en",
+      "width": 375,
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "en",
+      "width": 375,
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "bn",
+      "width": 1280,
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "bn",
+      "width": 1280,
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "bn",
+      "width": 375,
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Chromium",
+      "language": "bn",
+      "width": 375,
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "en",
+      "width": 1280,
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "en",
+      "width": 1280,
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "en",
+      "width": 375,
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "en",
+      "width": 375,
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "bn",
+      "width": 1280,
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "bn",
+      "width": 1280,
+      "theme": "dark",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "bn",
+      "width": 375,
+      "theme": "light",
+      "violations": []
+    },
+    {
+      "name": "matches-polish",
+      "engine": "Firefox",
+      "language": "bn",
+      "width": 375,
+      "theme": "dark",
+      "violations": []
+    }
+  ],
+  "responsive": [
+    {
+      "language": "en",
+      "width": 1280,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "language": "en",
+      "width": 1280,
+      "theme": "dark",
+      "overflow": false
+    },
+    {
+      "language": "en",
+      "width": 375,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "language": "en",
+      "width": 375,
+      "theme": "dark",
+      "overflow": false
+    },
+    {
+      "language": "bn",
+      "width": 1280,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "language": "bn",
+      "width": 1280,
+      "theme": "dark",
+      "overflow": false
+    },
+    {
+      "language": "bn",
+      "width": 375,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "language": "bn",
+      "width": 375,
+      "theme": "dark",
+      "overflow": false
+    },
+    {
+      "language": "en",
+      "width": 1280,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "language": "en",
+      "width": 1280,
+      "theme": "dark",
+      "overflow": false
+    },
+    {
+      "language": "en",
+      "width": 375,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "language": "en",
+      "width": 375,
+      "theme": "dark",
+      "overflow": false
+    },
+    {
+      "language": "bn",
+      "width": 1280,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "language": "bn",
+      "width": 1280,
+      "theme": "dark",
+      "overflow": false
+    },
+    {
+      "language": "bn",
+      "width": 375,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "language": "bn",
+      "width": 375,
+      "theme": "dark",
+      "overflow": false
+    }
+  ],
+  "states": [
+    {
+      "phase": 12,
+      "checks": "real seeded matches, localized themes, client filters, evidence and timestamp edge cases"
+    },
+    {
+      "phase": 12,
+      "checks": "real seeded matches, localized themes, client filters, evidence and timestamp edge cases"
+    }
+  ],
+  "errors": [],
+  "expectedErrors": [],
+  "expectedHttpFailures": [],
+  "warnings": [],
+  "expectedWarnings": [],
+  "external": [],
+  "resourceFailures": [],
+  "flows": []
+}

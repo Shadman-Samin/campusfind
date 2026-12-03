@@ -357,3 +357,5 @@
 
 .claim-helper{margin:var(--s-2) 0 0}
 .lead-card [data-action=dismiss]{border-color:var(--control-border)}
+
+.match-refresh{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-2) var(--s-3)}

@@ -12,9 +12,11 @@ import { presenter } from './presenter.js';
 import { applyStrings, getLanguage } from './strings.js';
 import { mountHome } from './home.js';
 window.beaconIcon = icon;
-let disposeVenue, disposeHome;
+let disposeVenue, disposeHome, disposeMatches;
 export async function render() {
     const generation = ++state.generation;
+    disposeMatches?.();
+    disposeMatches = null;
     disposeVenue?.();
     disposeVenue = null;
     disposeHome?.();
@@ -102,6 +104,7 @@ export async function render() {
         screen.innerHTML = html;
         screen.setAttribute('aria-busy', 'false');
         if (name === 'home') disposeHome = mountHome();
+        if (name === 'matches') disposeMatches = pages.mountMatches();
         if (name === 'reports') {
             pages.resetFeed();
             if (state.pendingSearch) {

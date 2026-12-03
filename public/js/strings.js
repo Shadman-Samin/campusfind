@@ -4,6 +4,9 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  matchLastChecked: "Last checked {time}",
+  matchJustNow: "just now",
+
   matchClaimHelper: "You'll answer a private question first. Nothing is shared yet.",
 
   matchTranslate: "Translate",

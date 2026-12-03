@@ -185,6 +185,7 @@ async function fixtureChecks(page, base, original, phase) {
     rows[5].lostReport.title = '';
   }
   await page.route('**/api/items/matches', route => route.fulfill({ json: { matches: rows } }));
+  if (phase >= 12) await page.clock.install();
   await page.goto(`${base}/?matches-fixtures#matches`);
   await ready(page);
   await checkRows(page, rows, phase);
@@ -215,9 +216,18 @@ async function fixtureChecks(page, base, original, phase) {
   if (phase >= 9) assert.ok(await page.locator('[data-match-id=possible-a] .match-translate').count(), 'Mixed Bengali/English reports offer the unavailable translation affordance');
   if (phase >= 12) {
     const previous = await page.locator('#matches-last-checked time').getAttribute('datetime');
+    let fetches = 0;
+    const countFetch = request => { if (new URL(request.url()).pathname === '/api/items/matches') fetches++; };
+    page.on('request', countFetch);
+    await page.clock.fastForward(120000);
+    assert.match(await page.locator('#matches-last-checked').innerText(), /2\s*min/i, 'Last checked ages while the page stays open');
+    assert.equal(await page.locator('#matches-last-checked time').getAttribute('datetime'), previous, 'The relative-time ticker retains the last successful fetch timestamp');
+    page.off('request', countFetch);
+    assert.equal(fetches, 0, 'Updating relative time does not refetch matches');
     await page.locator('[data-action=rescore]').click();
     await ready(page);
     await page.waitForFunction(previous => document.querySelector('#matches-last-checked time')?.getAttribute('datetime') !== previous, previous);
+    assert.equal(await page.evaluate(() => Math.abs(Date.now() - Date.parse(document.querySelector('#matches-last-checked time').getAttribute('datetime'))) < 2000), true, 'Check for updates records the new successful fetch time');
   }
   if (phase >= 3) {
     rows = rows.filter(row => !isStrong(row));

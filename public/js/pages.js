@@ -167,12 +167,28 @@ export async function matches() {
         return gated();
     const { matches: rows } = await api('/api/items/matches');
     state.matches = rows;
+    state.matchesLastChecked = Date.now();
     state.matchFilter = 'all';
     const strongCount = rows.filter(isStrongMatch).length;
     const number = value => new Intl.NumberFormat(getLanguage() === 'bn' ? 'bn-BD' : 'en-GB').format(value);
     return (state.demo ? `<div class="banner matches-demo-banner">${s.matchDemoPreview}</div>` : '') + heading(s.copyFollowAFamiliarDetail, s.copyALeadNotAPromise, s.copyTheseConnectionsInvolveYourReportsCompareTheDetailsThen) + `<div class="section-head matches-toolbar">
 <div class="match-controls"><span class="chip found">${number(rows.length)} ${rows.length === 1 ? s.copyMatch : s.copyMatches}</span>
-<div class="match-filters" role="group" aria-label="${s.matchFilterLabel}">${[['all', s.matchAll, rows.length], ['strong', s.matchStrong, strongCount], ['possible', s.matchPossible, rows.length - strongCount]].map(([value, label, count]) => `<button type="button" class="chip" data-action="match-filter" data-id="${value}" aria-pressed="${value === 'all'}">${label} (${number(count)})</button>`).join('')}</div></div>${btn(s.copyCheckForUpdates, 'rescore')}</div><div id="match-results" aria-live="polite">${matchResults()}</div>`;
+<div class="match-filters" role="group" aria-label="${s.matchFilterLabel}">${[['all', s.matchAll, rows.length], ['strong', s.matchStrong, strongCount], ['possible', s.matchPossible, rows.length - strongCount]].map(([value, label, count]) => `<button type="button" class="chip" data-action="match-filter" data-id="${value}" aria-pressed="${value === 'all'}">${label} (${number(count)})</button>`).join('')}</div></div><div class="match-refresh">${btn(s.copyCheckForUpdates, 'rescore')}<span class="small muted" id="matches-last-checked">${lastChecked()}</span></div></div><div id="match-results" aria-live="polite">${matchResults()}</div>`;
+}
+function lastChecked() {
+    const elapsed = Math.max(0, Date.now() - state.matchesLastChecked);
+    const [unit, divisor] = elapsed >= 86400000 ? ['day', 86400000] : elapsed >= 3600000 ? ['hour', 3600000] : ['minute', 60000];
+    const locale = getLanguage() === 'bn' ? 'bn-BD' : 'en-GB';
+    const relative = elapsed < 60000 ? s.matchJustNow : new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'always' }).format(-Math.floor(elapsed / divisor), unit);
+    return s.matchLastChecked.replace('{time}', `<time datetime="${new Date(state.matchesLastChecked).toISOString()}">${esc(relative)}</time>`);
+}
+export function mountMatches() {
+    if (!$('matches-last-checked'))
+        return;
+    const timer = setInterval(() => {
+        $('matches-last-checked').innerHTML = lastChecked();
+    }, 30000);
+    return () => clearInterval(timer);
 }
 function matchResults() {
     const rows = [...state.matches].sort((a, b) => Number(isStrongMatch(b)) - Number(isStrongMatch(a)))
