@@ -128,6 +128,22 @@ function matchDifferences(m) {
         .map(field => `${field.key === 'zone' ? s.copyPlace : s.copyCategory}: ${s.matchDifferencePair.replace('{lost}', localizeValue(field.lost)).replace('{found}', localizeValue(field.found))}`);
     return differences.length ? `<p class="small muted match-differences">${esc(s.matchDiffers)} ${esc(differences.join('; '))}</p>` : '';
 }
+function matchTimeGap(m) {
+    const times = [m.lostReport.occurredAt, m.foundCandidate.occurredAt];
+    if (!times.every(time => typeof time === 'number' && time > 0 && Number.isFinite(new Date(time).getTime())))
+        return '';
+    const delta = times[1] - times[0], elapsed = Math.abs(delta);
+    let label = s.matchTimeNearlySame;
+    if (elapsed >= 60000) {
+        const [unit, divisor] = elapsed >= 86400000 ? ['Day', 86400000] : elapsed >= 3600000 ? ['Hour', 3600000] : ['Minute', 60000];
+        const count = Math.floor(elapsed / divisor);
+        const locale = getLanguage() === 'bn' ? 'bn-BD' : 'en-GB';
+        const plural = new Intl.PluralRules(locale).select(count) === 'one' ? 'One' : 'Other';
+        const gap = s[`matchTime${unit}${plural}`].replace('{count}', new Intl.NumberFormat(locale).format(count));
+        label = (delta > 0 ? s.matchTimeAfter : s.matchTimeBefore).replace('{gap}', gap);
+    }
+    return `<p class="small muted match-time-gap">${esc(label)}</p>`;
+}
 function matchReason(reason) {
     const keys = {
         'The public descriptions have details in common.': 'matchReasonDescriptions',
@@ -170,6 +186,7 @@ function matchCard(m, i) {
 <div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r)}<p class="small">${text(r.description)}</p></div>`).join('<span class="connection-line" aria-hidden="true"></span>')}</div>
 ${matchSignals(m)}
 ${matchDifferences(m)}
+${matchTimeGap(m)}
 <details>
 <summary>${s.copyHowThisWasRanked}</summary>
 <p>${s.rankNote}</p>

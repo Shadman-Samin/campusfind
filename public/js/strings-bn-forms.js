@@ -1,5 +1,15 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchTimeNearlySame: "প্রায় একই সময়ের রিপোর্ট",
+  matchTimeAfter: "হারানোর {gap} পরে পাওয়া গেছে",
+  matchTimeBefore: "হারানোর রিপোর্টের {gap} আগে পাওয়া গেছে",
+  matchTimeMinuteOne: "{count} মিনিট",
+  matchTimeMinuteOther: "{count} মিনিট",
+  matchTimeHourOne: "{count} ঘণ্টা",
+  matchTimeHourOther: "{count} ঘণ্টা",
+  matchTimeDayOne: "{count} দিন",
+  matchTimeDayOther: "{count} দিন",
+
   matchDiffers: "অমিল:",
   matchDifferencePair: "{lost} বনাম {found}",
 

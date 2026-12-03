@@ -4,6 +4,16 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  matchTimeNearlySame: "Reported at nearly the same time",
+  matchTimeAfter: "Found {gap} after it was lost",
+  matchTimeBefore: "Found {gap} before it was reported lost",
+  matchTimeMinuteOne: "{count} min",
+  matchTimeMinuteOther: "{count} min",
+  matchTimeHourOne: "{count} hour",
+  matchTimeHourOther: "{count} hours",
+  matchTimeDayOne: "{count} day",
+  matchTimeDayOther: "{count} days",
+
   matchDiffers: "Differs:",
   matchDifferencePair: "{lost} vs {found}",
 
