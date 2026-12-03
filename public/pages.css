@@ -336,3 +336,8 @@
 .strength-meter span{height:var(--s-2);flex:1;border-radius:var(--r-pill);background:var(--border)}
 .strength-meter [data-filled=true]{background:var(--found)}
 .strength-meter[data-strength=possible] [data-filled=true]{background:color-mix(in srgb,var(--found) 65%,var(--surface))}
+
+.match-controls,.match-filters{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap}
+.match-filters button{min-height:var(--tap);border:var(--stroke) solid var(--control-border);cursor:pointer}
+.match-filters [aria-pressed=true]{background:var(--found-bg);color:var(--found);border-color:var(--found)}
+.matches-toolbar{flex-wrap:wrap}

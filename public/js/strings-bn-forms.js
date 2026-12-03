@@ -1,5 +1,12 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchFilterLabel: "মিলের মাত্রা অনুযায়ী দেখুন",
+  matchAll: "সব",
+  matchStrong: "জোরালো",
+  matchPossible: "সম্ভাব্য",
+  matchFilterEmpty: "এই ফিল্টারে কোনো মিল নেই",
+  matchFilterEmptyHint: "অন্য মিলগুলো দেখতে সব বেছে নিন।",
+
   matchStrengthStrong: "মিলের মাত্রা: জোরালো",
   matchStrengthPossible: "মিলের মাত্রা: সম্ভাব্য",
 

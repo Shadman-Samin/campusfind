@@ -2,7 +2,7 @@
 // Forms show local validation and server errors without losing entered text.
 // Mutations reload the shared data before returning to a case or report.
 import { state, $, api, esc, s, icon, toast, modal, refresh } from './core.js';
-import { filterFeed, claim } from './pages.js';
+import { filterFeed, filterMatches, claim } from './pages.js';
 import { advance, removePhoto, publish } from './wizard.js';
 import { review, messages, changeTab } from './recovery.js';
 import { presenter, presentAction } from './presenter.js';
@@ -203,6 +203,10 @@ export function installEvents({ render, navigate, themeState, languageState }) {
             if (a === 'remove-search' || a === 'remove-watch') {
                 await api('/api/watchlists/' + (a === 'remove-search' ? 'searches/' : 'items/') + encodeURIComponent(id), undefined, 'DELETE');
                 await render();
+                return;
+            }
+            if (a === 'match-filter') {
+                filterMatches(id);
                 return;
             }
             if (a === 'dismiss') {

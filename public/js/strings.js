@@ -4,6 +4,13 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  matchFilterLabel: "Filter matches by strength",
+  matchAll: "All",
+  matchStrong: "Strong",
+  matchPossible: "Possible",
+  matchFilterEmpty: "No matches in this filter",
+  matchFilterEmptyHint: "Choose All to see your other matches.",
+
   matchStrengthStrong: "Match strength: strong",
   matchStrengthPossible: "Match strength: possible",
 

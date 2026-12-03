@@ -4,6 +4,7 @@
 import { state, $, api, esc, text, icon, s, englishStrings, localizeValue, btn, link, heading, empty, card, art, chip, date, reporterLabel, timeline, gated, modal, toast } from './core.js';
 import { explorerHighlights } from './places.js';
 import { homeHeadline, homeActivity } from './home.js';
+import { getLanguage } from './strings.js';
 export function home() {
     return `<section class="hero">
 <div class="hero-copy">
@@ -136,8 +137,25 @@ export async function matches() {
         return gated();
     const { matches: rows } = await api('/api/items/matches');
     state.matches = rows;
-    return heading(s.copyFollowAFamiliarDetail, s.copyALeadNotAPromise, s.copyTheseConnectionsInvolveYourReportsCompareTheDetailsThen) + `<div class="section-head">
-<span class="chip match">${rows.length} ${s.copyPossible} ${rows.length === 1 ? s.copyMatch : s.copyMatches}</span>${btn(s.copyCheckForUpdates, 'rescore')}</div>` + (rows.map((m, i) => `<article class="lead-card" data-match-id="${esc(m.id)}">
+    state.matchFilter = 'all';
+    const strongCount = rows.filter(isStrongMatch).length;
+    const number = value => new Intl.NumberFormat(getLanguage() === 'bn' ? 'bn-BD' : 'en-GB').format(value);
+    return heading(s.copyFollowAFamiliarDetail, s.copyALeadNotAPromise, s.copyTheseConnectionsInvolveYourReportsCompareTheDetailsThen) + `<div class="section-head matches-toolbar">
+<div class="match-controls"><span class="chip found">${number(rows.length)} ${rows.length === 1 ? s.copyMatch : s.copyMatches}</span>
+<div class="match-filters" role="group" aria-label="${s.matchFilterLabel}">${[['all', s.matchAll, rows.length], ['strong', s.matchStrong, strongCount], ['possible', s.matchPossible, rows.length - strongCount]].map(([value, label, count]) => `<button type="button" class="chip" data-action="match-filter" data-id="${value}" aria-pressed="${value === 'all'}">${label} (${number(count)})</button>`).join('')}</div></div>${btn(s.copyCheckForUpdates, 'rescore')}</div><div id="match-results" aria-live="polite">${matchResults()}</div>`;
+}
+function matchResults() {
+    const rows = [...state.matches].sort((a, b) => Number(isStrongMatch(b)) - Number(isStrongMatch(a)))
+        .filter(m => state.matchFilter === 'all' || isStrongMatch(m) === (state.matchFilter === 'strong'));
+    return rows.map(m => matchCard(m, state.matches.indexOf(m))).join('') || (state.matches.length ? empty(s.matchFilterEmpty, s.matchFilterEmptyHint, btn(s.matchAll, 'match-filter', 'all')) : empty(s.copyNoLeadsJustYet, s.copyWeLlKeepYourReportsConnectedToNewPossibilities));
+}
+export function filterMatches(value) {
+    state.matchFilter = value;
+    document.querySelectorAll('.match-filters button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.id === value)));
+    $('match-results').innerHTML = matchResults();
+}
+function matchCard(m, i) {
+    return `<article class="lead-card" data-match-id="${esc(m.id)}">
 <div class="section-head">
 <div>
 <p class="eyebrow">${s.copyConnection} ${i + 1}</p>
@@ -151,8 +169,9 @@ ${matchSignals(m)}
 ${['category', 'zone'].filter(key => m.lostReport[key]?.toLowerCase() !== m.foundCandidate[key]?.toLowerCase()).map(key => `<p>${key === 'zone' ? s.copyPlace : s.copyCategory}: ${esc(localizeValue(m.lostReport[key] || s.copyNotShared))} / ${esc(localizeValue(m.foundCandidate[key] || s.copyNotShared))}</p>`).join('')}
 ${(m.plainReasons || []).map(reason => `<p>${esc(matchReason(reason))}</p>`).join('')}
 <p>${s.copySimilarity} ${Math.min(m.score, 99)}. ${s.copyRankingExplanation}</p></details>
-<div class="toolbar">${!m.foundCandidate.isOwn ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div></article>`).join('') || empty(s.copyNoLeadsJustYet, s.copyWeLlKeepYourReportsConnectedToNewPossibilities));
+<div class="toolbar">${!m.foundCandidate.isOwn ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div></article>`;
 }
+
 export async function claim(id) {
     if (!state.user) {
         location.hash = 'signin';
