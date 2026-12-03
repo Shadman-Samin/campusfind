@@ -43,7 +43,7 @@ async function updateReportState(tx: Pick<typeof db, "select" | "update">, itemI
   ));
   const linkedMatches = await tx.select().from(matches).where(or(inArray(matches.lostItemId, ids), inArray(matches.foundItemId, ids)));
   for (const id of ids) {
-    if (!reportMap.has(id) || reportMap.get(id)!.status === "RETURNED") continue;
+    if (!reportMap.has(id) || ["RETURNED", "WITHDRAWN"].includes(reportMap.get(id)!.status)) continue;
     const claimed = activeClaims.some((claim) => claim.itemId === id || claim.lostItemId === id);
     const matched = linkedMatches.some((match) =>
       (match.lostItemId === id || match.foundItemId === id) &&
@@ -67,11 +67,11 @@ claimRoutes.post("/", async (c) => {
     if (!item) throw new HTTPException(404, { message: "Item not found." });
     if (item.type !== "FOUND") throw new HTTPException(400, { message: "Ownership claims must target a FOUND report." });
     if (item.userId === user.id) throw new HTTPException(400, { message: "You cannot submit a claim on your own report." });
-    if (item.status === "RETURNED") throw new HTTPException(409, { message: "This item has already been returned." });
+    if (["RETURNED", "WITHDRAWN"].includes(item.status)) throw new HTTPException(409, { message: "This item has already been returned." });
     const [lost] = await tx.select().from(items).where(eq(items.id, parsed.data.lostItemId));
     if (!lost || lost.type !== "LOST") throw new HTTPException(400, { message: "Select a valid LOST report." });
     if (lost.userId !== user.id) throw new HTTPException(403, { message: "The LOST report must belong to you." });
-    if (lost.status === "RETURNED") throw new HTTPException(409, { message: "Your LOST report is already resolved." });
+    if (["RETURNED", "WITHDRAWN"].includes(lost.status)) throw new HTTPException(409, { message: "Your LOST report is already resolved." });
     const winners = await tx.select().from(claims).where(and(
       inArray(claims.status, ["APPROVED", "COMPLETED"]), or(eq(claims.itemId, item.id), eq(claims.lostItemId, lost.id))
     ));
@@ -177,7 +177,7 @@ claimRoutes.get("/my-activity", async (c) => {
         lostItemId: cl.lostItemId,
         lostItemTitle: cl.lostItemId ? itemMap.get(cl.lostItemId)?.title : null,
         claimantId: cl.claimantId,
-        eligibleLostReports: cl.lostItemId ? [] : allItems.filter((report) => report.type === "LOST" && report.userId === cl.claimantId && report.status !== "RETURNED").map((report) => ({ id: report.id, title: report.title })),
+        eligibleLostReports: cl.lostItemId ? [] : allItems.filter((report) => report.type === "LOST" && report.userId === cl.claimantId && !["RETURNED", "WITHDRAWN"].includes(report.status)).map((report) => ({ id: report.id, title: report.title })),
         itemTitle: item.title,
         itemType: item.type,
         privateVerificationDetail: item.privateVerificationDetail || "(None provided)",
@@ -229,7 +229,7 @@ claimRoutes.patch("/:id/review", async (c) => {
       if (claim.lostItemId && parsed.data.lostItemId && claim.lostItemId !== parsed.data.lostItemId) throw new HTTPException(400, { message: "An existing report association cannot be changed." });
       const [lost] = await tx.select().from(items).where(eq(items.id, lostItemId));
       if (!lost || lost.type !== "LOST" || lost.userId !== claim.claimantId || item.type !== "FOUND") throw new HTTPException(400, { message: "The LOST and FOUND association is invalid." });
-      if (lost.status === "RETURNED") throw new HTTPException(409, { message: "The LOST report has already been resolved." });
+      if (["RETURNED", "WITHDRAWN"].includes(lost.status)) throw new HTTPException(409, { message: "The LOST report has already been resolved." });
       const winners = await tx.select().from(claims).where(and(inArray(claims.status, ["APPROVED", "COMPLETED"]), or(eq(claims.itemId, item.id), eq(claims.lostItemId, lostItemId))));
       if (winners.some((winner) => winner.id !== id)) throw new HTTPException(409, { message: "Another claim is already approved for one of these reports." });
       if (claim.status === "APPROVED" && !parsed.data.reissue) {

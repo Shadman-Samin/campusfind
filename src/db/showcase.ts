@@ -14,6 +14,17 @@ const HOUR = 3600 * 1000;
 
 const pairs = [
   {
+    family: "FARMGATE", category: "Backpack", visualType: "backpack", zone: "Farmgate Metro Station",
+    photos: [null, null],
+    locationDetail: "Concourse seating beside the ticketing area", ageHours: 0.75, foundOwner: FINDER, custody: "FINDER", state: "OPEN",
+    lostTitle: "Light grey canvas backpack",
+    lostDescription: "Light grey canvas backpack with a yellow daffodil patch and a front zip pocket. Lost while leaving Farmgate Metro Station.",
+    foundTitle: "Grey canvas backpack with a daffodil patch",
+    foundDescription: "Light grey canvas backpack with a yellow daffodil patch and a front zip pocket, found at Farmgate Metro Station.",
+    privateDetail: "The inside pocket holds a blue notebook with a pressed shiuli flower between the first two pages.",
+    verifyPrompt: "What is inside the backpack's inner pocket? Share only a private identifying detail.",
+  },
+  {
     family: "WALLET", category: "Wallet", visualType: "wallet", zone: "Cafeteria",
     photos: ["wallet-back", "wallet-front"],
     locationDetail: "South-counter table", ageHours: 2, foundOwner: FINDER, custody: "FINDER", state: "OPEN",
@@ -79,14 +90,14 @@ const distractors = [
   },
   {
     id: "CF-DEMO-POWERBANK", category: "Electronics", visualType: "powerbank", photo: "light-powerbank",
-    title: "Cream power bank with twin USB ports", zone: "Central Library", locationDetail: "Ground-floor charging table", ageHours: 120,
-    description: "Cream rectangular power bank with two full-size USB ports along one end, found at the Central Library ground-floor charging table.",
+    title: "Cream power bank with twin USB ports", zone: "Agargaon", locationDetail: "Concourse charging bench", ageHours: 120,
+    description: "Cream rectangular power bank with two full-size USB ports along one end, found at the Agargaon Metro Station concourse charging bench.",
     privateVerificationDetail: "There are two small parallel scratches underneath the charging port.",
   },
   {
     id: "CF-DEMO-HOUSE-KEY", category: "Keys", visualType: "keys", photo: "house-key",
-    title: "Single silver key with a red cap", zone: "AB4", locationDetail: "Ground-floor noticeboard", ageHours: 192,
-    description: "One silver house key with a red plastic cap and no keyring, found below the AB4 ground-floor noticeboard.",
+    title: "Single silver key with a red cap", zone: "Gate 01", locationDetail: "Campus noticeboard", ageHours: 192,
+    description: "One silver house key with a red plastic cap and no keyring, found below the noticeboard at DIU Gate 01.",
     privateVerificationDetail: "The hidden reverse face of the plastic cap has an embossed crescent.",
   },
 ] as const;
@@ -129,7 +140,8 @@ export async function seedShowcase() {
            category: pair.category, zone: pair.zone, locationDetail: pair.locationDetail, privateLocationDetail: pair.locationDetail,
           privateVerificationDetail: pair.privateDetail, verifyPrompt: pair.verifyPrompt,
           custody: type === "FOUND" ? pair.custody : "FINDER", sensitive: pair.family === "ID",
-          visualType: pair.visualType, ...await fixturePhoto(pair.photos[type === "LOST" ? 0 : 1], pair.family === "ID"), embeddingJson: null,
+          visualType: pair.visualType,
+          ...(pair.photos[type === "LOST" ? 0 : 1] ? await fixturePhoto(pair.photos[type === "LOST" ? 0 : 1]!, pair.family === "ID") : { publicImageUrl: null, privateImageUrl: null }), embeddingJson: null,
           status: pair.state === "COMPLETED" ? "RETURNED" : pair.state === "OPEN" ? "OPEN" : "CLAIMED",
           step: pair.state === "COMPLETED" ? 4 : pair.state === "OPEN" ? 2 : 3,
           occurredAt, createdAt: occurredAt, updatedAt: 0,
@@ -174,6 +186,7 @@ export async function seedShowcase() {
         createdAt: pair.state === "COMPLETED" ? now - 74 * HOUR : updatedAt - (pair.state === "APPROVED" ? HOUR : 0), updatedAt });
     }
     const demoNotifications = [
+      { id: "notif-DEMO-FARMGATE", userId: STUDENT, title: "Possible match", message: "There is a possible match for your light grey canvas backpack at Farmgate. Compare the public details before sharing private ownership proof.", itemId: "CF-DEMO-FARMGATE-F", read: false, createdAt: now - HOUR / 8 },
       { id: "notif-DEMO-WALLET", userId: STUDENT, title: "Wallet Match Found", message: "Your brown leather wallet report has a match in Cafeteria. Submit private proof to begin verification.", itemId: "CF-DEMO-WALLET-F", read: false, createdAt: now - HOUR },
       { id: "notif-DEMO-EARBUDS", userId: STUDENT, title: "Bilingual Earbuds Match Found", message: "Your earbuds report matched a black charging case in AB4. Review the suggestion and submit private proof.", itemId: "CF-DEMO-EARBUDS-F", read: false, createdAt: now - HOUR / 4 },
       { id: "notif-DEMO-ID", userId: STUDENT, title: "ID Claim Approved", message: "Your ID claim was approved at the campus desk. The pickup code has expired; ask the desk to renew it in My Activity.", itemId: "CF-DEMO-ID-F", read: false, createdAt: now - 25 * HOUR },

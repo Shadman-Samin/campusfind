@@ -29,9 +29,9 @@ function luminance(hex) {
 }
 function contrast(a, b) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
 
-const tokenPath = [path.join(publicDir, 'tokens.css'), path.join(root, '.recovery-work/design/public/tokens.css')].find(fs.existsSync);
+const tokenPath = path.join(publicDir, 'tokens.css');
 const contrastChecks = [];
-if (!tokenPath) failures.push('Missing Beacon tokens.css.');
+if (!tokenPath) failures.push('Missing CampusFind tokens.css.');
 else {
     const source = withoutComments(read(tokenPath));
     const lightBlock = source.match(/:root\s*\{([^}]+)\}/)?.[1];
@@ -57,7 +57,7 @@ else {
     }
 }
 
-const lintFiles = ['network.css', 'explorer.css'].map(file => path.join(publicDir, file));
+const lintFiles = ['base.css', 'components.css', 'pages.css', 'explorer.css'].map(file => path.join(publicDir, file));
 const rawColors = [];
 for (const file of lintFiles) {
     if (!requireFile(file)) continue;
@@ -92,7 +92,7 @@ function graph(entries) {
 let initial = sum([]), lazyScene = sum([]), lazyExplorer = sum([]);
 const localReferences = [];
 try {
-    const htmlPath = path.join(publicDir, 'network.html');
+    const htmlPath = path.join(publicDir, 'index.html');
     if (requireFile(htmlPath)) {
         const html = read(htmlPath);
         for (const link of html.matchAll(/<link\b[^>]*\bhref=['"]([^'"]+)['"][^>]*>/gi)) {
@@ -110,7 +110,7 @@ try {
         const scripts = [...html.matchAll(/<script\b[^>]*\bsrc=['"]([^'"]+)['"][^>]*>/gi)].map(m => resolveLocal(m[1], htmlPath));
         const initialFiles = graph(scripts);
         initial = sum(initialFiles.map(measure));
-        initial.budgetGzipBytes = 170 * 1024;
+        initial.budgetGzipBytes = 120 * 1024;
         initial.pass = initial.gzipBytes <= initial.budgetGzipBytes;
         if (!initial.pass) failures.push(`Initial JS ${initial.gzipBytes} gzip bytes exceeds ${initial.budgetGzipBytes}.`);
         if (initialFiles.some(file => /(?:explorer(?:-scene)?\.js|vendor[/\\]scene\.js|three)/i.test(file))) failures.push('Venue/Three.js entered the initial JavaScript graph.');
@@ -127,13 +127,21 @@ try {
 } catch (error) { failures.push(error.message); }
 
 const previous = fs.existsSync(artifact) ? JSON.parse(read(artifact)) : {};
-const baselineScript = path.join(root, '.recovery-work/app/network.baseline.js');
-const baselineCss = path.join(root, '.recovery-work/design/baseline/network.css');
-const baseline = previous.baseline || (fs.existsSync(baselineScript) ? { provenance: 'Captured public network assets before Beacon recovery, commit 43d88b9; original HTML loaded network.js only.', initialJavaScript: sum([measure(baselineScript)]), stylesheet: fs.existsSync(baselineCss) ? measure(baselineCss) : null, browserTiming: 'Not measured by this static script.' } : null);
-const css = ['tokens.css', 'network.css', 'explorer.css'].map(f => path.join(publicDir, f)).filter(fs.existsSync).map(measure);
+const baseline = previous.baseline || null;
+const css = ['tokens.css', 'base.css', 'components.css', 'pages.css', 'explorer.css'].map(f => path.join(publicDir, f)).filter(fs.existsSync).map(measure);
 const fontsDir = path.join(publicDir, 'fonts');
 const fonts = fs.existsSync(fontsDir) ? fs.readdirSync(fontsDir).filter(f => f.endsWith('.woff2')).map(f => measure(path.join(fontsDir, f))) : [];
-const report = { measuredAt: new Date().toISOString(), tokenSource: tokenPath ? relative(tokenPath) : null, scope: 'Beacon network and venue assets; legacy campus stylesheet excluded.', pass: failures.length === 0, baseline, tokenLint: { files: lintFiles.map(relative), rawColors }, contrast: { method: 'WCAG relative sRGB luminance; opaque foreground/background token pairs. Browser/axe verifies rendered compositions separately.', checks: contrastChecks }, assets: { initialJavaScript: initial, lazyExplorerJavaScript: lazyExplorer, lazySceneJavaScript: lazyScene, stylesheets: css, localFonts: fonts, localReferences }, browserPerformance: previous.browserPerformance || { status: 'Measured separately by tests/recovery-browser.cjs in docs/browser-metrics.json; static byte counts do not establish browser timings.' }, failures };
+const cssTotal = sum(css);
+const fontTotal = fonts.reduce((n,f)=>n+f.bytes,0);
+if (cssTotal.gzipBytes > 50*1024) failures.push(`CSS ${cssTotal.gzipBytes} gzip bytes exceeds 50 KB.`);
+if (fontTotal > 300*1024) failures.push(`Fonts ${fontTotal} bytes exceeds 300 KB.`);
+const shipped = [path.join(publicDir,'index.html'),path.join(publicDir,'styleguide.html'),...graph([path.join(publicDir,'js/app.js')])];
+for (const file of shipped.filter(fs.existsSync)) {
+ const source=read(file);
+ if (/\bstyle\s*=\s*['"]/.test(source)) failures.push(`Inline style attribute in ${relative(file)}`);
+ if (/\bon(?:click|input|change|submit|load)\s*=\s*['"]/.test(source)) failures.push(`Inline event handler in ${relative(file)}`);
+}
+const report = { measuredAt: new Date().toISOString(), tokenSource: tokenPath ? relative(tokenPath) : null, scope: 'Unified CampusFind shell, page modules and optional venue assets.', pass: failures.length === 0, baseline, tokenLint: { files: lintFiles.map(relative), rawColors }, contrast: { method: 'WCAG relative sRGB luminance; opaque foreground/background token pairs. Browser/axe verifies rendered compositions separately.', checks: contrastChecks }, assets: { initialJavaScript: initial, lazyExplorerJavaScript: lazyExplorer, lazySceneJavaScript: lazyScene, stylesheets: css, cssTotal, fontTotal, localFonts: fonts, localReferences }, browserPerformance: previous.browserPerformance || { status: 'Measured separately by tests/unified-browser.cjs in docs/browser-metrics.json; static byte counts do not establish browser timings.' }, failures };
 fs.mkdirSync(path.dirname(artifact), { recursive: true });
 fs.writeFileSync(artifact, JSON.stringify(report, null, 2) + '\n');
 console.log(`Token lint: ${rawColors.length} raw colors. Contrast: ${contrastChecks.filter(c => c.pass).length}/${contrastChecks.length} pairs passed.`);

@@ -12,6 +12,7 @@ import { itemRoutes } from "./routes/items";
 import { claimRoutes } from "./routes/claims";
 import { notificationRoutes } from "./routes/notifications";
 import { watchlistRoutes } from "./routes/watchlists";
+import { uiRoutes } from "./routes/ui";
 import { isMailEnabled } from "./services/email";
 
 import { networkRoutes } from './network/routes';
@@ -35,6 +36,7 @@ app.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "no-referrer");
   c.header("X-Frame-Options", "DENY");
+  c.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   if (IS_PRODUCTION) c.header("Strict-Transport-Security", "max-age=31536000");
   await next();
 });
@@ -100,5 +102,7 @@ app.route("/api/items", itemRoutes);
 app.route("/api/claims", claimRoutes);
 app.route("/api/notifications", notificationRoutes);
 app.route("/api/watchlists", watchlistRoutes);
+app.route('/api/ui', uiRoutes);
+app.get('/index.html', c => c.redirect('/' + new URL(c.req.url).search));
 
 export default app;

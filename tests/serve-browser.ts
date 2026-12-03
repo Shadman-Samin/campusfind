@@ -32,8 +32,9 @@ if (process.env.CAMPUSFIND_BROWSER_AI !== 'local') {
 const { default: app } = await import("../src/app");
 const { ensureDbReady } = await import("../src/db/init");
 const { client } = await import("../src/db");
-await ensureDbReady();
-
+await ensureDbReady(false);
+const { seedShowcase } = await import("../src/db/showcase");
+await seedShowcase();
 // These diagnostic routes exist only in this disposable, loopback-bound test server.
 app.get("/__test__/snapshot", async (c) => {
   const reports = (await client.execute("SELECT embedding_json FROM items")).rows;

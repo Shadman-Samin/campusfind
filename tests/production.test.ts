@@ -124,7 +124,7 @@ test("production starts without demo users; private sessions use protected cooki
   const { client } = await import("../src/db");
   const me = await app.request("/api/auth/me");
   assert.equal(me.status, 200);
-  assert.deepEqual(await me.json(), { user: null, unreadNotifications: 0, demoEnabled: false });
+  assert.deepEqual(await me.json(), { user: null, unreadNotifications: 0, allowedEmailDomain: null, demoEnabled: false });
   assert.match(me.headers.get("cache-control") ?? "", /no-store/);
   assert.equal((await client.execute("SELECT COUNT(*) AS n FROM users")).rows[0].n, 0);
   const register = (origin: string) => app.request("/api/auth/register", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },

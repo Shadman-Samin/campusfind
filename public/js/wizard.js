@@ -1,0 +1,203 @@
+// A single four-step report wizard, with public and possible-match previews.
+// Only public draft fields survive refresh; photos and private proof never do.
+// Native validation runs per step and the server validates the final submission.
+import { state, $, api, esc, icon, illustration, s, englishStrings, localizeValue, btn, heading, card, date, toast, refresh } from './core.js';
+let step = 0, previewTimer, previewVersion = 0, photoUrl, previewFile;
+const key = () => `campusfind-draft-${state.user?.id || 'guest'}`;
+const field = (label, name, extra = '', type = 'input') => `<label class="field">${label}<${type} name="${name}" ${extra}>${type === 'textarea' ? '</textarea>' : ''}</label>`;
+export async function wizard(editId, context = '') {
+    let draft = { type: state.reportType, category: 'Backpack', zone: englishStrings.zones[0] };
+    try {
+        draft = { ...draft, ...JSON.parse(sessionStorage.getItem(key()) || '{}') };
+    }
+    catch {
+    }
+    if (!editId && context) {
+        const [placeId, zoneId] = context.split('~');
+        const place = state.places.find(p => p.id === placeId);
+        draft.zone = ({'metro-farmgate': englishStrings.zones[0], 'metro-agargaon': englishStrings.zones[1], 'metro-uttara-center': place?.name, diu: englishStrings.zones[2]})[placeId] || place?.name || draft.zone;
+        if (zoneId) {
+            const {zones} = await api('/api/ui/places/' + encodeURIComponent(placeId) + '/zones');
+            const zone = zones.find(z => z.id === zoneId);
+            if (zone) draft.zone += ' · ' + zone.name;
+        }
+    }
+    if (editId) {
+        draft = (await api('/api/items/' + encodeURIComponent(editId))).item;
+        state.editId = editId;
+    }
+    else
+        state.editId = null;
+    state.draft = draft;
+    step = 0;
+    return heading(s.copyLeaveALittleSignal, editId ? s.copyAClearerPicture : s.copyLetSHelpItFindItsWayHome, s.copyShareWhatOthersCanRecogniseSaveTheDetailOnly) + `<div class="wizard-layout">
+<section>
+<ol class="wizard-steps">${[s.copyWhat, s.copyWhereWhen, s.copyPhotos, s.copyPrivateProof].map((t, i) => `<li data-step-label="${i}"${!i ? ' aria-current="step"' : ''}>
+<span>${i + 1}</span>${t}</li>`).join('')}</ol>
+<form id="report-form" enctype="multipart/form-data">
+<fieldset data-step="0">
+<legend>${s.copyFirstTheFamiliarDetails}</legend>
+<div class="form-grid">
+<label>${s.copyWhatHappened}<select name="type">
+<option value="LOST">${s.copyILostSomething}</option>
+<option value="FOUND">${s.copyIFoundSomething}</option></select></label>
+<label>${s.copyCategory}<select name="category">${s.categories.map((c, i) => `<option value="${esc(englishStrings.categories[i])}">${c}</option>`).join('')}</select></label></div>${field(s.copyGiveItAShortTitle, 'title', `required minlength="2" maxlength="160" placeholder="${s.copyLightGreyCanvasBackpack}"`)}${field(s.copyPublicDescription, 'description', `required maxlength="1000" rows="4" placeholder="${s.copyColourMaterialShapeKeepHiddenMarksPrivate}"`, 'textarea')}</fieldset>
+<fieldset data-step="1" hidden>
+<legend>${s.copyAPlaceToStartLooking}</legend>
+<label>${s.copyPlace}<select name="zone">${[...new Set([...englishStrings.zones, draft.zone])].filter(Boolean).map(z => `<option value="${esc(z)}">${esc(localizeValue(z))}</option>`).join('')}</select></label>${field(s.copyWhereExactlyPrivate, 'locationDetail', `maxlength="200" placeholder="${s.copyNearTheTicketCounterOrARoomNumber}"`)}${field(s.copyWhenDidItHappenDhakaTime, 'occurredAt', 'type="datetime-local" required')}<p id="formatted-date" class="small muted"></p></fieldset>
+<fieldset data-step="2" hidden>
+<legend>${s.copyAPictureCanHelp}</legend>
+<p>${s.copyForAFoundItemAddAPhotoSoThe}</p>
+<label class="dropzone" for="report-photo">${icon('camera', 24)}<strong>${s.copyChooseAPhotoOrUseYourCamera}</strong>
+<span>${s.photoFormats}</span>
+<input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
+<div id="photo-preview"></div>${btn(s.copyRemovePhoto, 'remove-photo', '', 'ghost')}<label class="privacy-switch">
+<input name="sensitive" type="checkbox" checked>
+<span>
+<strong>${s.copyProtectSensitiveInformation}</strong>
+<small>${s.copyBlurThePublicPhotoOfCardsIDsAndWallets}</small></span></label></fieldset>
+<fieldset data-step="3" hidden>
+<legend>${s.copyTheDetailThatProvesIt}</legend>
+<div class="banner">${icon('shield')} ${s.copyNeverShownOnYourPublicReport}</div>${field(s.copyPrivateIdentifyingDetail, 'privateVerificationDetail', `required minlength="3" maxlength="1000" rows="4" placeholder="${s.copyAConcealedMarkANoteInsideAUniqueRepair}"`, 'textarea')}<span id="proof-count" class="small muted">0 / 1000</span>
+<p class="small">
+<strong>${s.copyGood}</strong> ${s.copyAHiddenMarkOrTheWordsInsideANotebook}<br>
+<strong>${s.copyAvoid}</strong> ${s.copyItSBlackPasswordsOrAFullIDNumber}</p>${field(s.copyAQuestionForTheOwnerForFoundItems, 'verifyPrompt', `maxlength="300" placeholder="${s.copyWhatIsTuckedInTheInsidePocket}"`)}<label>${s.copySafeKeeping}<select name="custody">
+<option value="FINDER">${s.copyHeldByFinder}</option>
+<option value="DESK">${s.copyHeldAtTheDesk}</option></select></label></fieldset>
+<p class="form-error" role="alert"></p>
+<div class="toolbar wizard-actions">${btn(s.copyBack, 'wizard-back')}${btn(s.copyContinue + ' ' + icon('arrow'), 'wizard-next', '', 'primary')}<button class="button primary" id="publish-report" hidden>${editId ? s.copySaveChanges : s.copyPublishReport} ${icon('arrow')}</button></div></form></section>
+<aside class="wizard-preview">
+<p class="eyebrow">${s.copyYourPublicCard}</p>
+<div id="public-preview"></div>
+<p class="privacy-note">${icon('shield', 16)} ${s.copyYourPrivateProofStaysPrivate}</p>
+<div class="card">
+<p class="eyebrow">${s.copyAFirstLook}</p>
+<h3>${s.copyPossibleMatches}</h3>
+<div id="match-preview">
+<p class="muted small">${s.copyAddATitleAndDescriptionToLookForFamiliar}</p></div></div>
+<p class="small muted">${s.copyYourPublicDraftIsSavedOnThisDevicePhotos}</p></aside></div>`;
+}
+export function mountWizard() {
+    const f = $('report-form');
+    for (const [k, v] of Object.entries(state.draft)) {
+        const el = f.elements.namedItem(k);
+        if (el && el.type !== 'file' && v != null)
+            el.value = k === 'occurredAt' && typeof v === 'number' && v ? new Date(v + 21600000).toISOString().slice(0, 16) : v;
+    }
+    if (!f.elements.occurredAt.value)
+        f.elements.occurredAt.value = new Date(Date.now() + 21600000).toISOString().slice(0, 16);
+    f.addEventListener('input', update);
+    f.addEventListener('change', update);
+    setStep(0, false);
+    update();
+}
+export function dispose() {
+    clearTimeout(previewTimer);
+    previewVersion++;
+    if (photoUrl)
+        URL.revokeObjectURL(photoUrl);
+    photoUrl = null;
+    previewFile = undefined;
+}
+export function setStep(next, validate = true) {
+    const f = $('report-form');
+    if (validate) {
+        const fields = [...f.querySelectorAll(`[data-step="${step}"] input,[data-step="${step}"] textarea,[data-step="${step}"] select`)];
+        if (step === 2 && f.elements.type.value === 'FOUND' && !state.editId && !f.elements.photo.files.length) {
+            f.querySelector('.form-error').textContent = s.copyAddAPhotoOfTheFoundItemBeforeContinuing;
+            return;
+        }
+        if (step === 2 && f.elements.photo.files[0]?.size > 4 * 1024 * 1024) {
+            f.querySelector('.form-error').textContent = s.wizard.photoTooLarge;
+            return;
+        }
+        for (const el of fields)
+            if (!el.reportValidity())
+                return;
+    }
+    step = Math.max(0, Math.min(3, next));
+    f.querySelector('.form-error').textContent = '';
+    document.querySelectorAll('[data-step]').forEach(el => el.hidden = Number(el.dataset.step) !== step);
+    document.querySelectorAll('[data-step-label]').forEach(el => {
+        el.removeAttribute('aria-current');
+        if (Number(el.dataset.stepLabel) === step)
+            el.setAttribute('aria-current', 'step');
+    });
+    document.querySelector('[data-action=wizard-back]').hidden = step === 0;
+    document.querySelector('[data-action=wizard-next]').hidden = step === 3;
+    $('publish-report').hidden = step !== 3;
+}
+export function advance(delta) {
+    setStep(step + delta, delta > 0);
+}
+export function removePhoto() {
+    $('report-photo').value = '';
+    update();
+}
+function update() {
+    const f = $('report-form');
+    if (!f)
+        return;
+    const d = Object.fromEntries(new FormData(f));
+    const safe = {};
+    for (const k of ['title', 'description', 'type', 'category', 'zone', 'occurredAt'])
+        safe[k] = d[k];
+    sessionStorage.setItem(key(), JSON.stringify(safe));
+    $('proof-count').textContent = `${String(d.privateVerificationDetail || '').length} / 1000`;
+    $('formatted-date').textContent = d.occurredAt ? date(Date.parse(d.occurredAt + '+06:00')) : '';
+    const selected = f.elements.photo.files[0];
+    const file = selected?.size <= 4 * 1024 * 1024 ? selected : undefined;
+    if (file !== previewFile) {
+        $('public-preview').replaceChildren();
+        $('photo-preview').replaceChildren();
+        if (photoUrl) URL.revokeObjectURL(photoUrl);
+        previewFile = file;
+        photoUrl = file ? URL.createObjectURL(file) : null;
+    }
+    $('public-preview').innerHTML = card({ title: d.title || s.copyYourItemInAFewWords, description: d.description, type: d.type, category: d.category, zone: d.zone, createdAt: Date.now(), id: 'preview', publicImageUrl: photoUrl });
+    $('public-preview').querySelectorAll('a').forEach(a => {
+        a.removeAttribute('href');
+        a.removeAttribute('aria-label');
+    });
+    $('photo-preview').innerHTML = photoUrl ? `<img src="${photoUrl}" alt="${s.copySelectedPhoto}" width="640" height="480">` : '';
+    clearTimeout(previewTimer);
+    const version = ++previewVersion;
+    previewTimer = setTimeout(async () => {
+        if (!d.title || d.title.length < 3)
+            return;
+        try {
+            const result = await api('/api/items/preview-matches', safe);
+            if (version !== previewVersion || !$('match-preview'))
+                return;
+            $('match-preview').innerHTML = result.candidates.length ? result.candidates.map(c => `<p>
+<span class="chip match">${s.possible}</span> ${esc(c.title)}</p>`).join('') : `<p class="small muted">${s.copyNoFamiliarDetailsYetNewReportsMayBringA}</p>`;
+        }
+        catch {
+            $('match-preview') && ($('match-preview').textContent = s.copyMatchPreviewIsTakingAMomentYouCanStill);
+        }
+    }, 450);
+}
+export async function publish(form) {
+    for (const el of form.querySelectorAll('[required]')) {
+        if (!el.checkValidity()) {
+            setStep(Number(el.closest('[data-step]').dataset.step), false);
+            el.reportValidity();
+            return;
+        }
+    }
+    if (form.elements.photo.files[0]?.size > 4 * 1024 * 1024) {
+        setStep(2, false);
+        form.querySelector('.form-error').textContent = s.wizard.photoTooLarge;
+        return;
+    }
+    const body = new FormData(form);
+    if (!form.elements.photo.files[0]?.size)
+        body.delete('photo');
+    body.set('sensitive', String(form.elements.sensitive.checked));
+    const id = state.editId;
+    const result = await api('/api/items' + (id ? '/' + encodeURIComponent(id) : ''), body, id ? 'PATCH' : 'POST');
+    sessionStorage.removeItem(key());
+    await refresh();
+    toast(id ? s.copyYourReportIsUpdated : s.copyYourSignalIsOutThereWeLlHelpYou);
+    location.hash = 'detail/' + encodeURIComponent(result.item.id);
+}

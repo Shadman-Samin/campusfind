@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a1119" />
+  <title>Dhaka Metro Rail — Station Explorer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #eaf2f7;
+      --muted: #92a5b4;
+      --panel: rgba(11, 21, 31, .82);
+      --panel-strong: rgba(10, 19, 28, .95);
+      --line: rgba(173, 202, 221, .18);
+      --cyan: #61d7e9;
+      --lime: #c5e88a;
+      --amber: #f3bd68;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #09121b; color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { user-select: none; }
+    #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; outline: none; }
+    .veil {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 45%, transparent 38%, rgba(2, 8, 14, .22) 100%), linear-gradient(180deg, rgba(3, 10, 17, .48), transparent 24%, transparent 72%, rgba(3, 10, 17, .42));
+    }
+    .topbar {
+      position: fixed; z-index: 5; left: 24px; right: 24px; top: 20px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; pointer-events: none;
+    }
+    .brand, .top-meta, .presets, .infocard, .hint, .legend, .loading { pointer-events: auto; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(97, 215, 233, .52);
+      border-radius: 13px; background: rgba(13, 33, 44, .78); box-shadow: 0 8px 30px rgba(0,0,0,.18), inset 0 0 22px rgba(97,215,233,.08);
+    }
+    .brand-mark svg { width: 25px; height: 25px; }
+    .eyebrow { font-size: 9px; letter-spacing: .22em; font-weight: 750; color: var(--cyan); text-transform: uppercase; }
+    .brand h1 { margin: 3px 0 0; font-size: 16px; line-height: 1.2; letter-spacing: -.025em; font-weight: 670; }
+    .top-meta { display: flex; align-items: center; gap: 10px; }
+    .status-pill, .scale-pill {
+      border: 1px solid var(--line); border-radius: 999px; padding: 8px 11px; background: rgba(8, 18, 28, .62);
+      backdrop-filter: blur(14px); font-size: 10px; letter-spacing: .08em; color: #c6d6df; text-transform: uppercase;
+    }
+    .status-dot { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: #9bd78c; box-shadow: 0 0 10px #9bd78c; vertical-align: 1px; }
+    .presets {
+      position: fixed; z-index: 6; top: 88px; left: 24px; display: flex; gap: 6px; padding: 5px;
+      border: 1px solid var(--line); border-radius: 13px; background: rgba(8, 18, 28, .75); backdrop-filter: blur(16px);
+      box-shadow: 0 12px 34px rgba(0,0,0,.15);
+    }
+    .presets button, .card-close {
+      border: 0; color: #b4c4ce; background: transparent; font: inherit; cursor: pointer;
+    }
+    .presets button { padding: 9px 13px; border-radius: 9px; font-size: 11px; font-weight: 650; transition: .2s ease; }
+    .presets button:hover { color: white; background: rgba(255,255,255,.07); }
+    .presets button.active { color: #07161d; background: var(--cyan); box-shadow: 0 3px 14px rgba(97,215,233,.2); }
+    .infocard {
+      position: fixed; z-index: 7; right: 24px; top: 50%; transform: translateY(-43%); width: min(340px, calc(100vw - 36px));
+      border: 1px solid rgba(159, 195, 214, .22); border-radius: 18px; padding: 19px 19px 17px;
+      background: linear-gradient(145deg, rgba(17, 33, 46, .94), rgba(8, 18, 28, .9));
+      backdrop-filter: blur(22px); box-shadow: 0 24px 70px rgba(0,0,0,.3), inset 0 1px rgba(255,255,255,.05);
+      transition: opacity .25s ease, transform .25s ease; opacity: 0; transform: translate(14px, -43%); pointer-events: none;
+    }
+    .infocard.open { opacity: 1; transform: translate(0, -43%); pointer-events: auto; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .card-tag { color: var(--cyan); letter-spacing: .18em; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+    .card-close { font-size: 22px; line-height: 1; width: 28px; height: 28px; border-radius: 8px; color: #9fb2bf; }
+    .card-close:hover { background: rgba(255,255,255,.08); color: white; }
+    .infocard h2 { margin: 0 0 9px; font-size: 22px; letter-spacing: -.04em; font-weight: 680; }
+    .infocard p { margin: 0; color: #b6c5ce; font-size: 12px; line-height: 1.65; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 17px; }
+    .detail { padding: 10px; border: 1px solid rgba(167, 197, 214, .12); border-radius: 11px; background: rgba(255,255,255,.025); }
+    .detail span { display: block; margin-bottom: 5px; color: #7f98a8; font-size: 8px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    .detail strong { display: block; color: #e0ebf0; font-size: 11px; font-weight: 620; line-height: 1.35; }
+    .card-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(167,197,214,.13); color: #8198a7; font-size: 9px; line-height: 1.5; }
+    .hint {
+      position: fixed; z-index: 5; left: 24px; bottom: 22px; display: flex; align-items: center; gap: 9px;
+      padding: 9px 12px; border: 1px solid var(--line); border-radius: 11px; background: rgba(8,18,28,.68); backdrop-filter: blur(14px);
+      color: #a6bac5; font-size: 10px; letter-spacing: .025em;
+    }
+    .hint-key { display: inline-grid; place-items: center; width: 20px; height: 18px; border: 1px solid rgba(190,215,227,.25); border-radius: 5px; color: #e5f0f5; font-size: 10px; }
+    .legend { position: fixed; z-index: 5; left: 24px; bottom: 68px; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: rgba(8,18,28,.58); backdrop-filter: blur(12px); }
+    .legend-row { display: flex; align-items: center; gap: 8px; color: #9db1bd; font-size: 9px; }
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 9px currentColor; }
+    .legend-dot.amber { background: var(--amber); }
+    .footer-note { position: fixed; z-index: 5; right: 24px; bottom: 23px; color: rgba(175,195,207,.55); font-size: 9px; letter-spacing: .04em; text-align: right; pointer-events: none; }
+    .loading { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; background: #09131c; transition: opacity .5s ease, visibility .5s ease; }
+    .loading.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .load-inner { display: flex; align-items: center; gap: 12px; color: #a9c0cc; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    .spinner { width: 18px; height: 18px; border: 2px solid rgba(97,215,233,.2); border-top-color: var(--cyan); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 720px) {
+      .topbar { left: 13px; right: 13px; top: 13px; }
+      .brand h1 { font-size: 13px; }
+      .brand-mark { width: 36px; height: 36px; }
+      .status-pill { display: none; }
+      .presets { top: 65px; left: 13px; }
+      .presets button { padding: 8px 10px; font-size: 10px; }
+      .infocard { top: auto; bottom: 62px; right: 13px; width: min(330px, calc(100vw - 26px)); transform: translateY(12px); }
+      .infocard.open { transform: translateY(0); }
+      .infocard h2 { font-size: 19px; }
+      .hint { left: 13px; bottom: 15px; }
+      .legend { display: none; }
+      .footer-note { display: none; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Interactive 3D model of an elevated Dhaka Metro Rail station"></canvas>
+  <div class="veil"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M6 24V8h5l5 8 5-8h5v16h-4V14l-6 9-6-9v10H6Z" fill="#61d7e9"/><path d="M4 27h24" stroke="#C5E88A" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      <div><div class="eyebrow">Dhaka Mass Transit · Station Explorer</div><h1>FARMGATE <span style="color:#6f8796;font-weight:450">/ Elevated Station Study</span></h1></div>
+    </div>
+    <div class="top-meta"><div class="status-pill"><span class="status-dot"></span>Interactive 3D model</div><div class="scale-pill">Scale · Conceptual</div></div>
+  </header>
+
+  <nav class="presets" aria-label="Camera views">
+    <button data-view="overview" class="active">Overview</button>
+    <button data-view="exterior">Exterior</button>
+    <button data-view="concourse">Concourse</button>
+    <button data-view="platform">Platform</button>
+  </nav>
+
+  <aside class="infocard" id="infoCard" aria-live="polite">
+    <div class="card-top"><div class="card-tag" id="cardTag">Station space · 01</div><button class="card-close" id="cardClose" aria-label="Close information panel">×</button></div>
+    <h2 id="cardTitle">Station sublocations</h2>
+    <p id="cardDescription">Select one of the glowing markers in the model to explore how passengers move through the station.</p>
+    <div class="detail-grid">
+      <div class="detail"><span>Primary role</span><strong id="cardRole">Passenger circulation</strong></div>
+      <div class="detail"><span>Station level</span><strong id="cardLevel">Multiple levels</strong></div>
+      <div class="detail"><span>Design feature</span><strong id="cardFeature">Open, legible layout</strong></div>
+      <div class="detail"><span>Passenger flow</span><strong id="cardFlow">Entry · transfer · exit</strong></div>
+    </div>
+    <div class="card-foot" id="cardFoot">Conceptual architectural interpretation. Dimensions and fit-out are illustrative, not construction documentation.</div>
+  </aside>
+
+  <div class="legend">
+    <div class="legend-row"><i class="legend-dot"></i> Clickable station location</div>
+    <div class="legend-row"><i class="legend-dot amber"></i> Passenger information / wayfinding</div>
+  </div>
+  <div class="hint"><span class="hint-key">↗</span> Drag to orbit <span class="hint-key">⌕</span> Scroll to zoom <span class="hint-key">⇧</span> Right-drag to pan</div>
+  <div class="footer-note">Representative Dhaka Metro station layout · Not an as-built survey</div>
+  <div class="loading" id="loading"><div class="load-inner"><span class="spinner"></span> Constructing station environment</div></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const canvas = document.getElementById('scene');
+    const infoCard = document.getElementById('infoCard');
+    const $ = (id) => document.getElementById(id);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x91a9b4);
+    scene.fog = new THREE.Fog(0x91a9b4, 155, 390);
+
+    const camera = new THREE.PerspectiveCamera(43, window.innerWidth / window.innerHeight, 0.1, 700);
+    camera.position.set(92, 69, 112);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 16;
+    controls.maxDistance = 260;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.target.set(0, 8, 0);
+    controls.screenSpacePanning = true;
+
+    const hemi = new THREE.HemisphereLight(0xe5f3ff, 0x5a5148, 2.1);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffe4c4, 3.1);
+    sun.position.set(-75, 115, 72);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -110; sun.shadow.camera.right = 110;
+    sun.shadow.camera.top = 105; sun.shadow.camera.bottom = -105;
+    sun.shadow.camera.near = 1; sun.shadow.camera.far = 300;
+    sun.shadow.bias = -0.00018;
+    sun.shadow.normalBias = 0.025;
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight(0x95c9dc, 1.15);
+    fill.position.set(80, 45, -85); scene.add(fill);
+
+    const mat = (color, roughness = .72, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+    const concrete = mat(0x9ba3a4, .9);
+    const concreteLight = mat(0xb6bcba, .88);
+    const concreteDark = mat(0x59666c, .9);
+    const steel = mat(0x526975, .38, .72);
+    const steelLight = mat(0x9fb4bc, .3, .75);
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x8fc9d7, roughness: .15, metalness: .12, transparent: true, opacity: .25, transmission: .18, thickness: .18, side: THREE.DoubleSide, depthWrite: false });
+    const darkGlass = mat(0x172d3b, .16, .25, { transparent: true, opacity: .92 });
+    const floorMat = mat(0x858d8c, .82);
+    const yellow = mat(0xe4bd3d, .72);
+    const white = mat(0xe7e8df, .52);
+    const red = mat(0xc44f46, .48, .08);
+    const teal = mat(0x087f91, .34, .22);
+    const signage = mat(0x0d4354, .42, .16);
+    const warmLight = new THREE.MeshStandardMaterial({ color: 0xffe8b3, emissive: 0xffd58a, emissiveIntensity: 1.15, roughness: .28 });
+
+    function box(parent, name, x, y, z, sx, sy, sz, material, opts = {}) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+      mesh.name = name || '';
+      mesh.position.set(x, y, z);
+      mesh.castShadow = opts.castShadow !== false;
+      mesh.receiveShadow = opts.receiveShadow !== false;
+      if (opts.rotation) mesh.rotation.set(...opts.rotation);
+      parent.add(mesh);
+      return mesh;
+    }
+    function cylinder(parent, x, y, z, rt, rb, h, material, radial = 16) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, radial), material);
+      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
+    }
+    function lineBeam(parent, a, b, radius, material, radial = 8) {
+      const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+      const dir = new THREE.Vector3().subVectors(end, start);
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, dir.length(), radial), material);
+      mesh.position.copy(start).add(end).multiplyScalar(.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      mesh.castShadow = true; parent.add(mesh); return mesh;
+    }
+    function makeCanvasTexture(draw, w = 512, h = 256) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); draw(ctx, w, h);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+    const concreteTexture = makeCanvasTexture((ctx, w, h) => {
+      ctx.fillStyle = '#9da4a1'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4200; i++) {
+        const v = Math.random() * 38 - 19;
+        ctx.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.random() * .08})`;
+        ctx.fillRect(Math.random() * w, Math.random() * h, Math.random() * 2 + .4, Math.random() * 2 + .4);
+      }
+    }, 512, 512);
+    concreteTexture.wrapS = concreteTexture.wrapT = THREE.RepeatWrapping;
+    concreteTexture.repeat.set(5, 2);
+    const asphaltTexture = makeCanvasTexture((ctx, w, h) => {
+      ctx.fillStyle = '#323b40'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 6500; i++) { const g = 35 + Math.random() * 35; ctx.fillStyle = `rgba(${g},${g+3},${g+4},${Math.random()*.22})`; ctx.fillRect(Math.random()*w, Math.random()*h, 1+Math.random()*2, 1+Math.random()*2); }
+    }, 512, 512);
+    asphaltTexture.wrapS = asphaltTexture.wrapT = THREE.RepeatWrapping; asphaltTexture.repeat.set(18, 18);
+    const concretePbr = new THREE.MeshStandardMaterial({ color: 0xffffff, map: concreteTexture, roughness: .92 });
+    const asphaltPbr = new THREE.MeshStandardMaterial({ color: 0xffffff, map: asphaltTexture, roughness: .98 });
+
+    // Ground plane and a restrained Dhaka-like urban context.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), asphaltPbr);
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -.24; ground.receiveShadow = true; scene.add(ground);
+    box(scene, 'service road', 0, -.12, 27, 300, .18, 18, mat(0x29343a, .98), { castShadow: false });
+    box(scene, 'road median', 0, -.04, 38, 300, .25, 1.1, mat(0x68736c), { castShadow: false });
+    for (let x = -135; x <= 135; x += 18) box(scene, 'lane dash', x, -.015, 27, 7, .025, .22, yellow, { castShadow: false });
+
+    // Distant blocks: procedural massing, intentionally subdued so the station remains the focus.
+    let seed = 19;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+    const cityMats = [mat(0x6d7f83, .95), mat(0x82908d, .93), mat(0x9a9a8f, .92), mat(0x566c72, .9), mat(0xa69b8a, .92)];
+    for (let side of [-1, 1]) {
+      for (let i = 0; i < 25; i++) {
+        const x = -190 + i * 16 + rand() * 8;
+        const z = side * (68 + rand() * 75);
+        const w = 8 + rand() * 12, d = 8 + rand() * 12, h = 8 + rand() * 34;
+        const b = box(scene, 'urban context', x, h / 2 - .2, z, w, h, d, cityMats[Math.floor(rand() * cityMats.length)], { castShadow: false });
+        b.material = b.material.clone(); b.material.transparent = true; b.material.opacity = .72;
+        // A few simple facade bands, not detailed enough to compete with the station.
+        if (i % 3 === 0) for (let yy = 3; yy < h - 2; yy += 4) box(scene, 'facade strip', x, yy, z - side * (d / 2 + .03), w * .82, .24, .05, mat(0x293f49, .55), { castShadow: false });
+      }
+    }
+
+    const station = new THREE.Group(); station.name = 'Dhaka Metro station'; scene.add(station);
+    // Piers and cap beams supporting the elevated station box and guideway.
+    for (const x of [-48, -24, 0, 24, 48]) {
+      box(station, 'viaduct pier', x, 5.15, 0, 2.6, 10.3, 2.6, concrete, {});
+      box(station, 'pier capital', x, 10.15, 0, 5.1, .8, 3.7, concreteLight, {});
+      box(station, 'pier base', x, .25, 0, 3.5, .5, 3.5, concreteDark, {});
+    }
+    // Main elevated guideway deck and under-slung longitudinal girders.
+    box(station, 'elevated concrete guideway', 0, 10.75, 0, 132, 1.1, 27, concretePbr);
+    box(station, 'longitudinal girder north', 0, 9.85, -10.2, 132, 1.05, 1.3, concreteDark);
+    box(station, 'longitudinal girder south', 0, 9.85, 10.2, 132, 1.05, 1.3, concreteDark);
+    for (let x = -58; x <= 58; x += 12) {
+      box(station, 'cross girder', x, 10.05, 0, 1.0, .75, 25, concrete, { castShadow: false });
+    }
+
+    // Platform slabs, tactile strips, edge markings and safety screen doors.
+    for (const side of [-1, 1]) {
+      const zc = side * 9.15;
+      box(station, 'platform slab', 0, 11.55, zc, 116, .32, 6.15, concreteLight);
+      box(station, 'platform finish', 0, 11.73, zc, 115.6, .055, 6.0, floorMat, { castShadow: false });
+      // Yellow warning strip and raised tactile paving near the platform edge.
+      box(station, 'yellow platform edge', 0, 11.78, side * 6.38, 115.4, .055, .34, yellow, { castShadow: false });
+      box(station, 'tactile strip', 0, 11.79, side * 6.82, 115.2, .065, .42, mat(0xd7c59a, .86), { castShadow: false });
+      for (let x = -56; x <= 56; x += 1.1) box(station, 'tactile stud', x, 11.83, side * 6.84, .12, .035, .12, white, { castShadow: false });
+      // Glass safety barrier / platform screen doors, interrupted at door bays.
+      for (let x = -55; x <= 55; x += 2.6) {
+        const inDoorBay = Math.abs((x + 55) % 13) < 2.4 || Math.abs((x + 55) % 13 - 2.6) < .001;
+        if (!inDoorBay) {
+          box(station, 'platform barrier glass', x, 12.72, side * 6.05, 2.25, 1.72, .12, new THREE.MeshPhysicalMaterial({ color: 0x89bfca, roughness: .18, metalness: .22, transparent: true, opacity: .38, side: THREE.DoubleSide }), { castShadow: false });
+        }
+        box(station, 'barrier post', x - 1.22, 12.62, side * 6.05, .13, 1.86, .2, steelLight);
+      }
+      box(station, 'barrier top rail', 0, 13.62, side * 6.05, 115, .12, .24, steelLight);
+    }
+    // Tracks: ballast beds, sleepers, twin rails per line and overhead-free metro electrification details.
+    for (const zc of [-3.65, 3.65]) {
+      box(station, 'track bed', 0, 11.42, zc, 124, .28, 3.15, concreteDark);
+      for (let x = -61; x <= 61; x += 2.25) box(station, 'concrete sleeper', x, 11.62, zc, .42, .18, 2.55, concreteLight, { castShadow: false });
+      for (const rz of [-.72, .72]) {
+        box(station, 'steel running rail', 0, 11.79, zc + rz, 126, .18, .13, steelLight, { castShadow: false });
+        box(station, 'rail web', 0, 11.69, zc + rz, 126, .14, .075, steel, { castShadow: false });
+      }
+    }
+    // Track-side cable troughs and equipment boxes.
+    for (let x = -50; x <= 50; x += 20) for (const z of [-5.6, 5.6]) box(station, 'trackside equipment cabinet', x, 12.05, z, 1.1, .7, .62, mat(0x53656b, .82));
+
+    // Concourse: open glazed station hall beneath the platforms.
+    box(station, 'concourse floor slab', 0, 5.35, 0, 94, .55, 22.5, concreteLight);
+    box(station, 'concourse floor finish', 0, 5.64, 0, 93.4, .08, 22, floorMat, { castShadow: false });
+    box(station, 'concourse ceiling', 0, 9.1, 0, 94, .35, 22, concreteDark, { castShadow: false });
+    // A shallow roof soffit grid and recessed lights.
+    for (let x = -43; x <= 43; x += 8) {
+      box(station, 'ceiling rib', x, 8.88, 0, .22, .22, 21.5, steel);
+      for (const z of [-7, 0, 7]) box(station, 'recessed concourse light', x, 8.86, z, 2.1, .045, .22, warmLight, { castShadow: false });
+    }
+    // Glazed outer walls with structural mullions, left open at key entry bays.
+    for (const side of [-1, 1]) {
+      const z = side * 10.85;
+      for (let x = -43; x <= 43; x += 8.6) {
+        box(station, 'concourse glass panel', x, 7.2, z, 8.25, 3.05, .16, glass, { castShadow: false });
+        box(station, 'glazing mullion', x - 4.15, 7.2, z, .18, 3.25, .25, steelLight);
+      }
+      box(station, 'concourse sill', 0, 5.91, z, 93, .25, .38, concreteDark);
+      box(station, 'concourse lintel', 0, 8.84, z, 94, .28, .48, concreteDark);
+    }
+    for (let x = -42; x <= 42; x += 14) for (const z of [-9.6, 9.6]) {
+      box(station, 'concourse support column', x, 7.45, z, .65, 3.55, .65, concreteLight);
+      box(station, 'column base', x, 5.92, z, 1.1, .22, 1.1, steel);
+    }
+
+    // Ticket office, counters and ticket vending machines.
+    const ticketGroup = new THREE.Group(); ticketGroup.position.set(-31, 5.68, -7.5); station.add(ticketGroup);
+    box(ticketGroup, 'ticket office counter', 0, .63, 0, 10.5, 1.25, 1.2, concreteLight);
+    box(ticketGroup, 'counter face', 0, .64, .63, 10.25, .82, .12, signage, { castShadow: false });
+    box(ticketGroup, 'ticket office canopy', 0, 2.18, -.2, 11.1, .16, 2.35, steel);
+    box(ticketGroup, 'ticket office fascia', 0, 2.55, .91, 10.8, .52, .18, signage);
+    // Small luminous label surface on front of the counter canopy.
+    const counterSign = makeCanvasTexture((ctx,w,h) => { ctx.fillStyle='#0d4858';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e5f6f7';ctx.font='bold 46px Arial';ctx.textAlign='center';ctx.fillText('TICKETS  ·  INFORMATION',w/2,h*.66); }, 512, 128);
+    const cSign = new THREE.Mesh(new THREE.PlaneGeometry(8.6, .78), new THREE.MeshBasicMaterial({ map: counterSign, transparent: false }));
+    cSign.position.set(0, 2.55, 1.015); ticketGroup.add(cSign);
+    for (let i = 0; i < 3; i++) {
+      const tvm = new THREE.Group(); tvm.position.set(-5 + i * 2.5, 0, -2.7); ticketGroup.add(tvm);
+      box(tvm, 'ticket vending machine', 0, 1.05, 0, 1.3, 2.1, .75, mat(0xe2e8e6, .48, .15));
+      box(tvm, 'TVM screen', 0, 1.38, .39, .92, .65, .035, darkGlass, { castShadow: false });
+      box(tvm, 'TVM screen glow', 0, 1.39, .414, .78, .48, .018, mat(0x4aafba, .25, .12, { emissive: 0x175c67, emissiveIntensity: .65 }), { castShadow: false });
+      box(tvm, 'TVM ticket slot', 0, .72, .4, .35, .08, .04, steel, { castShadow: false });
+      cylinder(tvm, 0, .45, .42, .09, .09, .08, yellow, 12).rotation.x = Math.PI / 2;
+    }
+
+    // AFC fare gates: multiple lanes with tap readers and a wider accessible lane.
+    const afc = new THREE.Group(); afc.position.set(-2, 5.69, 0); station.add(afc);
+    for (let i = 0; i < 5; i++) {
+      const z = -5.2 + i * 2.25;
+      box(afc, 'fare gate pedestal', 0, .58, z, 2.0, 1.15, .55, mat(0xd6dedc, .38, .22));
+      box(afc, 'fare gate status screen', -.08, 1.2, z, .58, .12, .37, mat(0x1b4a4e, .3, .1, { emissive: 0x0a3438, emissiveIntensity: .4 }));
+      box(afc, 'fare gate card reader', -.25, 1.28, z + .25, .35, .08, .2, mat(0x7ecac6, .32, .25, { emissive: 0x185a59, emissiveIntensity: .35 }));
+      box(afc, 'fare gate swing flap', .76, .93, z, .08, .76, .48, new THREE.MeshStandardMaterial({ color: 0x60b7b9, roughness: .27, transparent: true, opacity: .78 }));
+    }
+    // Accessible wide lane.
+    box(afc, 'accessible fare gate', 0, .55, 7.1, 2.0, 1.1, 1.45, mat(0xe0e5e1, .42, .12));
+    box(afc, 'accessible gate indicator', -.2, 1.16, 7.1, .4, .11, .6, mat(0x78c8a0, .25, .1, { emissive: 0x175a3d, emissiveIntensity: .45 }));
+
+    // Stair and escalator runs to the platform. The repeated treads make the circulation legible at a distance.
+    function addStairAndEscalator(xStart, zCenter, direction = 1) {
+      const group = new THREE.Group(); station.add(group);
+      const run = 10.8, rise = 5.55, steps = 17;
+      const xDir = direction;
+      for (let i = 0; i < steps; i++) {
+        const t = i / (steps - 1);
+        const x = xStart + xDir * t * run;
+        const y = 5.95 + t * rise;
+        box(group, 'stair tread', x, y, zCenter - 1.75, .78, .18, 2.6, concreteLight);
+        box(group, 'stair riser', x - xDir * .32, y - .08, zCenter - 1.75, .12, .28, 2.6, concreteDark, { castShadow: false });
+      }
+      // Escalator truss, dark moving step band, skirt panels and handrails.
+      const x0 = xStart - xDir * .1, x1 = xStart + xDir * run;
+      lineBeam(group, [x0, 6.0, zCenter + 1.0], [x1, 11.45, zCenter + 1.0], .18, concreteDark, 6);
+      lineBeam(group, [x0, 6.18, zCenter + 1.0], [x1, 11.62, zCenter + 1.0], .06, steelLight, 8);
+      lineBeam(group, [x0, 6.0, zCenter + 3.3], [x1, 11.45, zCenter + 3.3], .18, concreteDark, 6);
+      lineBeam(group, [x0, 6.18, zCenter + 3.3], [x1, 11.62, zCenter + 3.3], .06, steelLight, 8);
+      lineBeam(group, [x0, 6.08, zCenter + 2.15], [x1, 11.4, zCenter + 2.15], .55, mat(0x283a42, .86), 8);
+      for (let i = 0; i < 17; i++) {
+        const t = i / 16; const x = xStart + xDir * t * run; const y = 6.15 + t * 5.15;
+        box(group, 'escalator step', x, y, zCenter + 2.15, .34, .09, 1.75, steelLight, { castShadow: false });
+      }
+      // Landing plates and small direction markers.
+      box(group, 'stair lower landing', xStart - xDir * .9, 5.85, zCenter, 2.2, .2, 5.8, concreteLight);
+      box(group, 'stair upper landing', x1 + xDir * .9, 11.5, zCenter, 2.4, .2, 5.8, concreteLight);
+      return group;
+    }
+    addStairAndEscalator(-39, -7.0, 1);
+    addStairAndEscalator(27.5, 3.8, 1);
+    // Stair balustrades at the open ends.
+    for (const x0 of [-39, 27.5]) {
+      for (const z of [-9.6, -4.4, 1.2, 6.4]) {
+        lineBeam(station, [x0, 6.3, z], [x0 + 10.4, 11.55, z], .055, steelLight, 8);
+      }
+    }
+
+    // A stylized six-car metro train, stopped alongside both side platforms.
+    function buildTrain(zCenter, reverse = false) {
+      const train = new THREE.Group(); train.position.z = zCenter; station.add(train);
+      const bodyMat = mat(0xd5dcda, .3, .38);
+      const roofMat = mat(0x89989a, .42, .4);
+      const lowerMat = mat(0x263b45, .38, .35);
+      const stripeMat = mat(0x0f8294, .3, .28);
+      const windowMat = new THREE.MeshPhysicalMaterial({ color: 0x142c3d, roughness: .12, metalness: .36, clearcoat: .7, clearcoatRoughness: .12 });
+      const cars = 6, carLen = 11.4, gap = .22;
+      for (let i = 0; i < cars; i++) {
+        const x = (i - (cars - 1) / 2) * (carLen + gap);
+        const car = new THREE.Group(); car.position.x = x; train.add(car);
+        box(car, 'metro car body', 0, 13.66, 0, carLen, 3.28, 3.26, bodyMat);
+        box(car, 'metro car roof', 0, 15.34, 0, carLen - .35, .22, 3.05, roofMat);
+        box(car, 'metro lower skirt', 0, 12.22, 0, carLen - .25, .45, 3.3, lowerMat);
+        box(car, 'metro waist stripe', 0, 13.05, 0, carLen - .05, .23, 3.29, stripeMat, { castShadow: false });
+        for (const side of [-1, 1]) {
+          // Windows and paired sliding doors on each visible flank.
+          for (let j = 0; j < 5; j++) {
+            const wx = -4.55 + j * 2.25;
+            const isDoor = j === 2;
+            if (isDoor) {
+              box(car, 'train door window', wx, 14.05, side * 1.646, 1.05, 1.28, .035, windowMat, { castShadow: false });
+              box(car, 'train door seam', wx + .58, 13.67, side * 1.67, .045, 2.6, .025, steelLight, { castShadow: false });
+              box(car, 'door warning strip', wx, 12.99, side * 1.67, 1.9, .08, .035, yellow, { castShadow: false });
+            } else {
+              box(car, 'train passenger window', wx, 14.05, side * 1.646, 1.72, 1.25, .035, windowMat, { castShadow: false });
+            }
+          }
+          for (let j = -1; j <= 1; j++) box(car, 'interior ceiling light', j * 3.2, 15.43, side * .2, 1.1, .035, .055, warmLight, { castShadow: false });
+        }
+        // Bogies and wheels are visible in the gaps below the skirt.
+        for (const bx of [-3.6, 3.6]) {
+          box(car, 'bogie', bx, 11.96, 0, 1.7, .32, 2.35, concreteDark);
+          for (const side of [-1, 1]) cylinder(car, bx, 12.0, side * 1.22, .42, .42, .22, mat(0x202a2e, .5, .45), 16).rotation.x = Math.PI / 2;
+        }
+      }
+      // Distinct cab face at the lead end.
+      const leadX = reverse ? -36 : 36;
+      box(train, 'train cab face', leadX, 13.75, 0, .22, 2.65, 3.15, bodyMat);
+      box(train, 'train cab windscreen', leadX + (reverse ? -.13 : .13), 14.18, 0, .045, 1.13, 2.55, windowMat, { castShadow: false });
+      for (const s of [-1, 1]) {
+        box(train, 'train headlight', leadX + (reverse ? -.16 : .16), 12.88, s * .96, .07, .22, .3, warmLight, { castShadow: false });
+      }
+      return train;
+    }
+    buildTrain(-3.65, false);
+    buildTrain(3.65, true);
+
+    // Canopy / roof system: steel portal ribs, slim purlins and translucent roof panels.
+    const canopyGlass = new THREE.MeshPhysicalMaterial({ color: 0xaacbd0, roughness: .22, metalness: .2, transparent: true, opacity: .48, side: THREE.DoubleSide, transmission: .08, thickness: .15 });
+    for (let x = -54; x <= 54; x += 9) {
+      // Main transverse portal frame following the platform roof profile.
+      lineBeam(station, [x, 17.65, -13.1], [x, 19.45, 0], .16, steel, 10);
+      lineBeam(station, [x, 19.45, 0], [x, 17.65, 13.1], .16, steel, 10);
+      lineBeam(station, [x, 17.6, -13.1], [x, 17.6, 13.1], .11, steelLight, 8);
+      for (const z of [-12.7, 12.7]) box(station, 'canopy support post', x, 14.75, z, .26, 5.5, .26, steel);
+    }
+    // Roof wings are kept translucent to preserve visibility of platform furniture below.
+    for (const side of [-1, 1]) {
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(112, .2, 8.6), canopyGlass);
+      roof.position.set(0, 18.45, side * 8.45); roof.rotation.x = side * .045; roof.receiveShadow = true; station.add(roof);
+      for (let x = -55; x <= 55; x += 4.5) box(station, 'roof purlin', x, 18.52, side * 8.45, .09, .11, 8.8, steel, { castShadow: false });
+      box(station, 'canopy fascia', 0, 17.9, side * 12.75, 113, .55, .28, signage);
+    }
+    // Signboard along the fascia.
+    const fasciaTexture = makeCanvasTexture((ctx,w,h) => {
+      ctx.fillStyle='#0a475a'; ctx.fillRect(0,0,w,h); ctx.fillStyle='#e7f4f3'; ctx.font='bold 58px Arial'; ctx.textAlign='center'; ctx.fillText('FARMGATE  ·  MRT LINE 6',w/2,h*.66);
+      ctx.fillStyle='#9ed9d8'; ctx.font='24px Arial'; ctx.fillText('DHAKA MASS TRANSIT COMPANY LIMITED',w/2,h*.9);
+    }, 1024, 180);
+    const fascia = new THREE.Mesh(new THREE.PlaneGeometry(34, 5.3), new THREE.MeshBasicMaterial({ map: fasciaTexture }));
+    fascia.position.set(-34, 18.0, -12.94); fascia.rotation.y = 0; station.add(fascia);
+
+    // Concourse and platform wayfinding signs.
+    function makeSign(text, width = 5.2, height = 1.25, bg = '#0b5263') {
+      const texture = makeCanvasTexture((ctx,w,h) => {
+        ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+        ctx.fillStyle = '#f3faf8'; ctx.font = 'bold 42px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, w/2, h/2);
+        ctx.strokeStyle = 'rgba(155,226,228,.65)'; ctx.lineWidth = 5; ctx.strokeRect(4,4,w-8,h-8);
+      }, 512, 128);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
+      mesh.castShadow = false; return mesh;
+    }
+    const concourseSign = makeSign('CONCOURSE  /  EXIT', 8.5, 1.8);
+    concourseSign.position.set(3, 8.35, -10.45); scene.add(concourseSign);
+    const platformSign = makeSign('PLATFORM  1  →', 7.2, 1.5);
+    platformSign.position.set(11, 16.2, -11.9); platformSign.rotation.x = -.08; scene.add(platformSign);
+    const platformSign2 = makeSign('PLATFORM  2  →', 7.2, 1.5);
+    platformSign2.position.set(11, 16.2, 11.9); platformSign2.rotation.y = Math.PI; platformSign2.rotation.x = -.08; scene.add(platformSign2);
+    const entrySign = makeSign('ENTRY  /  প্রবেশ', 7.0, 1.45, '#14515c');
+    entrySign.position.set(-44, 8.1, 0); entrySign.rotation.y = Math.PI / 2; station.add(entrySign);
+    // Small information boards on platform columns.
+    for (const side of [-1, 1]) for (const x of [-43, 0, 43]) {
+      const p = makeSign('MRT  LINE  6', 3.3, .9, '#174b59'); p.position.set(x, 15.4, side * 11.65); p.rotation.y = side < 0 ? 0 : Math.PI; station.add(p);
+    }
+
+    // Lighting fixtures and platform benches / bins.
+    for (const side of [-1, 1]) {
+      for (let x = -48; x <= 48; x += 16) {
+        box(station, 'platform light fitting', x, 17.45, side * 9.15, 5.3, .12, .35, warmLight, { castShadow: false });
+        box(station, 'platform bench seat', x + 3, 12.55, side * 9.3, 3.0, .16, .72, steelLight);
+        for (const legX of [x + 1.9, x + 4.1]) box(station, 'bench leg', legX, 12.15, side * 9.3, .12, .75, .12, steel);
+        box(station, 'platform waste bin', x - 4.5, 12.25, side * 10.6, .62, 1.05, .62, mat(0x426d68, .7));
+      }
+    }
+
+    // Exterior stairs from street to concourse at both station ends.
+    function exteriorStair(x, z, dir) {
+      for (let i = 0; i < 14; i++) {
+        const t = i / 13;
+        box(station, 'street access stair', x + dir * t * 9.5, .32 + t * 4.8, z, .8, .2, 4.2, concreteLight);
+      }
+      lineBeam(station, [x, .65, z - 2.3], [x + dir * 9.5, 5.55, z - 2.3], .06, steelLight);
+      lineBeam(station, [x, .65, z + 2.3], [x + dir * 9.5, 5.55, z + 2.3], .06, steelLight);
+    }
+    exteriorStair(-62, -13.8, 1); exteriorStair(62, 13.8, -1);
+
+    // Keep real-time shadows focused on the major structural masses; tiny repeated details stay lightweight.
+    const shadowCasters = new Set([
+      'viaduct pier', 'pier capital', 'pier base', 'elevated concrete guideway',
+      'longitudinal girder north', 'longitudinal girder south', 'platform slab',
+      'concourse floor slab', 'concourse ceiling', 'concourse support column',
+      'metro car body', 'metro car roof', 'ticket office canopy', 'canopy support post'
+    ]);
+    station.traverse((object) => {
+      if (object.isMesh) {
+        object.castShadow = shadowCasters.has(object.name);
+        object.receiveShadow = true;
+      }
+    });
+
+    // Stylized location markers with canvas-backed labels and invisible, forgiving click targets.
+    const markerData = [
+      {
+        id: 'concourse', label: 'CONCOURSE', tag: 'Station space · 01', title: 'Concourse',
+        description: 'The intermediate public hall connects street access to the paid area and platform circulation. It provides space for passenger orientation, queuing, transfers and station services.',
+        role: 'Passenger distribution', level: 'Concourse · Level 1', feature: 'Glazed station hall', flow: 'Entry · exit · transfer',
+        point: [0, 7.0, 2.2], focus: [22, 14, 34], target: [0, 6.8, 0], color: 0x61d7e9
+      },
+      {
+        id: 'ticket', label: 'TICKET OFFICE / TVM', tag: 'Passenger service · 02', title: 'Ticket / Fare Counter & TVMs',
+        description: 'A staffed service counter and self-service ticket vending machines support ticket purchase, fare enquiries and passenger assistance before entry through the automatic fare collection line.',
+        role: 'Ticketing & assistance', level: 'Concourse · unpaid zone', feature: 'Counter + TVM bank', flow: 'Purchase · top-up · enquire',
+        point: [-31, 8.2, -7.4], focus: [-20, 12, 21], target: [-30, 6.8, -7], color: 0xf3bd68
+      },
+      {
+        id: 'afc', label: 'AFC GATES', tag: 'Access control · 03', title: 'AFC Ticket Gates',
+        description: 'The automatic fare collection line separates the unpaid concourse from the paid area. Multiple lanes handle normal passenger flow, with a wider accessible gate for wheelchairs, luggage and assisted boarding.',
+        role: 'Paid-area access control', level: 'Concourse · control line', feature: 'Tap-in gates + wide lane', flow: 'Validate · enter · exit',
+        point: [-2, 7.7, 7.1], focus: [12, 12, 22], target: [-2, 6.8, 2], color: 0x61d7e9
+      },
+      {
+        id: 'platform', label: 'PLATFORM LEVEL', tag: 'Rail operations · 04', title: 'Platform Level',
+        description: 'Two side platforms flank the twin running tracks. The platform zone includes tactile guidance, a contrasting warning strip, passenger information, waiting areas and platform-edge safety barriers.',
+        role: 'Boarding & alighting', level: 'Platform · Level 2', feature: 'Twin track / side platforms', flow: 'Wait · board · alight',
+        point: [5, 14.8, 9.3], focus: [22, 23, 40], target: [0, 12.8, 4], color: 0x61d7e9
+      },
+      {
+        id: 'stairs', label: 'STAIRS / ESCALATORS', tag: 'Vertical circulation · 05', title: 'Stairs & Escalators',
+        description: 'Stair flights and escalators connect the concourse with the platform level. Their paired arrangement distributes passenger movement while keeping the main paid concourse and platform circulation legible.',
+        role: 'Level-to-level movement', level: 'Concourse ↔ platform', feature: 'Stair + escalator pair', flow: 'Up · down · distribute',
+        point: [36, 9.2, 7.1], focus: [55, 17, 29], target: [34, 9, 3], color: 0xf3bd68
+      }
+    ];
+    const markerTargets = [];
+    const markerGroups = [];
+    const markerMaterials = [];
+    function labelSprite(text) {
+      const texture = makeCanvasTexture((ctx,w,h) => {
+        ctx.fillStyle = 'rgba(8,22,31,.88)';
+        const r = 18; ctx.beginPath(); ctx.roundRect(3, 3, w-6, h-6, r); ctx.fill();
+        ctx.strokeStyle = 'rgba(117,213,226,.72)'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#dff7f6'; ctx.font = 'bold 31px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, w/2, h/2 + 1);
+      }, 512, 80);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, sizeAttenuation: true }));
+      sprite.scale.set(10.2, 1.6, 1); return sprite;
+    }
+    for (const data of markerData) {
+      const group = new THREE.Group(); group.position.set(...data.point); group.userData.marker = data.id; scene.add(group);
+      const coreMat = new THREE.MeshBasicMaterial({ color: data.color }); markerMaterials.push(coreMat);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(.42, 20, 16), coreMat); core.userData.markerId = data.id; group.add(core);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(.78, .045, 8, 48), new THREE.MeshBasicMaterial({ color: data.color, transparent: true, opacity: .76 }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = -.35; group.add(halo);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1.15, 8), new THREE.MeshBasicMaterial({ color: data.color, transparent: true, opacity: .75 })); stem.position.y = -.55; group.add(stem);
+      const sprite = labelSprite(data.label); sprite.position.set(0, 1.35, 0); group.add(sprite);
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(1.45, 12, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+      hit.userData.markerId = data.id; group.add(hit); markerTargets.push(hit);
+      group.userData.halo = halo; group.userData.core = core; markerGroups.push(group);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let hovered = null;
+    let selectedId = null;
+    let focusMotion = null;
+    const defaultCard = {
+      tag: 'Explore the station', title: 'Station sublocations',
+      description: 'Select one of the glowing markers in the model to explore how passengers move through the station.',
+      role: 'Passenger circulation', level: 'Multiple levels', feature: 'Open, legible layout', flow: 'Entry · transfer · exit'
+    };
+    function showCard(data) {
+      $('cardTag').textContent = data.tag; $('cardTitle').textContent = data.title;
+      $('cardDescription').textContent = data.description; $('cardRole').textContent = data.role;
+      $('cardLevel').textContent = data.level; $('cardFeature').textContent = data.feature; $('cardFlow').textContent = data.flow;
+      infoCard.classList.add('open');
+    }
+    function closeCard() { infoCard.classList.remove('open'); selectedId = null; }
+    $('cardClose').addEventListener('click', closeCard);
+
+    function focusCamera(position, target, duration = 1.25) {
+      focusMotion = { start: performance.now(), duration: duration * 1000, fromPos: camera.position.clone(), toPos: new THREE.Vector3(...position), fromTarget: controls.target.clone(), toTarget: new THREE.Vector3(...target) };
+    }
+    function selectMarker(id) {
+      const data = markerData.find(d => d.id === id); if (!data) return;
+      selectedId = id; showCard(data); focusCamera(data.focus, data.target, 1.1);
+      markerGroups.forEach(g => { g.userData.core.scale.setScalar(g.userData.marker === id ? 1.35 : 1); });
+    }
+    function setPreset(view) {
+      const views = {
+        overview: { p: [92, 69, 112], t: [0, 8, 0] },
+        exterior: { p: [116, 34, 78], t: [0, 9, 0] },
+        concourse: { p: [30, 13, 30], t: [-3, 6.8, 0] },
+        platform: { p: [15, 24, 42], t: [0, 12.7, 0] }
+      };
+      const v = views[view]; if (!v) return;
+      focusCamera(v.p, v.t, 1.35);
+      document.querySelectorAll('.presets button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+      if (view === 'overview' || view === 'exterior') closeCard();
+    }
+    document.querySelectorAll('.presets button').forEach(btn => btn.addEventListener('click', () => setPreset(btn.dataset.view)));
+
+    function setPointer(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+    renderer.domElement.addEventListener('pointermove', (event) => {
+      setPointer(event); raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(markerTargets, false);
+      const id = hits.length ? hits[0].object.userData.markerId : null;
+      if (hovered !== id) { hovered = id; renderer.domElement.style.cursor = hovered ? 'pointer' : 'grab'; }
+    });
+    renderer.domElement.addEventListener('click', (event) => {
+      setPointer(event); raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(markerTargets, false);
+      if (hits.length) selectMarker(hits[0].object.userData.markerId);
+    });
+    renderer.domElement.addEventListener('pointerleave', () => { hovered = null; renderer.domElement.style.cursor = 'grab'; });
+
+    // Camera animation and scene animation.
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+      if (focusMotion) {
+        const m = focusMotion; const t = Math.min(1, (performance.now() - m.start) / m.duration);
+        const eased = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        camera.position.lerpVectors(m.fromPos, m.toPos, eased);
+        controls.target.lerpVectors(m.fromTarget, m.toTarget, eased);
+        if (t >= 1) focusMotion = null;
+      }
+      markerGroups.forEach((g, i) => {
+        const pulse = 1 + Math.sin(elapsed * 2.1 + i * .8) * .075;
+        g.userData.halo.scale.setScalar(g.userData.marker === selectedId ? 1.35 : (g.userData.marker === hovered ? 1.25 : pulse));
+        g.userData.core.material.opacity = g.userData.marker === hovered ? 1 : .92;
+      });
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeCard();
+      if (e.key.toLowerCase() === '1') setPreset('overview');
+      if (e.key.toLowerCase() === '2') setPreset('exterior');
+      if (e.key.toLowerCase() === '3') setPreset('concourse');
+      if (e.key.toLowerCase() === '4') setPreset('platform');
+    });
+
+    // Start on a composed overview, then fade the loader away.
+    setTimeout(() => $('loading').classList.add('hidden'), 450);
+  </script>
+</body>
+</html>

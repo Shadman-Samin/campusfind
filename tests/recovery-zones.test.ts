@@ -31,7 +31,12 @@ test('Farmgate zones stay unchanged while DIU zones expose honest spatial metada
     const data = await request('/places/metro-farmgate/zones');
     assert.equal(data.place_id, 'metro-farmgate');
     assert.deepEqual(data.zones.map((z: any) => z.id).sort(), metroZones.map(z => z.id).sort());
-    for (const zone of metroZones) assert.deepEqual(data.zones.find((z: any) => z.id === zone.id), { ...zone, place_id: 'metro-farmgate' });
+    for (const zone of metroZones) {
+        const row = data.zones.find((z: any) => z.id === zone.id);
+        assert.deepEqual(Object.fromEntries(Object.keys(zone).map(key => [key, row[key]])), zone);
+        assert.equal(row.place_id, 'metro-farmgate');
+        assert.equal(row.spatial_confidence, 'illustrative');
+    }
     const campus = await request('/places/diu/zones');
     assert.equal(campus.place_id, 'diu');
     const zoneIds = ['diu-campus-grounds', 'ab4-knowledge-tower', 'ab1-inspiration', 'diu-cafeteria', 'basketball-ground', 'engineering-complex', 'central-field', 'central-mosque', 'residential-areas', 'bonomaya-lake', 'lake-side-facilities', 'gate-4', 'gate-3', 'gate-2-3', 'gate-1'];
@@ -48,7 +53,7 @@ test('Farmgate zones stay unchanged while DIU zones expose honest spatial metada
     assert.equal(campus.zones.find((z: any) => z.id === 'lake-side-facilities').spatial_confidence, 'illustrative');
     assert.equal(campus.zones.find((z: any) => z.id === 'diu-cafeteria').spatial_confidence, 'mapped');
     assert.equal(campus.zones.find((z: any) => z.id === 'basketball-ground').spatial_confidence, 'mapped');
-    assert.equal(beaconZoneFor('Central Library'), 'ab4-knowledge-tower');
+    assert.equal(beaconZoneFor('Central Library'), 'diu-campus-grounds');
     assert.equal(beaconZoneFor(' Cafeteria '), 'diu-cafeteria');
     assert.equal(beaconZoneFor('Innovation Lab'), null);
     for (const zone of campus.zones) {
@@ -62,6 +67,9 @@ test('Farmgate zones stay unchanged while DIU zones expose honest spatial metada
     const places = (await request('/places')).places;
     assert.equal(places.find((p: any) => p.id === 'metro-farmgate').has_zones, true);
     assert.equal(places.find((p: any) => p.id === 'diu').has_zones, true);
+    assert.ok(places.find((p: any) => p.id === 'metro-uttara-center').has_zones);
+    assert.ok(places.every((p: any) => p.has_zones));
+    assert.ok(!places.some((p: any) => p.id === 'diu-library'));
 });
 
 test('DIU map exposes public Beacon reports at supported precision and signed-in stored matches', async () => {
@@ -73,7 +81,7 @@ test('DIU map exposes public Beacon reports at supported precision and signed-in
     assert.equal(report('CF-1043').type, 'lost');
     assert.equal(report('CF-1041').zone_id, 'ab4-knowledge-tower');
     assert.equal(report('CF-1040').zone_id, 'diu-cafeteria');
-    assert.equal(report('CF-1037').zone_id, 'ab4-knowledge-tower');
+    assert.equal(report('CF-1037').zone_id, 'diu-campus-grounds');
     assert.equal(report('CF-1039').zone_id, null);
     assert.equal(report('CF-1039').source_zone, 'Innovation Lab');
     assert.equal(report('CF-1038').zone_id, null);
@@ -168,7 +176,7 @@ test('additive zone migration preserves historical rows and is idempotent', asyn
         ]);
         await initializeZones(historical);
         await initializeZones(historical);
-        assert.equal((await historical.execute('SELECT COUNT(*) n FROM network_zones')).rows[0].n, 8 + diuZones.length);
+        assert.equal((await historical.execute('SELECT COUNT(*) n FROM network_zones')).rows[0].n, 3 * metroZones.length + diuZones.length + 10);
         assert.deepEqual((await historical.execute('SELECT * FROM network_reports')).rows[0], { id: 'old-report', place_id: 'metro-farmgate', zone_id: null });
         assert.deepEqual((await historical.execute('SELECT * FROM network_sightings')).rows[0], { id: 'old-sighting', place_id: 'metro-farmgate', zone_id: null, created_at: 0 });
     } finally { historical.close(); }

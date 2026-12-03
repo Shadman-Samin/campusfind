@@ -1,15 +1,16 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { publicNotifications } from "../services/public-notifications";
 import { db } from "../db";
 import { getSessionUser } from "../services/auth";
-import { getNotificationPreferences, listNotifications, markNotificationsRead, NOTIFICATION_EVENT_TYPES, updateNotificationPreferences } from "../services/notification-events";
+import { getNotificationPreferences, markNotificationsRead, NOTIFICATION_EVENT_TYPES, updateNotificationPreferences } from "../services/notification-events";
 
 export const notificationRoutes = new Hono();
 
 notificationRoutes.get("/", async (c) => {
   const user = await getSessionUser(c);
   if (!user) return c.json({ error: "Unauthorized" }, 401);
-  return c.json({ notifications: await listNotifications(db, user.id) });
+  return c.json({ notifications: await publicNotifications(user.id) });
 });
 
 notificationRoutes.post("/read", async (c) => {

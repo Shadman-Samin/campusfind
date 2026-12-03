@@ -1,0 +1,531 @@
+{
+  "suite": "unified",
+  "browsers": [
+    "Chromium"
+  ],
+  "screens": [],
+  "accessibility": [],
+  "responsive": [],
+  "states": [],
+  "errors": [],
+  "expectedErrors": [],
+  "expectedHttpFailures": [],
+  "warnings": [],
+  "expectedWarnings": [
+    {
+      "text": "[.WebGL-0x495c01b7ba00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:3218/?verification=2#explorer/metro-farmgate",
+      "location": {
+        "url": "http://127.0.0.1:3218/?verification=2#explorer/metro-farmgate",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
+    },
+    {
+      "text": "[.WebGL-0x495c01b7ba00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:3218/?verification=2#explorer/metro-farmgate",
+      "location": {
+        "url": "http://127.0.0.1:3218/?verification=2#explorer/metro-farmgate",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
+    },
+    {
+      "text": "[.WebGL-0x495c01b7ba00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:3218/?verification=2#explorer/metro-farmgate",
+      "location": {
+        "url": "http://127.0.0.1:3218/?verification=2#explorer/metro-farmgate",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
+    },
+    {
+      "text": "[.WebGL-0x495c01b7ba00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+      "page": "http://127.0.0.1:3218/?verification=2#explorer/metro-farmgate",
+      "location": {
+        "url": "http://127.0.0.1:3218/?verification=2#explorer/metro-farmgate",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
+    }
+  ],
+  "external": [],
+  "resourceFailures": [],
+  "flows": [],
+  "metroStations": [
+    {
+      "placeId": "metro-farmgate",
+      "width": 1280,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 45132,
+      "drawCalls": 153,
+      "activeFps": 0,
+      "pixelRatio": 1,
+      "animationFrames": 0,
+      "renderCpuMs": 6.699999999254942,
+      "labelsCpuMs": 3,
+      "stationModel": "metroStation.html",
+      "stationName": "FARMGATE",
+      "modelTriangles": 22686,
+      "surroundings": "urban",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 1,
+      "quality": "full",
+      "antialias": true,
+      "records": 3
+    },
+    {
+      "placeId": "metro-farmgate",
+      "width": 360,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 45132,
+      "drawCalls": 153,
+      "activeFps": 0,
+      "pixelRatio": 0.85,
+      "animationFrames": 0,
+      "renderCpuMs": 4.199999999254942,
+      "labelsCpuMs": 0.19999999925494194,
+      "stationModel": "metroStation.html",
+      "stationName": "FARMGATE",
+      "modelTriangles": 22686,
+      "surroundings": "urban",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 1,
+      "quality": "mobile-simplified",
+      "antialias": false,
+      "records": 3
+    },
+    {
+      "placeId": "metro-agargaon",
+      "width": 1280,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 45036,
+      "drawCalls": 149,
+      "activeFps": 0,
+      "pixelRatio": 1,
+      "animationFrames": 0,
+      "renderCpuMs": 4.199999999254942,
+      "labelsCpuMs": 0.8000000007450581,
+      "stationModel": "metroStation.html",
+      "stationName": "AGARGAON",
+      "modelTriangles": 22686,
+      "surroundings": "urban",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 0,
+      "quality": "full",
+      "antialias": true,
+      "records": 1
+    },
+    {
+      "placeId": "metro-agargaon",
+      "width": 360,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 45036,
+      "drawCalls": 149,
+      "activeFps": 0,
+      "pixelRatio": 0.85,
+      "animationFrames": 0,
+      "renderCpuMs": 4.599999997764826,
+      "labelsCpuMs": 0.10000000149011612,
+      "stationModel": "metroStation.html",
+      "stationName": "AGARGAON",
+      "modelTriangles": 22686,
+      "surroundings": "urban",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 0,
+      "quality": "mobile-simplified",
+      "antialias": false,
+      "records": 1
+    },
+    {
+      "placeId": "metro-uttara-center",
+      "width": 1280,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 57768,
+      "drawCalls": 160,
+      "activeFps": 0,
+      "pixelRatio": 1,
+      "animationFrames": 0,
+      "renderCpuMs": 7.299999997019768,
+      "labelsCpuMs": 2,
+      "stationModel": "metroStation.html",
+      "stationName": "UTTARA CENTER",
+      "modelTriangles": 28842,
+      "surroundings": "lake-and-greenery",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 0,
+      "quality": "full",
+      "antialias": true,
+      "records": 0
+    },
+    {
+      "placeId": "metro-uttara-center",
+      "width": 360,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 57768,
+      "drawCalls": 160,
+      "activeFps": 0,
+      "pixelRatio": 0.85,
+      "animationFrames": 0,
+      "renderCpuMs": 4.899999998509884,
+      "labelsCpuMs": 0.10000000149011612,
+      "stationModel": "metroStation.html",
+      "stationName": "UTTARA CENTER",
+      "modelTriangles": 28842,
+      "surroundings": "lake-and-greenery",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 0,
+      "quality": "mobile-simplified",
+      "antialias": false,
+      "records": 0
+    }
+  ]
+}

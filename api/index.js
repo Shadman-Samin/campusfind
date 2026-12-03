@@ -25,7 +25,8 @@ var init_config = __esm({
     IS_VERCEL = Boolean(process.env.VERCEL);
     managedHost = IS_VERCEL || process.env.RENDER === "true";
     databaseUrl = process.env.DATABASE_URL || "file:./data/campusfind.db";
-    IS_PRODUCTION = process.env.NODE_ENV === "production" || managedHost || !databaseUrl.startsWith("file:");
+    IS_PRODUCTION = process.env.ENV === "production" || process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production" || managedHost || !databaseUrl.startsWith("file:");
+    if (process.env.DEMO_MODE === "true" && (IS_PRODUCTION || process.env.ENV === "production" || process.env.VERCEL_ENV === "production")) throw new Error("DEMO_MODE is prohibited in production.");
     jwtSecret = process.env.JWT_SECRET || "campusfind-dev-secret-change-in-prod";
     hexKey = /^[0-9a-f]{64}$/i;
     suppliedKey = process.env.HANDOVER_KEY;
@@ -144,14 +145,14 @@ var init_pickup_code = __esm({
 init_config();
 import fs3 from "node:fs";
 import path4 from "node:path";
-import { Hono as Hono4 } from "hono";
-import { HTTPException as HTTPException5 } from "hono/http-exception";
+import { Hono as Hono9 } from "hono";
+import { HTTPException as HTTPException8 } from "hono/http-exception";
 import { bodyLimit } from "hono/body-limit";
 
 // src/db/init.ts
 import bcrypt from "bcryptjs";
 import { createHmac } from "node:crypto";
-import { and, count, eq, isNull, notInArray, sql as sql2 } from "drizzle-orm";
+import { and, count, eq, isNull, notInArray, or, sql as sql2 } from "drizzle-orm";
 
 // src/db/index.ts
 init_config();
@@ -164,13 +165,22 @@ import { drizzle } from "drizzle-orm/libsql";
 // src/db/schema.ts
 var schema_exports = {};
 __export(schema_exports, {
+  auditEvents: () => auditEvents,
   claims: () => claims,
+  custodyEvents: () => custodyEvents,
+  custodyRecords: () => custodyRecords,
+  imageIndexes: () => imageIndexes,
   items: () => items,
   matchColumns: () => matchColumns,
   matchDismissals: () => matchDismissals,
   matches: () => matches,
+  notificationEvents: () => notificationEvents,
+  notificationPreferences: () => notificationPreferences,
   notifications: () => notifications,
-  users: () => users
+  savedSearches: () => savedSearches,
+  scheduledJobs: () => scheduledJobs,
+  users: () => users,
+  watchlists: () => watchlists
 });
 import { sql } from "drizzle-orm";
 import { sqliteTable, text, integer, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
@@ -193,7 +203,9 @@ var items = sqliteTable("items", {
   // "LOST" | "FOUND"
   category: text("category").notNull(),
   zone: text("zone").notNull(),
+  // Legacy storage retained only for additive migration/backfill compatibility.
   locationDetail: text("location_detail").notNull().default(""),
+  privateLocationDetail: text("private_location_detail").notNull().default(""),
   description: text("description").notNull(),
   privateVerificationDetail: text("private_verification_detail").notNull().default(""),
   verifyPrompt: text("verify_prompt").notNull().default(""),
@@ -267,6 +279,103 @@ var notifications = sqliteTable("notifications", {
   itemId: text("item_id"),
   read: integer("read", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at").notNull()
+});
+var notificationPreferences = sqliteTable("notification_preferences", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventType: text("event_type").notNull(),
+  inApp: integer("in_app", { mode: "boolean" }).notNull().default(true),
+  email: integer("email", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull()
+}, (table) => [primaryKey({ columns: [table.userId, table.eventType] })]);
+var notificationEvents = sqliteTable("notification_events", {
+  id: text("id").primaryKey(),
+  recipientId: text("recipient_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  eventType: text("event_type").notNull(),
+  aggregateType: text("aggregate_type").notNull(),
+  aggregateId: text("aggregate_id").notNull(),
+  dedupeKey: text("dedupe_key").notNull(),
+  payloadJson: text("payload_json").notNull(),
+  notificationId: text("notification_id"),
+  createdAt: integer("created_at").notNull()
+}, (table) => [uniqueIndex("notification_events_recipient_dedupe").on(table.recipientId, table.dedupeKey)]);
+var savedSearches = sqliteTable("saved_searches", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  queryJson: text("query_json").notNull(),
+  queryHash: text("query_hash").notNull(),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull()
+}, (table) => [uniqueIndex("saved_searches_user_hash").on(table.userId, table.queryHash)]);
+var watchlists = sqliteTable("watchlists", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  itemId: text("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull()
+}, (table) => [uniqueIndex("watchlists_user_item").on(table.userId, table.itemId)]);
+var auditEvents = sqliteTable("audit_events", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").references(() => users.id),
+  eventType: text("event_type").notNull(),
+  aggregateType: text("aggregate_type").notNull(),
+  aggregateId: text("aggregate_id").notNull(),
+  previousState: text("previous_state"),
+  nextState: text("next_state"),
+  metadataJson: text("metadata_json").notNull().default("{}"),
+  requestId: text("request_id"),
+  createdAt: integer("created_at").notNull()
+});
+var custodyRecords = sqliteTable("custody_records", {
+  itemId: text("item_id").primaryKey().references(() => items.id, { onDelete: "cascade" }),
+  state: text("state").notNull().default("REPORTER_HELD"),
+  deskLocation: text("desk_location").notNull().default(""),
+  assignedStaffId: text("assigned_staff_id").references(() => users.id),
+  version: integer("version").notNull().default(0),
+  requestedAt: integer("requested_at"),
+  receivedAt: integer("received_at"),
+  readyAt: integer("ready_at"),
+  releasedAt: integer("released_at"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull()
+});
+var custodyEvents = sqliteTable("custody_events", {
+  id: text("id").primaryKey(),
+  itemId: text("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  actorId: text("actor_id").notNull().references(() => users.id),
+  previousState: text("previous_state").notNull(),
+  nextState: text("next_state").notNull(),
+  deskLocation: text("desk_location").notNull().default(""),
+  note: text("note").notNull().default(""),
+  idempotencyKey: text("idempotency_key").notNull(),
+  createdAt: integer("created_at").notNull()
+}, (table) => [uniqueIndex("custody_events_item_idempotency").on(table.itemId, table.idempotencyKey)]);
+var scheduledJobs = sqliteTable("scheduled_jobs", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  dedupeKey: text("dedupe_key").notNull(),
+  payloadJson: text("payload_json").notNull().default("{}"),
+  status: text("status").notNull().default("PENDING"),
+  runAt: integer("run_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  leaseUntil: integer("lease_until"),
+  workerId: text("worker_id"),
+  lastError: text("last_error"),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull()
+}, (table) => [uniqueIndex("scheduled_jobs_dedupe").on(table.kind, table.dedupeKey)]);
+var imageIndexes = sqliteTable("image_indexes", {
+  itemId: text("item_id").primaryKey().references(() => items.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  version: text("version").notNull(),
+  status: text("status").notNull(),
+  fingerprint: text("fingerprint"),
+  vectorJson: text("vector_json"),
+  error: text("error"),
+  updatedAt: integer("updated_at").notNull()
 });
 
 // src/db/index.ts
@@ -454,8 +563,8 @@ var REPORT_WORDS = new Set("the and but for from has have had with without this 
 var HANDLING_WORDS = new Set("contact call email message notify collect claim pickup retrieve return visit ask reach bring reception desk counter \u09AF\u09CB\u0997\u09BE\u09AF\u09CB\u0997 \u09B8\u0982\u0997\u09CD\u09B0\u09B9 \u09AB\u09C7\u09B0\u09A4 \u09AF\u09CB\u0997\u09BE\u09AF\u09CB\u0997\u09C7\u09B0 jogajog".split(" "));
 var NEGATOR_BEFORE = /(?:^|[^\p{L}\p{M}\p{N}])(?:not|no|without|never|except|isn['’]?t|wasn['’]?t|aren['’]?t)(?:\s+\S+){0,6}\s*$/iu;
 var NEGATOR_AFTER = /^\s*(?:not|no|nei|nai|noy|na|নয়|নয়|নেই|নাই|নয\u09BC|ন\u09AF\u09BC)(?=$|[^\p{L}\p{M}\p{N}])/iu;
-function isNegated(text2, start, end) {
-  const before = text2.slice(Math.max(0, start - 90), start);
+function isNegated(text3, start, end) {
+  const before = text3.slice(Math.max(0, start - 90), start);
   const clauseBreak = Math.max(
     before.lastIndexOf(","),
     before.lastIndexOf("."),
@@ -464,37 +573,37 @@ function isNegated(text2, start, end) {
   );
   const clause = before.slice(clauseBreak + 1);
   if (NEGATOR_BEFORE.test(clause)) return true;
-  const after = text2.slice(end, end + 24);
+  const after = text3.slice(end, end + 24);
   return NEGATOR_AFTER.test(after);
 }
-function collectMatches(text2, compiled) {
+function collectMatches(text3, compiled) {
   const affirmative = /* @__PURE__ */ new Set();
   const negated = /* @__PURE__ */ new Set();
   for (const entry of compiled) {
     entry.regex.lastIndex = 0;
     let match;
-    while ((match = entry.regex.exec(text2)) !== null) {
+    while ((match = entry.regex.exec(text3)) !== null) {
       const start = match.index + match[1].length;
       const end = start + match[2].length;
-      if (isNegated(text2, start, end)) negated.add(entry.key);
+      if (isNegated(text3, start, end)) negated.add(entry.key);
       else affirmative.add(entry.key);
       if (match[0].length === 0) entry.regex.lastIndex++;
     }
   }
   return { affirmative, negated };
 }
-function hasBanglaScript(text2) {
-  return /[\u0980-\u09FF]/.test(text2);
+function hasBanglaScript(text3) {
+  return /[\u0980-\u09FF]/.test(text3);
 }
-function extractKinds(text2) {
-  return Array.from(collectMatches(text2, COMPILED_KINDS).affirmative);
+function extractKinds(text3) {
+  return Array.from(collectMatches(text3, COMPILED_KINDS).affirmative);
 }
-function analyzeText(text2) {
-  const { affirmative, negated } = collectMatches(text2, COMPILED_CONCEPTS);
+function analyzeText(text3) {
+  const { affirmative, negated } = collectMatches(text3, COMPILED_CONCEPTS);
   const models = /* @__PURE__ */ new Set();
   MODEL_PATTERN.lastIndex = 0;
   let match;
-  while ((match = MODEL_PATTERN.exec(text2)) !== null) {
+  while ((match = MODEL_PATTERN.exec(text3)) !== null) {
     models.add(match[0].toUpperCase().replace(/[^A-Z0-9]/g, ""));
   }
   const concepts = Array.from(affirmative);
@@ -503,8 +612,8 @@ function analyzeText(text2) {
     negated: Array.from(negated),
     negatedOnly: Array.from(negated).filter((concept) => !affirmative.has(concept)),
     colors: concepts.filter((concept) => COLOR_CONCEPTS.has(concept)),
-    colorAmbiguous: AMBIGUOUS_COLOR.test(text2),
-    kinds: extractKinds(text2),
+    colorAmbiguous: AMBIGUOUS_COLOR.test(text3),
+    kinds: extractKinds(text3),
     models: Array.from(models).filter(Boolean)
   };
 }
@@ -517,9 +626,9 @@ function extractAlertAnchors(title, description, analysis) {
     if (/(?:^|[^\p{L}\p{M}\p{N}])(?:room|building|block|gate|hall|floor|desk|zone|near|at|in|রুম|কক্ষ|ভবন|গেট)\s*[:#-]?\s*$/iu.test(prefix)) continue;
     for (const kind of analysis.kinds) anchors.add(`model:${kind}:${code.toUpperCase().replace(/-/g, "")}`);
   }
-  sentence: for (const text2 of `${title}
+  sentence: for (const text3 of `${title}
 ${description}`.toLowerCase().split(/[.!?;\r\n\u0964\u0965\u2028\u2029]+/u)) {
-    for (const clause of text2.split(/[^\p{L}\p{M}\p{N}\p{Zs}\t]+/u)) {
+    for (const clause of text3.split(/[^\p{L}\p{M}\p{N}\p{Zs}\t]+/u)) {
       const words = clause.trim().split(/\s+/u);
       for (let i = 0; i < words.length; i++) {
         if (HANDLING_WORDS.has(words[i]) || words[i] === "pick" && words[i + 1] === "up") continue sentence;
@@ -532,8 +641,8 @@ ${description}`.toLowerCase().split(/[.!?;\r\n\u0964\u0965\u2028\u2029]+/u)) {
   }
   return anchors;
 }
-function extractEmbeddingConcepts(text2) {
-  const lower = text2.toLowerCase();
+function extractEmbeddingConcepts(text3) {
+  const lower = text3.toLowerCase();
   const found = /* @__PURE__ */ new Set();
   for (const group of CONCEPT_GROUPS) {
     for (const term of group.terms) {
@@ -546,16 +655,16 @@ function extractEmbeddingConcepts(text2) {
   }
   return Array.from(found);
 }
-function extractConcepts(text2) {
-  return analyzeText(text2).concepts;
+function extractConcepts(text3) {
+  return analyzeText(text3).concepts;
 }
-function normalizeForEmbedding(text2) {
-  const concepts = extractEmbeddingConcepts(text2);
-  if (concepts.length === 0) return text2.trim();
-  return `${text2.trim()} [concepts: ${concepts.join(", ")}]`;
+function normalizeForEmbedding(text3) {
+  const concepts = extractEmbeddingConcepts(text3);
+  if (concepts.length === 0) return text3.trim();
+  return `${text3.trim()} [concepts: ${concepts.join(", ")}]`;
 }
-function tokenizeNormalized(text2, concepts = extractConcepts(text2)) {
-  const cleaned = text2.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter((t) => t.length > 1);
+function tokenizeNormalized(text3, concepts = extractConcepts(text3)) {
+  const cleaned = text3.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter((t) => t.length > 1);
   const tokens = new Set(cleaned);
   for (const concept of concepts) {
     tokens.add(`concept:${concept}`);
@@ -571,7 +680,7 @@ var GeminiEmbeddingProvider = class {
   constructor(apiKey) {
     this.apiKey = apiKey;
   }
-  async embedText(text2) {
+  async embedText(text3) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key=${this.apiKey}`;
       const res = await fetch(url, {
@@ -579,7 +688,7 @@ var GeminiEmbeddingProvider = class {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model: "models/text-embedding-004",
-          content: { parts: [{ text: normalizeForEmbedding(text2) }] }
+          content: { parts: [{ text: normalizeForEmbedding(text3) }] }
         })
       });
       if (!res.ok) return null;
@@ -596,7 +705,7 @@ var OpenAIEmbeddingProvider = class {
   constructor(apiKey) {
     this.apiKey = apiKey;
   }
-  async embedText(text2) {
+  async embedText(text3) {
     try {
       const res = await fetch("https://api.openai.com/v1/embeddings", {
         method: "POST",
@@ -606,7 +715,7 @@ var OpenAIEmbeddingProvider = class {
         },
         body: JSON.stringify({
           model: "text-embedding-3-small",
-          input: normalizeForEmbedding(text2)
+          input: normalizeForEmbedding(text3)
         })
       });
       if (!res.ok) return null;
@@ -641,11 +750,11 @@ var LocalTransformersProvider = class {
     }
     return this.extractorPromise;
   }
-  async embedText(text2) {
+  async embedText(text3) {
     const extractor = await this.getExtractor();
     if (!extractor) return null;
     try {
-      const output = await extractor(normalizeForEmbedding(text2), {
+      const output = await extractor(normalizeForEmbedding(text3), {
         pooling: "mean",
         normalize: true
       });
@@ -804,9 +913,9 @@ var GENERIC_DETAIL_WORDS = new Set(
   "a an the and or but with this that was were lost found missing item object thing wallet purse bag backpack bottle water earbuds earbud earphones headphones key keys glasses umbrella mouse black brown blue red white green yellow grey gray silver brass leather".split(" ")
 );
 var DISTINCTIVE_CONCEPTS = /* @__PURE__ */ new Set(["closure_cap", "crescent_mark", "wired", "wireless"]);
-function extractAttributeBindings(text2, analysis) {
+function extractAttributeBindings(text3, analysis) {
   if (analysis.colorAmbiguous) return /* @__PURE__ */ new Set();
-  const words = text2.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/u).filter(Boolean);
+  const words = text3.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/u).filter(Boolean);
   const bindings = /* @__PURE__ */ new Set();
   const partName = (word) => {
     const stem = word.replace(/(?:ের|টা|টি|টা)$/u, "");
@@ -873,10 +982,10 @@ function detectConflict(a, b, bindingsA = /* @__PURE__ */ new Set(), bindingsB =
 function buildItemText(item) {
   return [item.title, publicDescription(item.description), item.category, item.zone, item.locationDetail || ""].map((field) => field.trim()).filter(Boolean).join(" \xB7 ");
 }
-async function getEmbedding(text2) {
+async function getEmbedding(text3) {
   try {
     const provider = getEmbeddingProvider();
-    const vector = await provider.embedText(text2);
+    const vector = await provider.embedText(text3);
     return isValidVector(vector) ? vector : null;
   } catch {
     return null;
@@ -947,16 +1056,16 @@ var publicComparisonFields = [
   ["locationDetail", "Location detail"],
   ["occurredAt", "Occurrence time (UTC)"]
 ];
-function comparisonValue(item, key2) {
-  if (key2 === "occurredAt") return item.occurredAt && Number.isFinite(new Date(item.occurredAt).getTime()) ? item.occurredAt : null;
-  const value = item[key2]?.trim();
-  if (key2 === "description" && /^no additional public details provided\.?$/i.test(value || "")) return null;
+function comparisonValue(item, key3) {
+  if (key3 === "occurredAt") return item.occurredAt && Number.isFinite(new Date(item.occurredAt).getTime()) ? item.occurredAt : null;
+  const value = item[key3]?.trim();
+  if (key3 === "description" && /^no additional public details provided\.?$/i.test(value || "")) return null;
   return value || null;
 }
 function summaryQuote(value) {
   if (value === null) return "not specified";
-  const text2 = typeof value === "number" ? new Date(value).toISOString() : value;
-  return JSON.stringify(text2.length > 120 ? `${text2.slice(0, 117)}...` : text2);
+  const text3 = typeof value === "number" ? new Date(value).toISOString() : value;
+  return JSON.stringify(text3.length > 120 ? `${text3.slice(0, 117)}...` : text3);
 }
 function describeMatch(lost, found, storedReasons) {
   const tag = storedReasons.at(-1);
@@ -965,14 +1074,14 @@ function describeMatch(lost, found, storedReasons) {
   const foundKinds = extractKinds(comparableText(found));
   const sharedKinds = extractKinds(comparableText(lost)).filter((kind) => foundKinds.includes(kind)).map((kind) => kind.replace(/_/g, " "));
   if (sharedKinds.length) shared.push(`Both texts mention: ${sharedKinds.join(", ")}`);
-  const fields = publicComparisonFields.map(([key2, label]) => {
-    const a = comparisonValue(lost, key2), b = comparisonValue(found, key2);
+  const fields = publicComparisonFields.map(([key3, label]) => {
+    const a = comparisonValue(lost, key3), b = comparisonValue(found, key3);
     const same = typeof a === "string" && typeof b === "string" ? sameField(a, b) : a === b;
     const state = a === null || b === null ? "missing" : same ? "shared" : "different";
     if (state === "shared") shared.push(`${label}: ${summaryQuote(a)}`);
     else if (a === null && b === null) missing.push(`${label}: neither report specified it`);
     else (state === "different" ? different : missing).push(`${label}: lost ${summaryQuote(a)}; found ${summaryQuote(b)}`);
-    return { key: key2, state, lost: a, found: b };
+    return { key: key3, state, lost: a, found: b };
   });
   return { reasons: method === "unrecorded" ? storedReasons : storedReasons.slice(0, -1), evidence: { method, shared, different, missing, fields, sharedKinds } };
 }
@@ -1057,7 +1166,7 @@ function computeMatch(a, b) {
   const anchors = extractAlertAnchors(a.title, publicDescription(a.description), aText);
   const foundAnchors = extractAlertAnchors(b.title, publicDescription(b.description), bText);
   const sharedDistinctiveConcept = lex.sharedConcepts.some((concept) => DISTINCTIVE_CONCEPTS.has(concept));
-  const alertEvidence = anchors.size > 0 && Array.from(foundAnchors).some((key2) => anchors.has(key2)) || distinctiveBindings.length >= 2 || distinctiveBindings.length > 0 && sharedDistinctiveConcept;
+  const alertEvidence = anchors.size > 0 && Array.from(foundAnchors).some((key3) => anchors.has(key3)) || distinctiveBindings.length >= 2 || distinctiveBindings.length > 0 && sharedDistinctiveConcept;
   return {
     score: finalScore,
     reasons: [...reasons.slice(0, 4), usedNeural ? NEURAL_RECORD : LEXICAL_RECORD],
@@ -1194,6 +1303,33 @@ async function fixturePhoto(name, sensitive) {
   return processUploadedImage(bytes, sensitive, "db");
 }
 
+// src/db/migrations.ts
+var MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS schema_migrations (
+  version INTEGER PRIMARY KEY,
+  applied_at INTEGER NOT NULL
+)`;
+async function ensureSchemaVersion(client2, migrations) {
+  await client2.execute(MIGRATIONS_TABLE);
+  const applied = new Set(
+    (await client2.execute("SELECT version FROM schema_migrations ORDER BY version")).rows.map((row) => Number(row.version))
+  );
+  for (const migration of migrations) {
+    if (applied.has(migration.version)) continue;
+    const tx = await client2.transaction("write");
+    try {
+      for (const statement of migration.statements) await tx.execute(statement);
+      await tx.execute({
+        sql: "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+        args: [migration.version, Date.now()]
+      });
+      await tx.commit();
+    } catch (error) {
+      await tx.rollback();
+      throw error;
+    }
+  }
+}
+
 // src/db/init.ts
 var schemaPromise = null;
 var seedPromise = null;
@@ -1222,9 +1358,10 @@ async function createTables() {
       title TEXT NOT NULL,
       type TEXT NOT NULL,
       category TEXT NOT NULL,
-      zone TEXT NOT NULL,
-      location_detail TEXT NOT NULL DEFAULT '',
-      description TEXT NOT NULL,
+       zone TEXT NOT NULL,
+       location_detail TEXT NOT NULL DEFAULT '',
+       private_location_detail TEXT NOT NULL DEFAULT '',
+       description TEXT NOT NULL,
       private_verification_detail TEXT NOT NULL DEFAULT '',
       verify_prompt TEXT NOT NULL DEFAULT '',
       custody TEXT NOT NULL DEFAULT 'FINDER',
@@ -1269,11 +1406,123 @@ async function createTables() {
       item_id TEXT,
       read INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS notification_preferences (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      in_app INTEGER NOT NULL DEFAULT 1,
+      email INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, event_type)
+    )`,
+    `CREATE TABLE IF NOT EXISTS notification_events (
+      id TEXT PRIMARY KEY,
+      recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      aggregate_type TEXT NOT NULL,
+      aggregate_id TEXT NOT NULL,
+      dedupe_key TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      notification_id TEXT,
+      created_at INTEGER NOT NULL,
+      UNIQUE (recipient_id, dedupe_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS saved_searches (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      query_json TEXT NOT NULL,
+      query_hash TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (user_id, query_hash)
+    )`,
+    `CREATE TABLE IF NOT EXISTS watchlists (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (user_id, item_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS audit_events (
+      id TEXT PRIMARY KEY,
+      actor_id TEXT REFERENCES users(id),
+      event_type TEXT NOT NULL,
+      aggregate_type TEXT NOT NULL,
+      aggregate_id TEXT NOT NULL,
+      previous_state TEXT,
+      next_state TEXT,
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      request_id TEXT,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS custody_records (
+      item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+      state TEXT NOT NULL DEFAULT 'REPORTER_HELD',
+      desk_location TEXT NOT NULL DEFAULT '',
+      assigned_staff_id TEXT REFERENCES users(id),
+      version INTEGER NOT NULL DEFAULT 0,
+      requested_at INTEGER,
+      received_at INTEGER,
+      ready_at INTEGER,
+      released_at INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS custody_events (
+      id TEXT PRIMARY KEY,
+      item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+      actor_id TEXT NOT NULL REFERENCES users(id),
+      previous_state TEXT NOT NULL,
+      next_state TEXT NOT NULL,
+      desk_location TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      idempotency_key TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      UNIQUE (item_id, idempotency_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS scheduled_jobs (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      dedupe_key TEXT NOT NULL,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      run_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      lease_until INTEGER,
+      worker_id TEXT,
+      last_error TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (kind, dedupe_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS image_indexes (
+      item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+      provider TEXT NOT NULL,
+      version TEXT NOT NULL,
+      status TEXT NOT NULL,
+      fingerprint TEXT,
+      vector_json TEXT,
+      error TEXT,
+      updated_at INTEGER NOT NULL
     )`
   ];
-  for (const sql4 of statements) {
-    await client.execute(sql4);
+  for (const sql5 of statements) {
+    await client.execute(sql5);
   }
+  await ensureSchemaVersion(client, [
+    {
+      version: 1,
+      statements: [
+        "CREATE INDEX IF NOT EXISTS items_created_at_idx ON items(created_at)",
+        "CREATE INDEX IF NOT EXISTS notifications_user_read_idx ON notifications(user_id, read, created_at)"
+      ]
+    }
+  ]);
   const tx = await client.transaction("write");
   try {
     if (IS_PRODUCTION) {
@@ -1299,6 +1548,10 @@ async function createTables() {
     if (!itemColumns.has("updated_at")) {
       await tx.execute("ALTER TABLE items ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
     }
+    if (!itemColumns.has("private_location_detail")) {
+      await tx.execute("ALTER TABLE items ADD COLUMN private_location_detail TEXT NOT NULL DEFAULT ''");
+    }
+    await tx.execute("UPDATE items SET private_location_detail = location_detail WHERE TRIM(private_location_detail) = '' AND TRIM(location_detail) <> ''");
     const legacyLinks = await tx.execute(`SELECT c.id, MIN(m.lost_item_id) AS lost_id
       FROM claims c JOIN matches m ON m.found_item_id = c.item_id
       JOIN items l ON l.id = m.lost_item_id JOIN items f ON f.id = c.item_id
@@ -1582,11 +1835,13 @@ async function seedIfEmpty() {
   const insertedItems = [];
   for (const item of seedItems) {
     const embedding = await getEmbedding(buildItemText(item));
-    await db.insert(items).values({
+    const storedItem = {
       ...item,
+      privateLocationDetail: item.locationDetail,
       embeddingJson: embedding ? JSON.stringify(embedding) : null
-    });
-    insertedItems.push({ ...item, embedding });
+    };
+    await db.insert(items).values(storedItem);
+    insertedItems.push({ ...storedItem, embedding });
   }
   const lostItems = insertedItems.filter((i) => i.type === "LOST");
   const foundItems = insertedItems.filter((i) => i.type === "FOUND");
@@ -1619,7 +1874,7 @@ async function seedIfEmpty() {
     }
   ]);
 }
-async function ensureDbReady(seedDefault = !IS_PRODUCTION) {
+async function ensureDbReady(seedDefault = !IS_PRODUCTION && process.env.DEMO_MODE === "true") {
   if (IS_PRODUCTION && seedDefault) throw new Error("Demo seeding is disabled in production.");
   seedRequested ||= seedDefault;
   if (!schemaPromise) {
@@ -1642,7 +1897,7 @@ async function ensureDbReady(seedDefault = !IS_PRODUCTION) {
 init_config();
 import crypto3 from "node:crypto";
 import bcrypt2 from "bcryptjs";
-import { and as and2, asc, count as count2, desc, eq as eq3, inArray } from "drizzle-orm";
+import { and as and2, count as count2, eq as eq4, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -1653,11 +1908,11 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { eq as eq2 } from "drizzle-orm";
 var COOKIE_NAME = "campusfind_session";
 var secretKey = new TextEncoder().encode(config.jwtSecret);
-async function createSessionToken(user) {
-  return new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(user.id).setIssuer("campusfind").setAudience(config.appUrl).setIssuedAt().setExpirationTime("7d").sign(secretKey);
+async function createSessionToken(user2) {
+  return new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(user2.id).setIssuer("campusfind").setAudience(config.appUrl).setIssuedAt().setExpirationTime("7d").sign(secretKey);
 }
-async function setSessionCookie(c, user) {
-  const token = await createSessionToken(user);
+async function setSessionCookie(c, user2) {
+  const token = await createSessionToken(user2);
   setCookie(c, COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "Lax",
@@ -1680,16 +1935,42 @@ async function getSessionUser(c) {
   } catch {
     return null;
   }
-  const [user] = await db.select({ id: users.id, name: users.name, email: users.email, studentId: users.studentId, role: users.role }).from(users).where(eq2(users.id, id));
-  return user ?? null;
+  const [user2] = await db.select({ id: users.id, name: users.name, email: users.email, studentId: users.studentId, role: users.role }).from(users).where(eq2(users.id, id));
+  return user2 ?? null;
+}
+
+// src/services/public-notifications.ts
+import { asc, desc, eq as eq3 } from "drizzle-orm";
+async function publicNotifications(userId, limit = 50) {
+  const list = await db.select({
+    id: notifications.id,
+    title: notifications.title,
+    itemId: notifications.itemId,
+    read: notifications.read,
+    createdAt: notifications.createdAt,
+    reportTitle: items.title,
+    place: items.zone
+  }).from(notifications).leftJoin(items, eq3(items.id, notifications.itemId)).where(eq3(notifications.userId, userId)).orderBy(asc(notifications.read), desc(notifications.createdAt), desc(notifications.id)).limit(limit);
+  return list.map(({ title, reportTitle, place, ...row }) => {
+    const item = reportTitle ? `\u201C${reportTitle}\u201D` : "your report";
+    if (/match/i.test(title)) return {
+      ...row,
+      title: `Possible match for ${item}`,
+      message: `A report${place ? ` at ${place}` : ""} shares familiar public details. Compare the details before starting a claim. This ranking is not proof of ownership.`
+    };
+    if (/sighting/i.test(title)) return { ...row, title: `New sighting of ${item}`, message: "Someone shared where they saw this item. Open the report to see their public update." };
+    if (/published/i.test(title)) return { ...row, title: `Report published: ${item}`, message: `Your report${place ? ` at ${place}` : ""} is available for the community to find. You can follow the next step in My Recovery.` };
+    const summary = /reject|not approved/i.test(title) ? "Ownership claim not approved" : /complet|returned/i.test(title) ? "Item returned" : /approv|renew/i.test(title) ? "Pickup approved" : /code|pickup/i.test(title) ? "Pickup update" : /claim|review|proof/i.test(title) ? "Ownership claim to review" : "Report update";
+    return { ...row, title: `${summary}: ${item}`, message: /reject|not approved/i.test(title) ? "The reviewer could not confirm ownership. You can review the details in My Recovery." : /complet|returned/i.test(title) ? "The handover is complete. Thank you for helping this item find its way home." : /approv|renew/i.test(title) ? "Your ownership claim has been approved. Open My Recovery to arrange the handover." : /claim|review|proof/i.test(title) ? "Someone has shared private ownership proof. Open My Recovery to review their answer." : "There is an update to this report. Open My Recovery for the next step." };
+  });
 }
 
 // src/services/auth-limit.ts
 import { createHmac as createHmac2 } from "node:crypto";
 init_config();
 var WINDOW_MS = 15 * 60 * 1e3;
-async function takeAuthSlot(scope, subject, max, now = Date.now()) {
-  const bucket = createHmac2("sha256", config.jwtSecret).update(`${scope}\0${subject}`).digest("hex");
+async function takeAuthSlot(scope2, subject, max, now = Date.now()) {
+  const bucket = createHmac2("sha256", config.jwtSecret).update(`${scope2}\0${subject}`).digest("hex");
   const expiresAt = now - now % WINDOW_MS + WINDOW_MS;
   const [, slot] = await client.batch([
     { sql: "DELETE FROM auth_limits WHERE expires_at <= ?", args: [now] },
@@ -1726,21 +2007,30 @@ for (const action of ["login", "register"]) {
   });
 }
 async function unreadCount(userId) {
-  const [row] = await db.select({ n: count2() }).from(notifications).where(and2(eq3(notifications.userId, userId), eq3(notifications.read, false)));
+  const [row] = await db.select({ n: count2() }).from(notifications).where(and2(eq4(notifications.userId, userId), eq4(notifications.read, false)));
   return row.n;
 }
 authRoutes.get("/me", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ user: null, unreadNotifications: 0, demoEnabled: !IS_PRODUCTION });
-  return c.json({ user, unreadNotifications: await unreadCount(user.id), demoEnabled: !IS_PRODUCTION });
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ user: null, unreadNotifications: 0, allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === "true" });
+  return c.json({ user: user2, unreadNotifications: await unreadCount(user2.id), allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === "true" });
+});
+authRoutes.patch("/me", async (c) => {
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to update your profile." }, 401);
+  const parsed = z.object({ name: z.string().trim().min(2).max(80) }).strict().safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "Use a display name between 2 and 80 characters. Only your name can be changed here." }, 400);
+  await db.update(users).set({ name: parsed.data.name }).where(eq4(users.id, user2.id));
+  return c.json({ user: { ...user2, name: parsed.data.name } });
 });
 authRoutes.post("/register", async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const parsed = registerSchema.safeParse(body);
+  const body2 = await c.req.json().catch(() => null);
+  const parsed = registerSchema.safeParse(body2);
   if (!parsed.success) {
     return c.json({ error: parsed.error.issues.find((issue) => issue.path[0] === "password")?.message || "Enter a valid email address and a name of at least two characters." }, 400);
   }
   const email = parsed.data.email.trim().toLowerCase();
+  if (process.env.DEMO_MODE !== "true" && ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"].includes(email)) return c.json({ error: "Demo accounts are disabled." }, 401);
   const retry = await takeAuthSlot("register:account", email, 5);
   if (retry) return throttled(c, retry);
   if (IS_PRODUCTION && ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"].includes(email)) {
@@ -1749,7 +2039,7 @@ authRoutes.post("/register", async (c) => {
   if (config.allowedEmailDomain && !email.endsWith(`@${config.allowedEmailDomain}`)) {
     return c.json({ error: `Please use your @${config.allowedEmailDomain} email address.` }, 400);
   }
-  const existing = await db.select().from(users).where(eq3(users.email, email));
+  const existing = await db.select().from(users).where(eq4(users.email, email));
   if (existing.length > 0) {
     return c.json({ error: "An account with this email already exists." }, 409);
   }
@@ -1775,28 +2065,29 @@ authRoutes.post("/register", async (c) => {
   return c.json({ user: sessionUser }, 201);
 });
 authRoutes.post("/login", async (c) => {
-  const body = await c.req.json().catch(() => null);
-  const parsed = loginSchema.safeParse(body);
+  const body2 = await c.req.json().catch(() => null);
+  const parsed = loginSchema.safeParse(body2);
   if (!parsed.success) {
     return c.json({ error: "Valid email and password are required." }, 400);
   }
   const email = parsed.data.email.trim().toLowerCase();
+  if (process.env.DEMO_MODE !== "true" && ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"].includes(email)) return c.json({ error: "Demo accounts are disabled." }, 401);
   const retry = await takeAuthSlot("login:account", email, 10);
   if (retry) return throttled(c, retry);
-  const [user] = await db.select().from(users).where(eq3(users.email, email));
-  if (!user) {
+  const [user2] = await db.select().from(users).where(eq4(users.email, email));
+  if (!user2) {
     return c.json({ error: "Invalid email or password." }, 401);
   }
-  const ok = await bcrypt2.compare(parsed.data.password, user.passwordHash);
+  const ok = await bcrypt2.compare(parsed.data.password, user2.passwordHash);
   if (!ok) {
     return c.json({ error: "Invalid email or password." }, 401);
   }
   const sessionUser = {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    studentId: user.studentId,
-    role: user.role
+    id: user2.id,
+    name: user2.name,
+    email: user2.email,
+    studentId: user2.studentId,
+    role: user2.role
   };
   await setSessionCookie(c, sessionUser);
   return c.json({ user: sessionUser });
@@ -1806,38 +2097,22 @@ authRoutes.post("/logout", (c) => {
   return c.json({ ok: true });
 });
 authRoutes.get("/notifications", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
-  const list = await db.select({
-    id: notifications.id,
-    title: notifications.title,
-    itemId: notifications.itemId,
-    read: notifications.read,
-    createdAt: notifications.createdAt,
-    reportTitle: items.title
-  }).from(notifications).leftJoin(items, eq3(items.id, notifications.itemId)).where(eq3(notifications.userId, user.id)).orderBy(asc(notifications.read), desc(notifications.createdAt), desc(notifications.id)).limit(20);
-  return c.json({ notifications: list.map(({ title, reportTitle, ...row }) => {
-    if (/match/i.test(title)) return {
-      ...row,
-      title: /^Match score: \d{1,2}\/100$/.test(title) ? title : "Possible match",
-      message: `Compare ${reportTitle ? `the public report "${reportTitle}"` : "the two reports"}. This ranking is not proof of ownership.`
-    };
-    const summary = /reject|not approved/i.test(title) ? "Verification Claim Rejected" : /complet|returned/i.test(title) ? "Handover Completed" : /approv|renew/i.test(title) ? "Pickup approved" : /code|pickup/i.test(title) ? "Pickup update" : /claim|review|proof/i.test(title) ? "Ownership claim to review" : "Report update";
-    return { ...row, title: summary, message: "Open the related report or My Activity for current details." };
-  }) });
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
+  return c.json({ notifications: await publicNotifications(user2.id, 20) });
 });
 authRoutes.post("/notifications/read", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
-  const body = z.object({ ids: z.array(z.string().min(1).max(128)).min(1).max(20) }).safeParse(await c.req.json().catch(() => null));
-  if (!body.success) return c.json({ error: "Select the displayed notifications to mark as read." }, 400);
-  await db.update(notifications).set({ read: true }).where(and2(eq3(notifications.userId, user.id), inArray(notifications.id, body.data.ids)));
-  return c.json({ ok: true, unreadNotifications: await unreadCount(user.id) });
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
+  const body2 = z.object({ ids: z.array(z.string().min(1).max(128)).min(1).max(20) }).safeParse(await c.req.json().catch(() => null));
+  if (!body2.success) return c.json({ error: "Select the displayed notifications to mark as read." }, 400);
+  await db.update(notifications).set({ read: true }).where(and2(eq4(notifications.userId, user2.id), inArray(notifications.id, body2.data.ids)));
+  return c.json({ ok: true, unreadNotifications: await unreadCount(user2.id) });
 });
 
 // src/routes/items.ts
-import crypto5 from "node:crypto";
-import { and as and3, desc as desc2, eq as eq5, getTableColumns, gte, ne, or as or2, sql as sql3 } from "drizzle-orm";
+import crypto7 from "node:crypto";
+import { and as and5, asc as asc3, desc as desc3, eq as eq8, getTableColumns, gte, ne, or as or3, sql as sql3 } from "drizzle-orm";
 import { Hono as Hono2 } from "hono";
 import { HTTPException as HTTPException3 } from "hono/http-exception";
 import { z as z2 } from "zod";
@@ -1867,7 +2142,7 @@ function getTransporter() {
   }
   return transporter;
 }
-async function sendAlertEmail(to, subject, text2) {
+async function sendAlertEmail(to, subject, text3) {
   const mailer = getTransporter();
   if (!mailer) return false;
   try {
@@ -1875,7 +2150,7 @@ async function sendAlertEmail(to, subject, text2) {
       from: config.smtp.from,
       to,
       subject,
-      text: text2
+      text: text3
     });
     return true;
   } catch (error) {
@@ -1887,7 +2162,7 @@ async function sendAlertEmail(to, subject, text2) {
 
 // src/services/report-edit.ts
 import crypto4 from "node:crypto";
-import { eq as eq4, or } from "drizzle-orm";
+import { eq as eq5, or as or2 } from "drizzle-orm";
 import { HTTPException as HTTPException2 } from "hono/http-exception";
 function reportEditDeadline(createdAt, windowHours) {
   return createdAt + windowHours * 36e5;
@@ -1908,31 +2183,31 @@ function assertReportEditable(item, viewerId, hasClaim, windowHours, now = Date.
 }
 async function reconcileMatchesForItem(tx, edited, embedding, now) {
   const oppositeType = edited.type === "LOST" ? "FOUND" : "LOST";
-  const candidates = await tx.select(matchColumns).from(items).where(eq4(items.type, oppositeType));
-  const existing = await tx.select().from(matches).where(or(eq4(matches.lostItemId, edited.id), eq4(matches.foundItemId, edited.id)));
+  const candidates = await tx.select(matchColumns).from(items).where(eq5(items.type, oppositeType));
+  const existing = await tx.select().from(matches).where(or2(eq5(matches.lostItemId, edited.id), eq5(matches.foundItemId, edited.id)));
   const byPair = new Map(existing.map((match) => [`${match.lostItemId}:${match.foundItemId}`, match]));
   const candidateById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
   const affected = /* @__PURE__ */ new Set();
   let active = 0;
   for (const candidate of candidates) {
-    if (candidate.status === "RETURNED") continue;
+    if (["RETURNED", "WITHDRAWN"].includes(candidate.status)) continue;
     const lost = edited.type === "LOST" ? edited : candidate;
     const found = edited.type === "FOUND" ? edited : candidate;
     const result = computeMatch({ ...edited, embedding }, candidate);
-    const key2 = `${lost.id}:${found.id}`;
-    const previous = byPair.get(key2);
-    byPair.delete(key2);
+    const key3 = `${lost.id}:${found.id}`;
+    const previous = byPair.get(key3);
+    byPair.delete(key3);
     if (result.score < PUBLISHED_MATCH_SCORE) {
       if (previous) {
         affected.add(lost.id === edited.id ? found.id : lost.id);
-        await tx.delete(matchDismissals).where(eq4(matchDismissals.matchId, previous.id));
-        await tx.delete(matches).where(eq4(matches.id, previous.id));
+        await tx.delete(matchDismissals).where(eq5(matchDismissals.matchId, previous.id));
+        await tx.delete(matches).where(eq5(matches.id, previous.id));
       }
       continue;
     }
     active++;
     if (previous) {
-      await tx.update(matches).set({ score: result.score, reasonsJson: JSON.stringify(result.reasons) }).where(eq4(matches.id, previous.id));
+      await tx.update(matches).set({ score: result.score, reasonsJson: JSON.stringify(result.reasons) }).where(eq5(matches.id, previous.id));
     } else {
       affected.add(lost.id === edited.id ? found.id : lost.id);
       await tx.insert(matches).values({
@@ -1948,14 +2223,14 @@ async function reconcileMatchesForItem(tx, edited, embedding, now) {
   }
   for (const stale of byPair.values()) {
     affected.add(stale.lostItemId === edited.id ? stale.foundItemId : stale.lostItemId);
-    await tx.delete(matchDismissals).where(eq4(matchDismissals.matchId, stale.id));
-    await tx.delete(matches).where(eq4(matches.id, stale.id));
+    await tx.delete(matchDismissals).where(eq5(matchDismissals.matchId, stale.id));
+    await tx.delete(matches).where(eq5(matches.id, stale.id));
   }
   for (const id of affected) {
     const candidate = candidateById.get(id);
     if (!candidate || candidate.step >= 3) continue;
-    const remaining = await tx.select({ id: matches.id }).from(matches).where(or(eq4(matches.lostItemId, id), eq4(matches.foundItemId, id)));
-    await tx.update(items).set({ step: remaining.length > 0 ? 2 : 1 }).where(eq4(items.id, id));
+    const remaining = await tx.select({ id: matches.id }).from(matches).where(or2(eq5(matches.lostItemId, id), eq5(matches.foundItemId, id)));
+    await tx.update(items).set({ step: remaining.length > 0 ? 2 : 1 }).where(eq5(items.id, id));
   }
   return active;
 }
@@ -1985,9 +2260,212 @@ function disposeOldMedia(old, next) {
 
 // src/routes/items.ts
 init_config();
+
+// src/domain/authorization.ts
+function canonicalKey(parts) {
+  return parts.map((part) => encodeURIComponent(part.trim())).join(":");
+}
+function can(user2, capability, context = {}) {
+  if (!user2) return false;
+  if (user2.role === "staff") return true;
+  if (capability === "report.readPrivate") return Boolean(context.ownerId && context.ownerId === user2.id);
+  return false;
+}
+function requireCapability(user2, capability, context = {}) {
+  if (!can(user2, capability, context)) throw new Error("Forbidden");
+}
+
+// src/services/location.ts
+function privateLocation(item, viewer) {
+  requireCapability(viewer, "report.readPrivate", { ownerId: item.userId });
+  return {
+    id: item.id,
+    zone: item.zone,
+    locationDetail: item.privateLocationDetail || item.locationDetail
+  };
+}
+
+// src/services/watchlists.ts
+import crypto6 from "node:crypto";
+import { and as and4, eq as eq7 } from "drizzle-orm";
+
+// src/services/notification-events.ts
+import crypto5 from "node:crypto";
+import { and as and3, asc as asc2, desc as desc2, eq as eq6, inArray as inArray2 } from "drizzle-orm";
+var NOTIFICATION_EVENT_TYPES = [
+  "MATCH_SUGGESTION",
+  "CLAIM_CREATED",
+  "CLAIM_REVIEWED",
+  "PICKUP_READY",
+  "HANDOVER_COMPLETED",
+  "CUSTODY_UPDATED",
+  "REPORT_REMINDER",
+  "WATCHLIST_MATCH"
+];
+var requiredInApp = /* @__PURE__ */ new Set([
+  "CLAIM_CREATED",
+  "CLAIM_REVIEWED",
+  "PICKUP_READY",
+  "HANDOVER_COMPLETED",
+  "CUSTODY_UPDATED"
+]);
+function defaults() {
+  return Object.fromEntries(NOTIFICATION_EVENT_TYPES.map((type) => [type, { inApp: true, email: false }]));
+}
+async function getNotificationPreferences(executor, userId) {
+  const result = defaults();
+  const rows2 = await executor.select().from(notificationPreferences).where(eq6(notificationPreferences.userId, userId));
+  for (const row of rows2) result[row.eventType] = { inApp: row.inApp, email: row.email };
+  return result;
+}
+async function updateNotificationPreferences(executor, userId, patch) {
+  const current = await getNotificationPreferences(executor, userId);
+  const now = Date.now();
+  for (const type of NOTIFICATION_EVENT_TYPES) {
+    if (!patch[type]) continue;
+    const next = { ...current[type], ...patch[type] };
+    await executor.insert(notificationPreferences).values({ userId, eventType: type, inApp: next.inApp, email: next.email, createdAt: now, updatedAt: now }).onConflictDoUpdate({ target: [notificationPreferences.userId, notificationPreferences.eventType], set: { inApp: next.inApp, email: next.email, updatedAt: now } });
+    current[type] = next;
+  }
+  return current;
+}
+async function emitNotificationEvent(executor, input) {
+  const eventId = `evt-${crypto5.randomUUID()}`;
+  const notificationId = `notif-${crypto5.randomUUID()}`;
+  const preferences = await getNotificationPreferences(executor, input.recipientId);
+  const inserted = await executor.insert(notificationEvents).values({
+    id: eventId,
+    recipientId: input.recipientId,
+    eventType: input.type,
+    aggregateType: input.aggregateType,
+    aggregateId: input.aggregateId,
+    dedupeKey: input.dedupeKey,
+    payloadJson: JSON.stringify(input.payload),
+    notificationId,
+    createdAt: Date.now()
+  }).onConflictDoNothing().returning({ id: notificationEvents.id });
+  if (!inserted.length) return { created: false, eventId, notificationId: null };
+  const shouldInsertInApp = input.requiredInApp ?? (requiredInApp.has(input.type) || preferences[input.type].inApp);
+  if (shouldInsertInApp) {
+    await executor.insert(notifications).values({
+      id: notificationId,
+      userId: input.recipientId,
+      title: input.payload.title,
+      message: input.payload.message,
+      itemId: input.payload.itemId,
+      read: false,
+      createdAt: Date.now()
+    });
+  }
+  return { created: true, eventId, notificationId: shouldInsertInApp ? notificationId : null };
+}
+async function markNotificationsRead(executor, userId, ids) {
+  if (!ids.length) return;
+  await executor.update(notifications).set({ read: true }).where(and3(eq6(notifications.userId, userId), inArray2(notifications.id, ids)));
+}
+
+// src/services/watchlists.ts
+function normalize(value) {
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+}
+function canonicalizeSavedSearch(input) {
+  const type = normalize(input.type).toUpperCase();
+  const sort = normalize(input.sort).toLowerCase();
+  const days = Number(input.timeWindowDays);
+  return {
+    name: normalize(input.name) || "Campus search",
+    q: normalize(input.q).toLowerCase(),
+    type: type === "LOST" || type === "FOUND" ? type : "ALL",
+    category: normalize(input.category),
+    zone: normalize(input.zone),
+    sort: sort === "oldest" ? "oldest" : "newest",
+    timeWindowDays: Number.isInteger(days) && days > 0 && days <= 365 ? days : null
+  };
+}
+function queryHash(query) {
+  return crypto6.createHash("sha256").update(JSON.stringify({ q: query.q, type: query.type, category: query.category, zone: query.zone, sort: query.sort, timeWindowDays: query.timeWindowDays })).digest("hex");
+}
+function matchesSavedSearch(item, query, now = Date.now()) {
+  if (query.type !== "ALL" && item.type !== query.type) return false;
+  if (query.category && item.category !== query.category) return false;
+  if (query.zone && item.zone !== query.zone) return false;
+  if (query.timeWindowDays && item.occurredAt > 0 && item.occurredAt < now - query.timeWindowDays * 864e5) return false;
+  if (!query.q) return true;
+  const haystack = `${item.title} ${item.description} ${item.category} ${item.zone}`.toLowerCase();
+  return query.q.split(/\s+/).every((token) => haystack.includes(token));
+}
+async function createSavedSearch(userId, input) {
+  const query = canonicalizeSavedSearch(input);
+  const hash = queryHash(query);
+  const now = Date.now();
+  const id = `search-${crypto6.randomUUID()}`;
+  const inserted = await db.insert(savedSearches).values({ id, userId, name: query.name, queryJson: JSON.stringify(query), queryHash: hash, active: true, createdAt: now, updatedAt: now }).onConflictDoNothing().returning();
+  return inserted[0] ?? null;
+}
+async function addWatchlistEntry(userId, itemId) {
+  const [item] = await db.select({ id: items.id, title: items.title, userId: items.userId, type: items.type }).from(items).where(eq7(items.id, itemId));
+  if (!item) return { error: "Item not found." };
+  if (item.userId === userId) return { error: "You cannot watch your own report." };
+  const now = Date.now();
+  const id = `watch-${crypto6.randomUUID()}`;
+  const inserted = await db.insert(watchlists).values({ id, userId, itemId, active: true, createdAt: now, updatedAt: now }).onConflictDoNothing().returning();
+  if (!inserted.length) {
+    await db.update(watchlists).set({ active: true, updatedAt: now }).where(and4(eq7(watchlists.userId, userId), eq7(watchlists.itemId, itemId)));
+  }
+  await emitNotificationEvent(db, {
+    recipientId: userId,
+    type: "WATCHLIST_MATCH",
+    aggregateType: "item",
+    aggregateId: item.id,
+    dedupeKey: canonicalKey(["watchlist", userId, item.id, "initial"]),
+    payload: { title: "Report saved to watchlist", message: `You are now watching \u201C${item.title}\u201D. New updates will appear in your inbox.`, itemId: item.id }
+  });
+  return { entry: inserted[0] ?? (await db.select().from(watchlists).where(and4(eq7(watchlists.userId, userId), eq7(watchlists.itemId, itemId))))[0] };
+}
+async function evaluateWatchersForReport(reportId) {
+  const [item] = await db.select({ id: items.id, userId: items.userId, title: items.title, type: items.type, category: items.category, zone: items.zone, description: items.description, occurredAt: items.occurredAt, updatedAt: items.updatedAt, createdAt: items.createdAt }).from(items).where(eq7(items.id, reportId));
+  if (!item) return { notified: 0 };
+  const searches = await db.select().from(savedSearches).where(eq7(savedSearches.active, true));
+  let notified = 0;
+  for (const search of searches) {
+    if (search.userId === item.userId) continue;
+    let query;
+    try {
+      query = JSON.parse(search.queryJson);
+    } catch {
+      continue;
+    }
+    if (!matchesSavedSearch(item, query)) continue;
+    const result = await emitNotificationEvent(db, {
+      recipientId: search.userId,
+      type: "WATCHLIST_MATCH",
+      aggregateType: "saved_search",
+      aggregateId: search.id,
+      dedupeKey: canonicalKey(["saved-search", search.id, item.id, String(item.updatedAt || item.createdAt)]),
+      payload: { title: "Saved search found a report", message: `\u201C${item.title}\u201D matches your saved campus search. Review the public details.`, itemId: item.id }
+    });
+    if (result.created) notified++;
+  }
+  const watches = await db.select().from(watchlists).where(and4(eq7(watchlists.itemId, item.id), eq7(watchlists.active, true)));
+  for (const watch of watches) {
+    if (watch.userId === item.userId) continue;
+    const result = await emitNotificationEvent(db, {
+      recipientId: watch.userId,
+      type: "WATCHLIST_MATCH",
+      aggregateType: "item",
+      aggregateId: item.id,
+      dedupeKey: canonicalKey(["watchlist", watch.userId, item.id, String(item.updatedAt || item.createdAt)]),
+      payload: { title: "Watched report updated", message: `The watched report \u201C${item.title}\u201D has a new update.`, itemId: item.id }
+    });
+    if (result.created) notified++;
+  }
+  return { notified };
+}
+
+// src/routes/items.ts
 var itemRoutes = new Hono2();
 var jpegPrefix = "data:image/jpeg;base64,";
-var { privateImageUrl: _original, ...columns } = getTableColumns(items);
+var { privateImageUrl: _original, privateLocationDetail: _exactLocation, ...columns } = getTableColumns(items);
 var reportColumns = { ...columns, publicImageUrl: sql3`CASE WHEN ${items.publicImageUrl} LIKE 'data:image/jpeg;base64,%' THEN ${jpegPrefix} ELSE ${items.publicImageUrl} END` };
 var CAMPUS_UTC_OFFSET = "+06:00";
 var visualMap = {
@@ -2021,9 +2499,9 @@ function parseCampusDateTime(input) {
 }
 async function readReport(c, previous) {
   const multipart = c.req.header("content-type")?.includes("multipart/form-data");
-  const body = await (multipart ? c.req.parseBody() : c.req.json()).catch(() => null);
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HTTPException3(400, { message: "Invalid report form." });
-  const raw = body.occurredAt === void 0 ? previous?.occurredAt : body.occurredAt;
+  const body2 = await (multipart ? c.req.parseBody() : c.req.json()).catch(() => null);
+  if (!body2 || typeof body2 !== "object" || Array.isArray(body2)) throw new HTTPException3(400, { message: "Invalid report form." });
+  const raw = body2.occurredAt === void 0 ? previous?.occurredAt : body2.occurredAt;
   const occurredAt = raw === void 0 || typeof raw === "string" && !raw.trim() ? 0 : parseCampusDateTime(raw);
   if (occurredAt === null) throw new HTTPException3(400, { message: "Enter a valid occurrence date and time." });
   const parsed = publicFields.safeParse(previous ? {
@@ -2032,19 +2510,21 @@ async function readReport(c, previous) {
     description: previous.description,
     category: previous.category,
     zone: previous.zone,
-    locationDetail: previous.locationDetail,
-    ...body
-  } : body);
-  return { body, multipart, occurredAt, fields: parsed.success ? parsed.data : null };
+    locationDetail: previous.privateLocationDetail || previous.locationDetail,
+    ...body2
+  } : body2);
+  return { body: body2, multipart, occurredAt, fields: parsed.success ? parsed.data : null };
 }
 function publicLocation(item) {
-  return [item.zone.trim(), item.locationDetail.trim()].filter(Boolean).join(" \xB7 ") || "Location not specified";
+  return [item.zone.trim(), item.locationDetail?.trim() || ""].filter(Boolean).join(" \xB7 ") || "Location not specified";
 }
 function publicThumbnail(item) {
   return item.publicImageUrl?.startsWith(jpegPrefix) ? `/api/items/${encodeURIComponent(item.id)}/thumbnail?v=${item.updatedAt}` : item.publicImageUrl;
 }
 function sanitizePublicItem(item, viewerId, viewerRole) {
   const canSeePrivate = Boolean(viewerId && (viewerId === item.userId || viewerRole === "staff"));
+  const exact = canSeePrivate ? (item.locationDetail || item.privateLocationDetail || "").trim() : "";
+  const visibleLocation = canSeePrivate ? { zone: item.zone, locationDetail: exact } : { zone: item.zone };
   return {
     id: item.id,
     userId: item.userId,
@@ -2052,10 +2532,8 @@ function sanitizePublicItem(item, viewerId, viewerRole) {
     type: item.type,
     category: item.category,
     zone: item.zone,
-    locationDetail: item.locationDetail,
-    location: publicLocation(item),
+    location: publicLocation(visibleLocation),
     description: item.description,
-    verifyPrompt: item.verifyPrompt || "Provide a private identifying detail that only the true owner would know.",
     custody: item.custody,
     sensitive: item.sensitive,
     publicImageUrl: publicThumbnail(item),
@@ -2065,20 +2543,36 @@ function sanitizePublicItem(item, viewerId, viewerRole) {
     occurredAt: item.occurredAt,
     createdAt: item.createdAt,
     // Private verification answer is ONLY visible to the poster or campus staff
-    ...canSeePrivate ? { privateVerificationDetail: item.privateVerificationDetail } : {}
+    ...canSeePrivate ? {
+      privateVerificationDetail: item.privateVerificationDetail,
+      ...exact ? { locationDetail: exact } : {}
+    } : {}
   };
+}
+function matchPresentation(lost, found, score) {
+  const distinctive = computeMatch(lost, found).alertEvidence;
+  const plainReasons = [
+    "The public descriptions have details in common.",
+    ...lost.category && lost.category.toLowerCase() === found.category.toLowerCase() ? ["Both reports describe the same kind of item."] : [],
+    ...lost.zone && lost.zone.toLowerCase() === found.zone.toLowerCase() ? ["Both reports are from the same place."] : [],
+    ...lost.occurredAt && found.occurredAt && Math.abs(lost.occurredAt - found.occurredAt) < 1728e5 ? ["The reported times are close together."] : [],
+    ...distinctive ? ["The reports share a distinctive public detail."] : []
+  ];
+  return { distinctive, band: score < PUBLISHED_MATCH_SCORE ? "Weak" : distinctive ? "Strong lead" : "Possible match", plainReasons };
 }
 itemRoutes.get("/", async (c) => {
   const q = (c.req.query("q") || "").trim();
   const type = c.req.query("type") || "ALL";
   const category = c.req.query("category") || "ALL";
   const zone = c.req.query("zone") || "ALL";
-  const user = await getSessionUser(c);
-  const filtered = await db.select(reportColumns).from(items).where(and3(
-    type === "ALL" ? void 0 : eq5(items.type, type),
-    category === "ALL" ? void 0 : eq5(items.category, category),
-    zone === "ALL" ? void 0 : eq5(items.zone, zone)
-  )).orderBy(desc2(items.createdAt));
+  const sort = c.req.query("sort") === "oldest" ? "oldest" : "newest";
+  const user2 = await getSessionUser(c);
+  const filtered = await db.select(reportColumns).from(items).where(and5(
+    ne(items.status, "WITHDRAWN"),
+    type === "ALL" ? void 0 : eq8(items.type, type),
+    category === "ALL" ? void 0 : eq8(items.category, category),
+    zone === "ALL" ? void 0 : eq8(items.zone, zone)
+  )).orderBy(sort === "oldest" ? asc3(items.createdAt) : desc3(items.createdAt));
   if (q) {
     let embedding;
     const queryEmbedding = () => embedding ??= getEmbedding(q);
@@ -2091,13 +2585,13 @@ itemRoutes.get("/", async (c) => {
     const matched = scored.filter((x) => x.searchScore > 0).sort((a, b) => b.searchScore - a.searchScore);
     return c.json({
       items: matched.map((x) => ({
-        ...sanitizePublicItem(x.item, user?.id, user?.role),
+        ...sanitizePublicItem(x.item, user2?.id, user2?.role),
         searchReason: x.searchReason
       }))
     });
   }
   return c.json({
-    items: filtered.map((item) => sanitizePublicItem(item, user?.id, user?.role))
+    items: filtered.map((item) => sanitizePublicItem(item, user2?.id, user2?.role))
   });
 });
 itemRoutes.post("/preview-matches", async (c) => {
@@ -2107,7 +2601,7 @@ itemRoutes.post("/preview-matches", async (c) => {
   const { type, title, description, category, zone, locationDetail } = fields;
   if (type !== "LOST" && type !== "FOUND" || !title && !description) return c.json({ candidates: [] });
   const oppositeType = type === "LOST" ? "FOUND" : "LOST";
-  const candidates = await db.select({ ...matchColumns, publicImageUrl: reportColumns.publicImageUrl, updatedAt: items.updatedAt, sensitive: items.sensitive }).from(items).where(and3(eq5(items.type, oppositeType), ne(items.status, "RETURNED")));
+  const candidates = await db.select({ ...matchColumns, publicImageUrl: reportColumns.publicImageUrl, updatedAt: items.updatedAt, sensitive: items.sensitive }).from(items).where(and5(eq8(items.type, oppositeType), ne(items.status, "RETURNED"), ne(items.status, "WITHDRAWN")));
   const draftEmbedding = candidates.some((i) => i.embeddingJson) ? await getEmbedding(buildItemText(fields)) : null;
   const draftItem = {
     title,
@@ -2129,26 +2623,29 @@ itemRoutes.post("/preview-matches", async (c) => {
     score,
     publicImageUrl: publicThumbnail(candidate),
     sensitive: candidate.sensitive,
-    ...describeMatch(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, reasons)
+    ...describeMatch(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, reasons),
+    ...matchPresentation(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, score)
   }));
   return c.json({ candidates: ranked });
 });
 itemRoutes.get("/matches", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Sign in to view matches." }, 401);
-  const allMatches = await db.select().from(matches).where(gte(matches.score, PUBLISHED_MATCH_SCORE)).orderBy(desc2(matches.score));
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to view matches." }, 401);
+  const allMatches = await db.select().from(matches).where(gte(matches.score, PUBLISHED_MATCH_SCORE)).orderBy(desc3(matches.score));
   const allItems = await db.select(reportColumns).from(items);
   const itemMap = new Map(allItems.map((i) => [i.id, i]));
-  const personalDismissals = await db.select().from(matchDismissals).where(eq5(matchDismissals.userId, user.id));
+  const personalDismissals = await db.select().from(matchDismissals).where(eq8(matchDismissals.userId, user2.id));
   const dismissedIds = new Set(personalDismissals.map((dismissal) => dismissal.matchId));
   const hydrated = allMatches.filter((m) => !dismissedIds.has(m.id)).map((m) => {
     const lost = itemMap.get(m.lostItemId);
     const found = itemMap.get(m.foundItemId);
-    if (!lost || !found || lost.status === "RETURNED" || found.status === "RETURNED") return null;
+    if (!lost || !found || ["RETURNED", "WITHDRAWN"].includes(lost.status) || ["RETURNED", "WITHDRAWN"].includes(found.status)) return null;
+    if (user2.role !== "staff" && lost.userId !== user2.id && found.userId !== user2.id) return null;
     return {
       id: m.id,
       score: m.score,
       ...describeMatch(lost, found, JSON.parse(m.reasonsJson)),
+      ...matchPresentation(lost, found, m.score),
       lostReport: sanitizePublicItem(lost),
       foundCandidate: sanitizePublicItem(found)
     };
@@ -2156,77 +2653,98 @@ itemRoutes.get("/matches", async (c) => {
   return c.json({ matches: hydrated });
 });
 itemRoutes.patch("/matches/:id/dismiss", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Sign in to dismiss a suggestion for your account." }, 401);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to dismiss a suggestion for your account." }, 401);
   const id = c.req.param("id");
-  const body = await c.req.json().catch(() => ({}));
-  const parsed = z2.object({ dismissed: z2.boolean().optional().default(true) }).safeParse(body);
+  const body2 = await c.req.json().catch(() => ({}));
+  const parsed = z2.object({ dismissed: z2.boolean().optional().default(true) }).safeParse(body2);
   if (!parsed.success) return c.json({ error: "Invalid dismissal value." }, 400);
-  const [match] = await db.select().from(matches).where(eq5(matches.id, id));
+  const [match] = await db.select().from(matches).where(eq8(matches.id, id));
   if (!match) return c.json({ error: "Match not found." }, 404);
+  const pair = await db.select({ userId: items.userId }).from(items).where(or3(eq8(items.id, match.lostItemId), eq8(items.id, match.foundItemId)));
+  if (user2.role !== "staff" && !pair.some((item) => item.userId === user2.id)) return c.json({ error: "You can only update possible matches for your own reports." }, 403);
   const dismissed = parsed.data.dismissed;
   if (dismissed) {
-    await db.insert(matchDismissals).values({ matchId: id, userId: user.id }).onConflictDoNothing();
+    await db.insert(matchDismissals).values({ matchId: id, userId: user2.id }).onConflictDoNothing();
   } else {
-    await db.delete(matchDismissals).where(and3(eq5(matchDismissals.matchId, id), eq5(matchDismissals.userId, user.id)));
+    await db.delete(matchDismissals).where(and5(eq8(matchDismissals.matchId, id), eq8(matchDismissals.userId, user2.id)));
   }
   return c.json({ ok: true, id, dismissed });
 });
 itemRoutes.post("/matches/rescore", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Sign in to refresh match scores." }, 401);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to refresh match scores." }, 401);
   const updated = await db.transaction(async (tx) => {
     const allMatches = await tx.select().from(matches);
-    const itemMap = new Map((await tx.select(matchColumns).from(items)).map((item) => [item.id, item]));
+    const itemMap = new Map((await tx.select({ ...matchColumns, userId: items.userId }).from(items)).map((item) => [item.id, item]));
     let count3 = 0;
     for (const match of allMatches) {
       const lost = itemMap.get(match.lostItemId);
       const found = itemMap.get(match.foundItemId);
-      if (!lost || !found || lost.status === "RETURNED" || found.status === "RETURNED") continue;
+      if (!lost || !found || ["RETURNED", "WITHDRAWN"].includes(lost.status) || ["RETURNED", "WITHDRAWN"].includes(found.status)) continue;
+      if (user2.role !== "staff" && lost.userId !== user2.id && found.userId !== user2.id) continue;
       const result = computeMatch(lost, found);
-      await tx.update(matches).set({ score: result.score, reasonsJson: JSON.stringify(result.reasons) }).where(eq5(matches.id, match.id));
+      await tx.update(matches).set({ score: result.score, reasonsJson: JSON.stringify(result.reasons) }).where(eq8(matches.id, match.id));
       count3++;
     }
     return count3;
   });
   return c.json({ ok: true, updated });
 });
+itemRoutes.get("/:id/claim-question", async (c) => {
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to start an ownership claim." }, 401);
+  const [item] = await db.select({ type: items.type, status: items.status, verifyPrompt: items.verifyPrompt }).from(items).where(eq8(items.id, c.req.param("id")));
+  if (!item) return c.json({ error: "This report could not be found." }, 404);
+  if (item.type !== "FOUND" || ["RETURNED", "WITHDRAWN"].includes(item.status)) return c.json({ error: "This report is not accepting ownership claims." }, 409);
+  return c.json({ question: item.verifyPrompt || "What private detail would help the finder recognise your item?" });
+});
 itemRoutes.get("/:id/thumbnail", async (c) => {
-  const [row] = await db.select({ jpeg: items.publicImageUrl }).from(items).where(eq5(items.id, c.req.param("id")));
+  const [row] = await db.select({ jpeg: items.publicImageUrl }).from(items).where(eq8(items.id, c.req.param("id")));
   if (!row?.jpeg?.startsWith(jpegPrefix)) return c.notFound();
   return c.body(Buffer.from(row.jpeg.slice(jpegPrefix.length), "base64"), 200, { "Content-Type": "image/jpeg" });
 });
+itemRoutes.get("/:id/private-location", async (c) => {
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to view the exact location." }, 401);
+  const [item] = await db.select().from(items).where(eq8(items.id, c.req.param("id")));
+  if (!item) return c.json({ error: "Item not found" }, 404);
+  if (!can(user2, "report.readPrivate", { ownerId: item.userId })) {
+    return c.json({ error: "You do not have access to the exact location." }, 403);
+  }
+  return c.json(privateLocation(item, user2));
+});
 itemRoutes.patch("/:id", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Sign in to edit this report." }, 401);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to edit this report." }, 401);
   const id = c.req.param("id");
-  const [item] = await db.select().from(items).where(eq5(items.id, id));
+  const [item] = await db.select().from(items).where(eq8(items.id, id));
   if (!item) return c.json({ error: "Item not found" }, 404);
   const [[claim]] = await Promise.all([
-    db.select({ id: claims.id }).from(claims).where(or2(eq5(claims.itemId, id), eq5(claims.lostItemId, id))).limit(1)
+    db.select({ id: claims.id }).from(claims).where(or3(eq8(claims.itemId, id), eq8(claims.lostItemId, id))).limit(1)
   ]);
-  assertReportEditable(item, user.id, Boolean(claim), config.reportEditWindowHours);
-  const { body, multipart, occurredAt, fields } = await readReport(c, item);
+  assertReportEditable(item, user2.id, Boolean(claim), config.reportEditWindowHours);
+  const { body: body2, multipart, occurredAt, fields } = await readReport(c, item);
   const conflict = "The report revision does not match. Refresh the report and review your changes before saving again.";
-  const revision = body.expectedUpdatedAt;
+  const revision = body2.expectedUpdatedAt;
   if (revision !== void 0 && revision !== item.updatedAt && revision !== String(item.updatedAt)) {
     return c.json({ error: conflict }, 409);
   }
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
   const { title, description, category, zone, locationDetail } = fields;
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
-  if (multipart && body.photo instanceof File && body.photo.size > config.maxPhotoBytes) {
+  if (multipart && body2.photo instanceof File && body2.photo.size > config.maxPhotoBytes) {
     return c.json({ error: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB.` }, 400);
   }
-  const custody = String(body.custody ?? item.custody).toUpperCase() === "DESK" ? "DESK" : "FINDER";
-  const privateVerificationDetail = String(body.privateVerificationDetail ?? item.privateVerificationDetail).trim();
-  const requestedSensitive = (body.sensitive === void 0 ? item.sensitive : multipart ? body.sensitive === "true" : Boolean(body.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
-  const uploaded = multipart && body.photo instanceof File ? body.photo : null;
+  const custody = String(body2.custody ?? item.custody).toUpperCase() === "DESK" ? "DESK" : "FINDER";
+  const privateVerificationDetail = String(body2.privateVerificationDetail ?? item.privateVerificationDetail).trim();
+  const requestedSensitive = (body2.sensitive === void 0 ? item.sensitive : multipart ? body2.sensitive === "true" : Boolean(body2.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
+  const uploaded = multipart && body2.photo instanceof File && body2.photo.size > 0 ? body2.photo : null;
   const sensitive = uploaded ? requestedSensitive : item.sensitive || requestedSensitive;
   const media = await prepareEditMedia(item, uploaded, sensitive);
   let persisted = false;
   try {
-    const embedding = await getEmbedding(buildItemText({ title, description, category, zone, locationDetail }));
+    const embedding = await getEmbedding(buildItemText({ title, description, category, zone }));
     const result = await db.transaction(async (tx) => {
       const now = Date.now();
       const write = await tx.update(items).set({
@@ -2235,6 +2753,7 @@ itemRoutes.patch("/:id", async (c) => {
         category,
         zone,
         locationDetail,
+        privateLocationDetail: locationDetail,
         custody,
         privateVerificationDetail,
         sensitive,
@@ -2243,16 +2762,16 @@ itemRoutes.patch("/:id", async (c) => {
         embeddingJson: embedding ? JSON.stringify(embedding) : null,
         updatedAt: Math.max(now, item.updatedAt + 1),
         ...media
-      }).where(and3(eq5(items.id, id), eq5(items.updatedAt, item.updatedAt)));
+      }).where(and5(eq8(items.id, id), eq8(items.updatedAt, item.updatedAt)));
       if (write.rowsAffected !== 1) throw new HTTPException3(409, { message: conflict });
-      const [afterWrite] = await tx.select().from(items).where(eq5(items.id, id));
-      const [freshClaim] = await tx.select({ id: claims.id }).from(claims).where(or2(eq5(claims.itemId, id), eq5(claims.lostItemId, id))).limit(1);
-      assertReportEditable(afterWrite, user.id, Boolean(freshClaim), config.reportEditWindowHours);
+      const [afterWrite] = await tx.select().from(items).where(eq8(items.id, id));
+      const [freshClaim] = await tx.select({ id: claims.id }).from(claims).where(or3(eq8(claims.itemId, id), eq8(claims.lostItemId, id))).limit(1);
+      assertReportEditable(afterWrite, user2.id, Boolean(freshClaim), config.reportEditWindowHours);
       const matchesUpdated = await reconcileMatchesForItem(tx, afterWrite, embedding, now);
       const step = matchesUpdated > 0 ? 2 : 1;
-      await tx.update(items).set({ step }).where(eq5(items.id, id));
+      await tx.update(items).set({ step }).where(eq8(items.id, id));
       return {
-        item: { ...sanitizePublicItem({ ...afterWrite, step }, user.id, user.role), editedAt: afterWrite.updatedAt },
+        item: { ...sanitizePublicItem({ ...afterWrite, step }, user2.id, user2.role), editedAt: afterWrite.updatedAt },
         matchesUpdated
       };
     });
@@ -2266,52 +2785,53 @@ itemRoutes.patch("/:id", async (c) => {
 });
 itemRoutes.get("/:id", async (c) => {
   const id = c.req.param("id");
-  const user = await getSessionUser(c);
-  const [item] = await db.select(reportColumns).from(items).where(eq5(items.id, id));
+  const user2 = await getSessionUser(c);
+  const [item] = await db.select().from(items).where(eq8(items.id, id));
   if (!item) return c.json({ error: "Item not found" }, 404);
   const [[claim]] = await Promise.all([
-    db.select({ id: claims.id }).from(claims).where(or2(eq5(claims.itemId, id), eq5(claims.lostItemId, id))).limit(1)
+    db.select({ id: claims.id }).from(claims).where(or3(eq8(claims.itemId, id), eq8(claims.lostItemId, id))).limit(1)
   ]);
   return c.json({
     item: {
-      ...sanitizePublicItem(item, user?.id, user?.role),
-      canEdit: isReportEditable(item, user?.id ?? null, Boolean(claim), config.reportEditWindowHours),
+      ...sanitizePublicItem(item, user2?.id, user2?.role),
+      canEdit: isReportEditable(item, user2?.id ?? null, Boolean(claim), config.reportEditWindowHours),
       editDeadline: reportEditDeadline(item.createdAt, config.reportEditWindowHours),
       editedAt: item.updatedAt || null
     }
   });
 });
 itemRoutes.post("/", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Sign in to publish a report." }, 401);
-  const { body, multipart, occurredAt, fields } = await readReport(c);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to publish a report." }, 401);
+  const { body: body2, multipart, occurredAt, fields } = await readReport(c);
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
   const { title, description, category, zone, locationDetail } = fields;
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
   const type = fields.type.toUpperCase() === "FOUND" ? "FOUND" : "LOST";
-  const privateVerificationDetail = String(body.privateVerificationDetail || "").trim();
-  const verifyPrompt = String(body.verifyPrompt || "").trim();
-  const custody = String(body.custody || "").toUpperCase() === "DESK" ? "DESK" : "FINDER";
-  const sensitive = (multipart ? body.sensitive === "true" : Boolean(body.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
-  const photo = multipart && body.photo instanceof File ? body.photo : null;
+  const privateVerificationDetail = String(body2.privateVerificationDetail || "").trim();
+  const verifyPrompt = String(body2.verifyPrompt || "").trim();
+  const custody = String(body2.custody || "").toUpperCase() === "DESK" ? "DESK" : "FINDER";
+  const sensitive = (multipart ? body2.sensitive === "true" : Boolean(body2.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
+  const photo = multipart && body2.photo instanceof File && body2.photo.size > 0 ? body2.photo : null;
   if (type === "FOUND" && !photo?.size) return c.json({ error: "Choose a non-empty photo of the found item before publishing." }, 400);
   if (photo && photo.size > config.maxPhotoBytes) return c.json({ error: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB.` }, 400);
   const processed = photo ? await processUploadedImage(Buffer.from(await photo.arrayBuffer()), sensitive) : null;
   let persisted = false;
   try {
-    const id = `CF-${crypto5.randomUUID()}`;
+    const id = `CF-${crypto7.randomUUID()}`;
     const now = Date.now();
     const embedding = await getEmbedding(
-      buildItemText({ title, description, category, zone, locationDetail })
+      buildItemText({ title, description, category, zone })
     );
     const newItem = {
       id,
-      userId: user.id,
+      userId: user2.id,
       title,
       type,
       category,
       zone,
       locationDetail,
+      privateLocationDetail: locationDetail,
       description: description || "No additional public details provided.",
       privateVerificationDetail,
       verifyPrompt: verifyPrompt || "Provide a private identifying detail that only the true owner would know.",
@@ -2329,8 +2849,17 @@ itemRoutes.post("/", async (c) => {
     };
     const result = await db.transaction(async (tx) => {
       await tx.insert(items).values(newItem);
+      await tx.insert(notifications).values({
+        id: `notif-${crypto7.randomUUID()}`,
+        userId: user2.id,
+        title: "Report published",
+        message: `Your ${type.toLowerCase()} report \u201C${title}\u201D is now available for the community to find.`,
+        itemId: id,
+        read: false,
+        createdAt: now
+      });
       const oppositeType = type === "LOST" ? "FOUND" : "LOST";
-      const candidates = await tx.select(matchColumns).from(items).where(and3(eq5(items.type, oppositeType), ne(items.status, "RETURNED")));
+      const candidates = await tx.select(matchColumns).from(items).where(and5(eq8(items.type, oppositeType), ne(items.status, "RETURNED"), ne(items.status, "WITHDRAWN")));
       const scoreInput = { ...fields, occurredAt, embedding };
       const comparisons = candidates.map((candidate) => ({ candidate, ...computeMatch(scoreInput, candidate) }));
       let bestMatchScore = 0;
@@ -2340,7 +2869,7 @@ itemRoutes.post("/", async (c) => {
         const found = type === "FOUND" ? newItem : candidate;
         bestMatchScore = Math.max(bestMatchScore, score);
         await tx.insert(matches).values({
-          id: `M-${crypto5.randomUUID()}`,
+          id: `M-${crypto7.randomUUID()}`,
           lostItemId: lost.id,
           foundItemId: found.id,
           score,
@@ -2349,21 +2878,21 @@ itemRoutes.post("/", async (c) => {
           createdAt: now
         });
         if (newItem.step < 2) {
-          await tx.update(items).set({ step: 2 }).where(eq5(items.id, newItem.id));
+          await tx.update(items).set({ step: 2 }).where(eq8(items.id, newItem.id));
           newItem.step = 2;
         }
-        if (candidate.step < 2) await tx.update(items).set({ step: 2 }).where(eq5(items.id, candidate.id));
+        if (candidate.step < 2) await tx.update(items).set({ step: 2 }).where(eq8(items.id, candidate.id));
       }
       const top = selectAlertCandidate(comparisons);
-      if (top && top.candidate.status === "OPEN" && top.candidate.userId !== user.id) {
+      if (top && top.candidate.status === "OPEN" && top.candidate.userId !== user2.id) {
         const lost = type === "LOST" ? newItem : top.candidate;
         const found = type === "FOUND" ? newItem : top.candidate;
-        const [lostOwner] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq5(users.id, lost.userId));
+        const [lostOwner] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq8(users.id, lost.userId));
         if (lostOwner) {
-          const label = `Match score: ${top.score}/100`;
+          const label = "Possible match";
           const message = `Your lost report "${lost.title}" is similar to "${found.title}". This ranking is not proof of ownership. Review it: ${config.appUrl}/#matches`;
           await tx.insert(notifications).values({
-            id: `notif-${crypto5.randomUUID()}`,
+            id: `notif-${crypto7.randomUUID()}`,
             userId: lostOwner.id,
             title: label,
             message,
@@ -2377,10 +2906,11 @@ itemRoutes.post("/", async (c) => {
       return { bestMatchScore, alert: null };
     });
     persisted = true;
+    await evaluateWatchersForReport(id);
     if (result.alert) await sendAlertEmail(result.alert.email, result.alert.title, result.alert.message);
     return c.json(
       {
-        item: sanitizePublicItem(newItem, user.id, user.role),
+        item: sanitizePublicItem(newItem, user2.id, user2.role),
         matchesCreated: result.bestMatchScore >= PUBLISHED_MATCH_SCORE,
         bestMatchScore: result.bestMatchScore
       },
@@ -2393,8 +2923,8 @@ itemRoutes.post("/", async (c) => {
 });
 
 // src/routes/claims.ts
-import crypto6 from "node:crypto";
-import { and as and4, desc as desc3, eq as eq6, inArray as inArray2, or as or3 } from "drizzle-orm";
+import crypto8 from "node:crypto";
+import { and as and6, desc as desc4, eq as eq9, inArray as inArray3, or as or4 } from "drizzle-orm";
 import { Hono as Hono3 } from "hono";
 import { HTTPException as HTTPException4 } from "hono/http-exception";
 import { z as z3 } from "zod";
@@ -2422,59 +2952,59 @@ async function updateReportState(tx, itemIds) {
   if (!ids.length) return;
   const reports = await tx.select({ id: items.id, status: items.status }).from(items);
   const reportMap = new Map(reports.map((item) => [item.id, item]));
-  const activeClaims = await tx.select().from(claims).where(and4(
-    inArray2(claims.status, ["PENDING", "APPROVED"]),
-    or3(inArray2(claims.itemId, ids), inArray2(claims.lostItemId, ids))
+  const activeClaims = await tx.select().from(claims).where(and6(
+    inArray3(claims.status, ["PENDING", "APPROVED"]),
+    or4(inArray3(claims.itemId, ids), inArray3(claims.lostItemId, ids))
   ));
-  const linkedMatches = await tx.select().from(matches).where(or3(inArray2(matches.lostItemId, ids), inArray2(matches.foundItemId, ids)));
+  const linkedMatches = await tx.select().from(matches).where(or4(inArray3(matches.lostItemId, ids), inArray3(matches.foundItemId, ids)));
   for (const id of ids) {
-    if (!reportMap.has(id) || reportMap.get(id).status === "RETURNED") continue;
+    if (!reportMap.has(id) || ["RETURNED", "WITHDRAWN"].includes(reportMap.get(id).status)) continue;
     const claimed = activeClaims.some((claim) => claim.itemId === id || claim.lostItemId === id);
     const matched = linkedMatches.some(
       (match) => (match.lostItemId === id || match.foundItemId === id) && reportMap.get(match.lostItemId)?.status !== "RETURNED" && reportMap.get(match.foundItemId)?.status !== "RETURNED"
     );
-    await tx.update(items).set({ status: claimed ? "CLAIMED" : "OPEN", step: claimed ? 3 : matched ? 2 : 1 }).where(eq6(items.id, id));
+    await tx.update(items).set({ status: claimed ? "CLAIMED" : "OPEN", step: claimed ? 3 : matched ? 2 : 1 }).where(eq9(items.id, id));
   }
 }
 claimRoutes.post("/", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Please sign in to submit an ownership claim." }, 401);
-  const body = await c.req.json().catch(() => null);
-  const parsed = createClaimSchema.safeParse(body);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Please sign in to submit an ownership claim." }, 401);
+  const body2 = await c.req.json().catch(() => null);
+  const parsed = createClaimSchema.safeParse(body2);
   if (!parsed.success) return c.json({ error: "Select your LOST report and provide a clear ownership proof." }, 400);
   const result = await db.transaction(async (tx) => {
-    const [item] = await tx.select().from(items).where(eq6(items.id, parsed.data.itemId));
+    const [item] = await tx.select().from(items).where(eq9(items.id, parsed.data.itemId));
     if (!item) throw new HTTPException4(404, { message: "Item not found." });
     if (item.type !== "FOUND") throw new HTTPException4(400, { message: "Ownership claims must target a FOUND report." });
-    if (item.userId === user.id) throw new HTTPException4(400, { message: "You cannot submit a claim on your own report." });
-    if (item.status === "RETURNED") throw new HTTPException4(409, { message: "This item has already been returned." });
-    const [lost] = await tx.select().from(items).where(eq6(items.id, parsed.data.lostItemId));
+    if (item.userId === user2.id) throw new HTTPException4(400, { message: "You cannot submit a claim on your own report." });
+    if (["RETURNED", "WITHDRAWN"].includes(item.status)) throw new HTTPException4(409, { message: "This item has already been returned." });
+    const [lost] = await tx.select().from(items).where(eq9(items.id, parsed.data.lostItemId));
     if (!lost || lost.type !== "LOST") throw new HTTPException4(400, { message: "Select a valid LOST report." });
-    if (lost.userId !== user.id) throw new HTTPException4(403, { message: "The LOST report must belong to you." });
-    if (lost.status === "RETURNED") throw new HTTPException4(409, { message: "Your LOST report is already resolved." });
-    const winners = await tx.select().from(claims).where(and4(
-      inArray2(claims.status, ["APPROVED", "COMPLETED"]),
-      or3(eq6(claims.itemId, item.id), eq6(claims.lostItemId, lost.id))
+    if (lost.userId !== user2.id) throw new HTTPException4(403, { message: "The LOST report must belong to you." });
+    if (["RETURNED", "WITHDRAWN"].includes(lost.status)) throw new HTTPException4(409, { message: "Your LOST report is already resolved." });
+    const winners = await tx.select().from(claims).where(and6(
+      inArray3(claims.status, ["APPROVED", "COMPLETED"]),
+      or4(eq9(claims.itemId, item.id), eq9(claims.lostItemId, lost.id))
     ));
     if (winners.length) throw new HTTPException4(409, { message: "One of these reports already has an approved ownership claim." });
-    const duplicate = await tx.select().from(claims).where(and4(eq6(claims.itemId, item.id), eq6(claims.claimantId, user.id), inArray2(claims.status, ["PENDING", "APPROVED"])));
+    const duplicate = await tx.select().from(claims).where(and6(eq9(claims.itemId, item.id), eq9(claims.claimantId, user2.id), inArray3(claims.status, ["PENDING", "APPROVED"])));
     if (duplicate.length) throw new HTTPException4(409, { message: "You already have an active claim for this item." });
     const now = Date.now();
-    const claimId = `CLM-${crypto6.randomUUID()}`;
+    const claimId = `CLM-${crypto8.randomUUID()}`;
     await tx.insert(claims).values({
       id: claimId,
       itemId: item.id,
       lostItemId: lost.id,
-      claimantId: user.id,
+      claimantId: user2.id,
       proofText: parsed.data.proofText,
       status: "PENDING",
       createdAt: now,
       updatedAt: now
     });
-    await tx.update(items).set({ step: 3, status: "CLAIMED" }).where(inArray2(items.id, [item.id, lost.id]));
-    const [poster] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq6(users.id, item.userId));
+    await tx.update(items).set({ step: 3, status: "CLAIMED" }).where(inArray3(items.id, [item.id, lost.id]));
+    const [poster] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq9(users.id, item.userId));
     if (poster) await tx.insert(notifications).values({
-      id: `notif-${crypto6.randomUUID()}`,
+      id: `notif-${crypto8.randomUUID()}`,
       userId: poster.id,
       title: "New Ownership Verification Claim",
       message: "Ownership proof was submitted for your report. Review it in My Activity.",
@@ -2494,8 +3024,8 @@ claimRoutes.post("/", async (c) => {
   return c.json({ ok: true, claimId: result.claimId }, 201);
 });
 claimRoutes.get("/my-activity", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
   const allItems = await db.select({
     id: items.id,
     userId: items.userId,
@@ -2504,30 +3034,29 @@ claimRoutes.get("/my-activity", async (c) => {
     status: items.status,
     step: items.step,
     zone: items.zone,
-    locationDetail: items.locationDetail,
     category: items.category,
     custody: items.custody,
     privateVerificationDetail: items.privateVerificationDetail,
     createdAt: items.createdAt
-  }).from(items).orderBy(desc3(items.createdAt));
-  const allClaims = await db.select().from(claims).orderBy(desc3(claims.createdAt));
+  }).from(items).orderBy(desc4(items.createdAt));
+  const allClaims = await db.select().from(claims).orderBy(desc4(claims.createdAt));
   const allUsers = await db.select({ id: users.id, name: users.name, email: users.email, studentId: users.studentId }).from(users);
   const itemMap = new Map(allItems.map((i) => [i.id, i]));
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
-  const myReports = allItems.filter((i) => i.userId === user.id || user.role === "staff").map((i) => ({
+  const myReports = allItems.filter((i) => i.userId === user2.id || user2.role === "staff").map((i) => ({
     id: i.id,
     title: i.title,
     type: i.type,
     category: i.category,
     zone: i.zone,
-    location: [i.zone, i.locationDetail].filter(Boolean).join(" \xB7 ") || "Location not specified",
+    location: i.zone || "Location not specified",
     custody: i.custody,
     step: i.step,
     status: i.status,
     privateVerificationDetail: i.privateVerificationDetail,
     createdAt: i.createdAt
   }));
-  const outgoingClaims = allClaims.filter((cl) => cl.claimantId === user.id).map((cl) => {
+  const outgoingClaims = allClaims.filter((cl) => cl.claimantId === user2.id).map((cl) => {
     const item = itemMap.get(cl.itemId);
     const poster = item ? userMap.get(item.userId) : null;
     const expired = !cl.handoverCodeExpiresAt || cl.handoverCodeExpiresAt <= Date.now();
@@ -2556,7 +3085,7 @@ claimRoutes.get("/my-activity", async (c) => {
   const incomingClaims = allClaims.filter((cl) => {
     const item = itemMap.get(cl.itemId);
     if (!item) return false;
-    return item.userId === user.id || user.role === "staff";
+    return item.userId === user2.id || user2.role === "staff";
   }).map((cl) => {
     const item = itemMap.get(cl.itemId);
     const claimant = userMap.get(cl.claimantId);
@@ -2567,7 +3096,7 @@ claimRoutes.get("/my-activity", async (c) => {
       lostItemId: cl.lostItemId,
       lostItemTitle: cl.lostItemId ? itemMap.get(cl.lostItemId)?.title : null,
       claimantId: cl.claimantId,
-      eligibleLostReports: cl.lostItemId ? [] : allItems.filter((report) => report.type === "LOST" && report.userId === cl.claimantId && report.status !== "RETURNED").map((report) => ({ id: report.id, title: report.title })),
+      eligibleLostReports: cl.lostItemId ? [] : allItems.filter((report) => report.type === "LOST" && report.userId === cl.claimantId && !["RETURNED", "WITHDRAWN"].includes(report.status)).map((report) => ({ id: report.id, title: report.title })),
       itemTitle: item.title,
       itemType: item.type,
       privateVerificationDetail: item.privateVerificationDetail || "(None provided)",
@@ -2587,18 +3116,18 @@ claimRoutes.get("/my-activity", async (c) => {
   return c.json({ myReports, outgoingClaims, incomingClaims });
 });
 claimRoutes.patch("/:id/review", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
   const id = c.req.param("id");
-  const body = await c.req.json().catch(() => null);
-  const parsed = reviewClaimSchema.safeParse(body);
+  const body2 = await c.req.json().catch(() => null);
+  const parsed = reviewClaimSchema.safeParse(body2);
   if (!parsed.success) return c.json({ error: "Invalid review decision." }, 400);
   const result = await db.transaction(async (tx) => {
-    const [claim] = await tx.select().from(claims).where(eq6(claims.id, id));
+    const [claim] = await tx.select().from(claims).where(eq9(claims.id, id));
     if (!claim) throw new HTTPException4(404, { message: "Claim not found." });
-    const [item] = await tx.select().from(items).where(eq6(items.id, claim.itemId));
+    const [item] = await tx.select().from(items).where(eq9(items.id, claim.itemId));
     if (!item) throw new HTTPException4(404, { message: "Item not found." });
-    if (item.userId !== user.id && user.role !== "staff") throw new HTTPException4(403, { message: "Only the reporter or campus desk can review this claim." });
+    if (item.userId !== user2.id && user2.role !== "staff") throw new HTTPException4(403, { message: "Only the reporter or campus desk can review this claim." });
     if (claim.status === "COMPLETED" || item.status === "RETURNED") throw new HTTPException4(409, { message: "This handover is already completed." });
     if (claim.status === "REJECTED") {
       if (parsed.data.decision === "REJECTED") return { status: claim.status };
@@ -2612,14 +3141,14 @@ claimRoutes.patch("/:id/review", async (c) => {
       lostItemId ||= parsed.data.lostItemId || null;
       if (!lostItemId) throw new HTTPException4(400, { message: "Select the corresponding claimant-owned LOST report before approval." });
       if (claim.lostItemId && parsed.data.lostItemId && claim.lostItemId !== parsed.data.lostItemId) throw new HTTPException4(400, { message: "An existing report association cannot be changed." });
-      const [lost] = await tx.select().from(items).where(eq6(items.id, lostItemId));
+      const [lost] = await tx.select().from(items).where(eq9(items.id, lostItemId));
       if (!lost || lost.type !== "LOST" || lost.userId !== claim.claimantId || item.type !== "FOUND") throw new HTTPException4(400, { message: "The LOST and FOUND association is invalid." });
-      if (lost.status === "RETURNED") throw new HTTPException4(409, { message: "The LOST report has already been resolved." });
-      const winners = await tx.select().from(claims).where(and4(inArray2(claims.status, ["APPROVED", "COMPLETED"]), or3(eq6(claims.itemId, item.id), eq6(claims.lostItemId, lostItemId))));
+      if (["RETURNED", "WITHDRAWN"].includes(lost.status)) throw new HTTPException4(409, { message: "The LOST report has already been resolved." });
+      const winners = await tx.select().from(claims).where(and6(inArray3(claims.status, ["APPROVED", "COMPLETED"]), or4(eq9(claims.itemId, item.id), eq9(claims.lostItemId, lostItemId))));
       if (winners.some((winner) => winner.id !== id)) throw new HTTPException4(409, { message: "Another claim is already approved for one of these reports." });
       if (claim.status === "APPROVED" && !parsed.data.reissue) {
         if (!claim.lostItemId) {
-          await tx.update(claims).set({ lostItemId }).where(eq6(claims.id, id));
+          await tx.update(claims).set({ lostItemId }).where(eq9(claims.id, id));
           await updateReportState(tx, [item.id, lostItemId]);
         }
         return { status: claim.status };
@@ -2635,11 +3164,11 @@ claimRoutes.patch("/:id/review", async (c) => {
       handoverAttempts: 0,
       reviewerNote: parsed.data.reviewerNote,
       updatedAt: now
-    }).where(eq6(claims.id, id));
+    }).where(eq9(claims.id, id));
     await updateReportState(tx, [item.id, lostItemId]);
-    const [claimant] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq6(users.id, claim.claimantId));
+    const [claimant] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq9(users.id, claim.claimantId));
     if (claimant) await tx.insert(notifications).values({
-      id: `notif-${crypto6.randomUUID()}`,
+      id: `notif-${crypto8.randomUUID()}`,
       userId: claimant.id,
       title: storedCode ? parsed.data.reissue ? "Pickup Code Renewed" : "Ownership Approved - Handover Code Ready" : "Verification Claim Rejected",
       message: storedCode ? "Your claim was approved. View your pickup code in My Activity." : "Your claim was not approved. View the review in My Activity.",
@@ -2657,33 +3186,33 @@ claimRoutes.patch("/:id/review", async (c) => {
   return c.json({ ok: true, status: result.status });
 });
 claimRoutes.post("/:id/complete-handover", async (c) => {
-  const user = await getSessionUser(c);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
   const id = c.req.param("id");
-  const body = await c.req.json().catch(() => null);
-  const parsed = handoverSchema.safeParse(body);
+  const body2 = await c.req.json().catch(() => null);
+  const parsed = handoverSchema.safeParse(body2);
   if (!parsed.success) return c.json({ error: "Enter the 6-digit handover code." }, 400);
   const result = await db.transaction(async (tx) => {
-    const [claim] = await tx.select().from(claims).where(eq6(claims.id, id));
+    const [claim] = await tx.select().from(claims).where(eq9(claims.id, id));
     if (!claim) throw new HTTPException4(404, { message: "Claim not found." });
-    const [item] = await tx.select().from(items).where(eq6(items.id, claim.itemId));
+    const [item] = await tx.select().from(items).where(eq9(items.id, claim.itemId));
     if (!item) throw new HTTPException4(404, { message: "Item not found." });
-    if (item.userId !== user.id && user.role !== "staff") throw new HTTPException4(403, { message: "Only the finder or campus desk can complete handover." });
+    if (item.userId !== user2.id && user2.role !== "staff") throw new HTTPException4(403, { message: "Only the finder or campus desk can complete handover." });
     if (claim.status === "COMPLETED") return { ok: true };
     if (claim.status !== "APPROVED") throw new HTTPException4(409, { message: "This claim is not approved for pickup." });
     const now = Date.now();
     if (!claim.handoverCodeExpiresAt || claim.handoverCodeExpiresAt <= now) return { ok: false, status: 400, error: "The handover code has expired. Renew it before pickup." };
     if (claim.handoverAttempts >= MAX_CODE_ATTEMPTS) return { ok: false, status: 429, error: "The handover code is locked after five incorrect attempts. Renew it before pickup." };
     if (!matchesPickupCode(id, claim.handoverCode, parsed.data.handoverCode)) {
-      await tx.update(claims).set({ handoverAttempts: claim.handoverAttempts + 1, updatedAt: now }).where(eq6(claims.id, id));
+      await tx.update(claims).set({ handoverAttempts: claim.handoverAttempts + 1, updatedAt: now }).where(eq9(claims.id, id));
       return { ok: false, status: 400, error: "Invalid handover code." };
     }
-    const [lost] = claim.lostItemId ? await tx.select().from(items).where(eq6(items.id, claim.lostItemId)) : [];
+    const [lost] = claim.lostItemId ? await tx.select().from(items).where(eq9(items.id, claim.lostItemId)) : [];
     if (!lost || lost.type !== "LOST" || lost.userId !== claim.claimantId || item.type !== "FOUND") throw new HTTPException4(409, { message: "Link the corresponding claimant-owned LOST report before handover." });
     if (item.status === "RETURNED" || lost.status === "RETURNED") throw new HTTPException4(409, { message: "One of these reports is already resolved." });
-    const competing = await tx.select().from(claims).where(and4(eq6(claims.status, "PENDING"), or3(eq6(claims.itemId, item.id), eq6(claims.lostItemId, lost.id))));
-    await tx.update(claims).set({ status: "COMPLETED", handoverCode: null, handoverCodeExpiresAt: null, updatedAt: now }).where(eq6(claims.id, id));
-    await tx.update(items).set({ step: 4, status: "RETURNED" }).where(inArray2(items.id, [item.id, lost.id]));
+    const competing = await tx.select().from(claims).where(and6(eq9(claims.status, "PENDING"), or4(eq9(claims.itemId, item.id), eq9(claims.lostItemId, lost.id))));
+    await tx.update(claims).set({ status: "COMPLETED", handoverCode: null, handoverCodeExpiresAt: null, updatedAt: now }).where(eq9(claims.id, id));
+    await tx.update(items).set({ step: 4, status: "RETURNED" }).where(inArray3(items.id, [item.id, lost.id]));
     if (competing.length) {
       await tx.update(claims).set({
         status: "REJECTED",
@@ -2691,10 +3220,10 @@ claimRoutes.post("/:id/complete-handover", async (c) => {
         handoverCodeExpiresAt: null,
         reviewerNote: "Another ownership claim completed the handover.",
         updatedAt: now
-      }).where(inArray2(claims.id, competing.map((other) => other.id)));
+      }).where(inArray3(claims.id, competing.map((other) => other.id)));
       await updateReportState(tx, competing.flatMap((other) => [other.itemId, other.lostItemId]));
       await tx.insert(notifications).values(competing.map((other) => ({
-        id: `notif-${crypto6.randomUUID()}`,
+        id: `notif-${crypto8.randomUUID()}`,
         userId: other.claimantId,
         title: "Verification Claim Rejected",
         message: "An associated item was returned through another ownership claim.",
@@ -2704,7 +3233,7 @@ claimRoutes.post("/:id/complete-handover", async (c) => {
       })));
     }
     await tx.insert(notifications).values([.../* @__PURE__ */ new Set([claim.claimantId, item.userId])].map((userId) => ({
-      id: `notif-${crypto6.randomUUID()}`,
+      id: `notif-${crypto8.randomUUID()}`,
       userId,
       title: "Handover Completed",
       message: "The item was returned. Both associated reports are now resolved.",
@@ -2718,10 +3247,1308 @@ claimRoutes.post("/:id/complete-handover", async (c) => {
   return c.json({ ok: true, status: "RETURNED" });
 });
 
+// src/routes/notifications.ts
+import { Hono as Hono4 } from "hono";
+import { z as z4 } from "zod";
+var notificationRoutes = new Hono4();
+notificationRoutes.get("/", async (c) => {
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
+  return c.json({ notifications: await publicNotifications(user2.id) });
+});
+notificationRoutes.post("/read", async (c) => {
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
+  const parsed = z4.object({ ids: z4.array(z4.string().min(1).max(160)).min(1).max(50) }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "Select the displayed notifications to mark as read." }, 400);
+  await markNotificationsRead(db, user2.id, parsed.data.ids);
+  return c.json({ ok: true });
+});
+notificationRoutes.get("/preferences", async (c) => {
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
+  return c.json({ eventTypes: NOTIFICATION_EVENT_TYPES, preferences: await getNotificationPreferences(db, user2.id) });
+});
+notificationRoutes.patch("/preferences", async (c) => {
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Unauthorized" }, 401);
+  const input = await c.req.json().catch(() => null);
+  const parsed = z4.record(z4.enum(NOTIFICATION_EVENT_TYPES), z4.object({ inApp: z4.boolean().optional(), email: z4.boolean().optional() })).safeParse(input);
+  if (!parsed.success) return c.json({ error: "Invalid notification preferences." }, 400);
+  return c.json({ preferences: await updateNotificationPreferences(db, user2.id, parsed.data) });
+});
+
+// src/routes/watchlists.ts
+import { and as and7, desc as desc5, eq as eq10 } from "drizzle-orm";
+import { Hono as Hono5 } from "hono";
+import { z as z5 } from "zod";
+var watchlistRoutes = new Hono5();
+var searchInput = z5.object({ name: z5.string().trim().max(80).optional(), q: z5.string().max(120).optional(), type: z5.enum(["ALL", "LOST", "FOUND"]).optional(), category: z5.string().max(80).optional(), zone: z5.string().max(120).optional(), sort: z5.enum(["newest", "oldest"]).optional(), timeWindowDays: z5.number().int().positive().max(365).nullable().optional() });
+async function user(c) {
+  return getSessionUser(c);
+}
+watchlistRoutes.get("/", async (c) => {
+  const current = await user(c);
+  if (!current) return c.json({ error: "Unauthorized" }, 401);
+  const searches = await db.select().from(savedSearches).where(eq10(savedSearches.userId, current.id)).orderBy(desc5(savedSearches.updatedAt));
+  const watched = await db.select({ id: watchlists.id, itemId: watchlists.itemId, active: watchlists.active, updatedAt: watchlists.updatedAt, title: items.title, type: items.type, zone: items.zone }).from(watchlists).innerJoin(items, eq10(items.id, watchlists.itemId)).where(eq10(watchlists.userId, current.id)).orderBy(desc5(watchlists.updatedAt));
+  return c.json({ searches, watchlists: watched });
+});
+watchlistRoutes.post("/searches", async (c) => {
+  const current = await user(c);
+  if (!current) return c.json({ error: "Unauthorized" }, 401);
+  const parsed = searchInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "Invalid saved search." }, 400);
+  const created = await createSavedSearch(current.id, parsed.data);
+  if (!created) return c.json({ error: "An equivalent saved search already exists." }, 409);
+  return c.json({ search: created }, 201);
+});
+watchlistRoutes.patch("/searches/:id", async (c) => {
+  const current = await user(c);
+  if (!current) return c.json({ error: "Unauthorized" }, 401);
+  const parsed = z5.object({ active: z5.boolean().optional(), name: z5.string().trim().min(1).max(80).optional() }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "Invalid saved search update." }, 400);
+  const [row] = await db.update(savedSearches).set({ ...parsed.data, updatedAt: Date.now() }).where(and7(eq10(savedSearches.id, c.req.param("id")), eq10(savedSearches.userId, current.id))).returning();
+  return row ? c.json({ search: row }) : c.json({ error: "Saved search not found." }, 404);
+});
+watchlistRoutes.delete("/searches/:id", async (c) => {
+  const current = await user(c);
+  if (!current) return c.json({ error: "Unauthorized" }, 401);
+  await db.delete(savedSearches).where(and7(eq10(savedSearches.id, c.req.param("id")), eq10(savedSearches.userId, current.id)));
+  return c.json({ ok: true });
+});
+watchlistRoutes.post("/items/:itemId", async (c) => {
+  const current = await user(c);
+  if (!current) return c.json({ error: "Unauthorized" }, 401);
+  const result = await addWatchlistEntry(current.id, c.req.param("itemId"));
+  if ("error" in result) return c.json({ error: result.error }, result.error === "Item not found." ? 404 : 400);
+  return c.json({ watchlist: result.entry }, 201);
+});
+watchlistRoutes.patch("/items/:itemId", async (c) => {
+  const current = await user(c);
+  if (!current) return c.json({ error: "Unauthorized" }, 401);
+  const parsed = z5.object({ active: z5.boolean() }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "Invalid watchlist update." }, 400);
+  const [row] = await db.update(watchlists).set({ active: parsed.data.active, updatedAt: Date.now() }).where(and7(eq10(watchlists.itemId, c.req.param("itemId")), eq10(watchlists.userId, current.id))).returning();
+  return row ? c.json({ watchlist: row }) : c.json({ error: "Watchlist entry not found." }, 404);
+});
+watchlistRoutes.delete("/items/:itemId", async (c) => {
+  const current = await user(c);
+  if (!current) return c.json({ error: "Unauthorized" }, 401);
+  await db.delete(watchlists).where(and7(eq10(watchlists.itemId, c.req.param("itemId")), eq10(watchlists.userId, current.id)));
+  return c.json({ ok: true });
+});
+
+// src/routes/ui.ts
+import { desc as desc6, eq as eq12, gte as gte2 } from "drizzle-orm";
+import { Hono as Hono7 } from "hono";
+
+// src/network/places.ts
+var places = [
+  { id: "metro-farmgate", name: "Farmgate Metro Station", category: "Metro", area: "Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.758, lng: 90.39, parent: "dhaka", x: 130, y: 200 },
+  { id: "metro-agargaon", name: "Agargaon Metro Station", category: "Metro", area: "Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.779, lng: 90.38, parent: "dhaka", x: 110, y: 100 },
+  { id: "metro-uttara-center", name: "Uttara Center Metro Area", category: "Metro", area: "Uttara, Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.875, lng: 90.398, parent: "dhaka", x: 90, y: 40 },
+  { id: "diu", name: "Daffodil International University \xB7 Permanent Campus", category: "Campus", area: "Daffodil Smart City, Birulia, Savar", mode: "Community", partnership: "Community-listed location", scene: "campus", parent: "dhaka", x: 50, y: 45 },
+  { id: "bashundhara", name: "Bashundhara City", category: "Mall", area: "Panthapath", mode: "Community", partnership: "Community-listed location", scene: "venue", lat: 23.751, lng: 90.39, parent: "dhaka", x: 240, y: 220 },
+  { id: "hospital", name: "Dhaka Medical College Hospital", category: "Hospital", area: "Bakshibazar", mode: "Community", partnership: "Community-listed location", scene: "venue", lat: 23.726, lng: 90.397, parent: "dhaka", x: 240, y: 300 }
+];
+function locationRelevance(a, b) {
+  if (!a || !b)
+    return 0;
+  if (a === b)
+    return 1;
+  const ancestry = (id) => {
+    const result = [];
+    for (let i = 0; id && i < 5; i++) {
+      result.push(id);
+      id = places.find((p) => p.id === id)?.parent || "";
+    }
+    return result;
+  };
+  const x = ancestry(a), y = ancestry(b);
+  if (x.includes(b) || y.includes(a))
+    return 0.75;
+  return x.some((id) => y.includes(id)) ? 0.25 : 0;
+}
+
+// src/network/zones.ts
+import { HTTPException as HTTPException5 } from "hono/http-exception";
+var metroZones = [
+  { id: "entrance-north", name: "North entrance", type: "entrance", level: 0, x: -24, z: -10, width: 8, depth: 6 },
+  { id: "entrance-south", name: "South entrance", type: "entrance", level: 0, x: 24, z: 10, width: 8, depth: 6 },
+  { id: "ticketing", name: "Ticketing", type: "ticketing", level: 0, x: -12, z: 0, width: 10, depth: 8 },
+  { id: "gates", name: "Fare gates", type: "gates", level: 0, x: 0, z: 0, width: 6, depth: 10 },
+  { id: "concourse", name: "Concourse", type: "concourse", level: 0, x: 10, z: 0, width: 14, depth: 14 },
+  { id: "stairs-lifts", name: "Stairs and lifts", type: "access", level: 0, x: 18, z: -8, width: 5, depth: 5 },
+  { id: "platform-1", name: "Platform 1", type: "platform", level: 1, x: 0, z: -4, width: 40, depth: 5 },
+  { id: "platform-2", name: "Platform 2", type: "platform", level: 1, x: 0, z: 4, width: 40, depth: 5 }
+];
+var venueZonesByPlace = {
+  bashundhara: [
+    { id: "public-entry", name: "Public entrances", type: "entrance", level: 0, x: -14, z: 9, width: 8, depth: 6 },
+    { id: "shopping-floors", name: "Shopping floors", type: "building", level: 0, x: 0, z: 0, width: 28, depth: 20 },
+    { id: "information-desk", name: "Information desks", type: "service", level: 0, x: 13, z: -5, width: 7, depth: 5 },
+    { id: "public-pickup", name: "Public pickup area", type: "pickup", level: 0, x: 14, z: 10, width: 8, depth: 6 },
+    { id: "outside-walkway", name: "Outside walkway", type: "outdoor", level: 0, x: -13, z: -10, width: 12, depth: 5 }
+  ],
+  hospital: [
+    { id: "public-entry", name: "Public entrances", type: "entrance", level: 0, x: -14, z: 9, width: 8, depth: 6 },
+    { id: "outpatient-area", name: "Outpatient public area", type: "building", level: 0, x: 0, z: 0, width: 28, depth: 20 },
+    { id: "information-desk", name: "Information desk", type: "service", level: 0, x: 13, z: -5, width: 7, depth: 5 },
+    { id: "public-pickup", name: "Public pickup area", type: "pickup", level: 0, x: 14, z: 10, width: 8, depth: 6 },
+    { id: "outside-walkway", name: "Outside walkway", type: "outdoor", level: 0, x: -13, z: -10, width: 12, depth: 5 }
+  ]
+};
+function zonesForPlace(placeId) {
+  if (placeId === "diu") return diuZones;
+  if (placeId.startsWith("metro-")) return metroZones;
+  return venueZonesByPlace[placeId] ?? [];
+}
+var knowledgeTowerPoint = { latitude: 23.8768, longitude: 90.31998 };
+function mappedDiuPoint(latitude, longitude) {
+  const latitudeScale = 111320;
+  const longitudeScale = latitudeScale * Math.cos(knowledgeTowerPoint.latitude * Math.PI / 180);
+  const unitsPerMetre = 0.1;
+  return {
+    x: -12 + (longitude - knowledgeTowerPoint.longitude) * longitudeScale * unitsPerMetre,
+    z: -(latitude - knowledgeTowerPoint.latitude) * latitudeScale * unitsPerMetre
+  };
+}
+var diuZones = [
+  { id: "diu-campus-grounds", name: "DIU Permanent Campus", type: "campus", level: 0, x: 0, z: 0, width: 60, depth: 48, spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Illustrative extent only; no site boundary is established. Schematic scene units, not GPS coordinates." },
+  { id: "ab4-knowledge-tower", name: "Knowledge Tower / AB-4", type: "academic-building", level: 0, x: -12, z: 0, width: 10, depth: 8, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024 aerial; OSM feature way 587826212 mapped point https://mapcarta.com/W587826212", spatial_basis: "Western side of the central academic area; scene position is schematic and separate from the mapped source point." },
+  { id: "ab1-inspiration", name: "Inspiration Building / AB-1", type: "academic-building", level: 0, x: 13, z: 0, width: 10, depth: 8, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Eastern side of the central academic area; schematic position only." },
+  { id: "diu-cafeteria", name: "DIU Cafeteria", type: "food-service", level: 0, ...mappedDiuPoint(23.87512, 90.32146), width: 8, depth: 6, spatial_confidence: "mapped", geometry_confidence: "illustrative", spatial_source: "OSM way 587817464 mapped point https://mapcarta.com/W587817464", spatial_basis: "Scene position is derived from the mapped point relative to the Knowledge Tower mapped point, then scaled for this schematic. Footprint and marker spacing are illustrative." },
+  { id: "basketball-ground", name: "Basketball Ground", type: "sports-ground", level: 0, ...mappedDiuPoint(23.87554, 90.3211), width: 8, depth: 6, spatial_confidence: "mapped", geometry_confidence: "illustrative", spatial_source: "OSM way 587820832 mapped point https://mapcarta.com/W587820832", spatial_basis: "Scene position is derived from the mapped point relative to the Knowledge Tower mapped point, then scaled for this schematic. Court boundary and marker spacing are illustrative." },
+  { id: "engineering-complex", name: "Engineering Campus", type: "academic-area", level: 0, x: -23, z: 5, width: 12, depth: 10, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Western side of the central campus area; schematic position only." },
+  { id: "central-field", name: "Central playground", type: "playground", level: 0, x: 0, z: 7, width: 15, depth: 11, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Central landmark between the academic areas; schematic position only." },
+  { id: "central-mosque", name: "Mosque", type: "facility", level: 0, x: 19, z: 12, width: 7, depth: 6, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Approximate landmark placement; schematic scene units only." },
+  { id: "residential-areas", name: "Residential areas", type: "residential", level: 0, x: -20, z: 16, width: 13, depth: 9, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Approximate residential cluster area; not a building or unit locator." },
+  { id: "bonomaya-lake", name: "Bonomaya", type: "facility", level: 0, x: -7, z: -20, width: 8, depth: 6, spatial_confidence: "illustrative", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Name appears on the map; its exact northern position is not georeferenced." },
+  { id: "lake-side-facilities", name: "Lake-side facilities", type: "facility-area", level: 0, x: 10, z: -20, width: 13, depth: 8, spatial_confidence: "illustrative", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Illustrative northern area only; no facility is individually located." },
+  { id: "gate-4", name: "Gate 04", type: "gate", level: 0, x: -18, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
+  { id: "gate-3", name: "Gate 03", type: "gate", level: 0, x: -6, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
+  { id: "gate-2-3", name: "Gate 02", type: "gate", level: 0, x: 6, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
+  { id: "gate-1", name: "Gate 01", type: "gate", level: 0, x: 18, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." }
+];
+var beaconZoneAliases = /* @__PURE__ */ new Map([
+  ["ab4", "ab4-knowledge-tower"],
+  ["knowledge tower", "ab4-knowledge-tower"],
+  ["central library", "diu-campus-grounds"],
+  ["diu central library", "diu-campus-grounds"],
+  ["cafeteria", "diu-cafeteria"]
+]);
+function beaconZoneFor(value) {
+  return beaconZoneAliases.get(value.trim().toLocaleLowerCase()) ?? null;
+}
+var spatialMetadata = new Map([
+  ...diuZones.map(({ id, spatial_confidence = "illustrative", geometry_confidence = "illustrative", spatial_source = "DIU campus orientation model.", spatial_basis = "Schematic scene coordinates only." }) => [id, { spatial_confidence, geometry_confidence, floor_verified: false, level_semantics: "schematic-display-layer", spatial_source, spatial_basis }]),
+  ...metroZones.map(({ id }) => [id, { spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, level_semantics: "schematic-display-layer", spatial_source: "Community orientation scene; no surveyed station plan is asserted.", spatial_basis: "Schematic scene coordinates only." }]),
+  ...Object.values(venueZonesByPlace).flat().map(({ id }) => [id, { spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, level_semantics: "schematic-display-layer", spatial_source: "Community orientation scene; no surveyed venue plan is asserted.", spatial_basis: "Schematic scene coordinates only." }])
+]);
+function zoneSpatialMetadata(id) {
+  return spatialMetadata.get(id) ?? null;
+}
+async function initializeZones(client2) {
+  await client2.execute("CREATE TABLE IF NOT EXISTS network_zones (id TEXT NOT NULL, place_id TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, level INTEGER NOT NULL, x REAL NOT NULL, z REAL NOT NULL, width REAL NOT NULL, depth REAL NOT NULL, PRIMARY KEY(place_id,id))");
+  for (const [table, definitions] of [
+    ["network_reports", [["zone_id", "TEXT"]]],
+    ["network_sightings", [["zone_id", "TEXT"], ["created_at", "INTEGER NOT NULL DEFAULT 0"]]]
+  ]) {
+    const columns2 = (await client2.execute(`PRAGMA table_info(${table})`)).rows.map((c) => c.name);
+    for (const [name, definition] of definitions)
+      if (!columns2.includes(name)) await client2.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+  }
+  const placeZoneRows = [
+    ...["metro-farmgate", "metro-agargaon", "metro-uttara-center"].flatMap((place_id) => metroZones.map((zone) => ({ ...zone, place_id }))),
+    ...Object.entries(venueZonesByPlace).flatMap(([place_id, definitions]) => definitions.map((zone) => ({ ...zone, place_id }))),
+    ...diuZones.map((zone) => ({ ...zone, place_id: "diu" }))
+  ];
+  await client2.batch(placeZoneRows.map((zone) => ({
+    sql: "INSERT OR IGNORE INTO network_zones(id,place_id,name,type,level,x,z,width,depth) VALUES(?,?,?,?,?,?,?,?,?)",
+    args: [zone.id, zone.place_id, zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth]
+  })), "write");
+  for (const table of ["network_reports", "network_sightings"]) {
+    for (const operation of ["INSERT", "UPDATE"]) {
+      await client2.execute(`CREATE TRIGGER IF NOT EXISTS ${table}_zone_${operation.toLowerCase()} BEFORE ${operation} ON ${table} WHEN NEW.zone_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM network_zones WHERE id=NEW.zone_id AND place_id=NEW.place_id) BEGIN SELECT RAISE(ABORT,'Zone does not belong to this place'); END`);
+    }
+  }
+}
+async function validateZone(client2, place, zone) {
+  if (zone === null || zone === void 0 || zone === "") return null;
+  if (typeof zone !== "string" || !(await client2.execute({ sql: "SELECT 1 FROM network_zones WHERE id=? AND place_id=?", args: [zone, place] })).rows.length)
+    throw new HTTPException5(400, { message: "Choose a zone belonging to this place." });
+  return zone;
+}
+
+// src/routes/ui-cases.ts
+import { randomUUID } from "node:crypto";
+import { and as and8, eq as eq11, inArray as inArray4, or as or5, sql as sql4 } from "drizzle-orm";
+import { Hono as Hono6 } from "hono";
+import { HTTPException as HTTPException6 } from "hono/http-exception";
+import { z as z6 } from "zod";
+var uiCaseRoutes = new Hono6();
+var ready;
+uiCaseRoutes.use("*", async (_c, next) => {
+  ready ??= client.execute(`CREATE TABLE IF NOT EXISTS ui_case_notes (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, item_id TEXT REFERENCES items(id),
+    claim_id TEXT REFERENCES claims(id), actor_id TEXT NOT NULL REFERENCES users(id),
+    text TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL)`).catch((error) => {
+    ready = void 0;
+    throw error;
+  });
+  await ready;
+  await next();
+});
+var protect = (value) => value.replace(/[০-৯]/g, (c) => String(c.charCodeAt(0) - 2534)).replace(/(?:\+?\d[\d ()-]{7,}\d)|(?:[\w.+-]+@[\w.-]+\.[a-z]{2,})/gi, "[contact detail protected]");
+async function signedIn(c) {
+  const user2 = await getSessionUser(c);
+  if (!user2) throw new HTTPException6(401, { message: "Sign in to continue." });
+  return user2;
+}
+async function caseFor(c) {
+  const user2 = await signedIn(c);
+  const [claim] = await db.select().from(claims).where(eq11(claims.id, c.req.param("id")));
+  if (!claim) throw new HTTPException6(404, { message: "This recovery case could not be found." });
+  const [item] = await db.select().from(items).where(eq11(items.id, claim.itemId));
+  if (!item || user2.role !== "staff" && user2.id !== claim.claimantId && user2.id !== item.userId)
+    throw new HTTPException6(403, { message: "Only the people in this recovery case and the campus desk can open it." });
+  return { user: user2, claim, item };
+}
+async function noteText(c) {
+  const input = z6.object({ text: z6.string().trim().min(3).max(1e3) }).safeParse(await c.req.json().catch(() => null));
+  if (!input.success) throw new HTTPException6(400, { message: "Write between 3 and 1000 characters, then try again." });
+  return protect(input.data.text);
+}
+async function addNote(kind, itemId, claimId, actorId, text3) {
+  const id = `note-${randomUUID()}`, createdAt = Date.now();
+  await client.execute({
+    sql: "INSERT INTO ui_case_notes(id,kind,item_id,claim_id,actor_id,text,created_at) VALUES(?,?,?,?,?,?,?)",
+    args: [id, kind, itemId, claimId, actorId, text3, createdAt]
+  });
+  return { id, text: text3, createdAt };
+}
+uiCaseRoutes.get("/claims/:id/messages", async (c) => {
+  const { user: user2, claim } = await caseFor(c);
+  const rows2 = (await client.execute({ sql: "SELECT id,actor_id,text,created_at FROM ui_case_notes WHERE claim_id=? AND kind='message' ORDER BY created_at,id", args: [claim.id] })).rows;
+  return c.json({ messages: rows2.map((row) => ({ id: row.id, mine: row.actor_id === user2.id, text: row.text, createdAt: row.created_at })) });
+});
+uiCaseRoutes.post("/claims/:id/messages", async (c) => {
+  const { user: user2, claim, item } = await caseFor(c);
+  if (!["PENDING", "APPROVED"].includes(claim.status)) return c.json({ error: "This conversation is closed. Ask the campus desk if you need help." }, 409);
+  const message = await addNote("message", item.id, claim.id, user2.id, await noteText(c));
+  return c.json({ message: { ...message, mine: true } }, 201);
+});
+uiCaseRoutes.post("/claims/:id/problem", async (c) => {
+  const { user: user2, claim, item } = await caseFor(c);
+  const problem = await addNote("problem", item.id, claim.id, user2.id, await noteText(c));
+  return c.json({ problem, message: "The campus desk can now review your concern." }, 201);
+});
+uiCaseRoutes.get("/problems", async (c) => {
+  const user2 = await signedIn(c);
+  if (user2.role !== "staff") return c.json({ error: "Only the campus desk can open the review queue." }, 403);
+  const problems = (await client.execute("SELECT n.id,n.claim_id AS claimId,n.item_id AS itemId,n.text,n.state,n.created_at AS createdAt,i.title FROM ui_case_notes n JOIN items i ON i.id=n.item_id WHERE kind='problem' ORDER BY n.created_at DESC,n.id")).rows;
+  return c.json({ problems });
+});
+uiCaseRoutes.post("/problems/:id/resolve", async (c) => {
+  const user2 = await signedIn(c);
+  if (user2.role !== "staff") return c.json({ error: "Only the campus desk can close a concern." }, 403);
+  const result = await client.execute({ sql: "UPDATE ui_case_notes SET state='resolved' WHERE id=? AND kind='problem'", args: [c.req.param("id")] });
+  if (!result.rowsAffected) return c.json({ error: "This concern could not be found." }, 404);
+  return c.json({ ok: true });
+});
+uiCaseRoutes.get("/items/:id/sightings", async (c) => {
+  const [item] = await db.select({ id: items.id }).from(items).where(eq11(items.id, c.req.param("id")));
+  if (!item) return c.json({ error: "This report could not be found." }, 404);
+  const sightings = (await client.execute({ sql: "SELECT id,text,created_at AS createdAt FROM ui_case_notes WHERE item_id=? AND kind='sighting' ORDER BY created_at DESC,id", args: [item.id] })).rows;
+  return c.json({ sightings });
+});
+uiCaseRoutes.post("/items/:id/sightings", async (c) => {
+  const user2 = await signedIn(c);
+  const [item] = await db.select().from(items).where(eq11(items.id, c.req.param("id")));
+  if (!item) return c.json({ error: "This report could not be found." }, 404);
+  if (item.type !== "LOST" || item.status !== "OPEN") return c.json({ error: "This report is no longer accepting sightings." }, 409);
+  const sighting = await addNote("sighting", item.id, null, user2.id, await noteText(c));
+  await db.insert(notifications).values({ id: `notif-${randomUUID()}`, userId: item.userId, title: "New sighting", message: `Someone shared a public sighting of \u201C${item.title}\u201D.`, itemId: item.id, createdAt: Date.now(), read: false });
+  return c.json({ sighting }, 201);
+});
+uiCaseRoutes.post("/items/:id/withdraw", async (c) => {
+  const user2 = await signedIn(c);
+  const id = c.req.param("id");
+  await db.transaction(async (tx) => {
+    const [item] = await tx.select().from(items).where(eq11(items.id, id));
+    if (!item) throw new HTTPException6(404, { message: "This report could not be found." });
+    if (item.userId !== user2.id) throw new HTTPException6(403, { message: "Only the reporter can withdraw this report." });
+    if (item.status === "WITHDRAWN") return;
+    if (item.status !== "OPEN") throw new HTTPException6(409, { message: "This report has an active recovery. Ask the campus desk for help." });
+    const active = await tx.select({ id: claims.id }).from(claims).where(and8(inArray4(claims.status, ["PENDING", "APPROVED", "COMPLETED"]), or5(eq11(claims.itemId, id), eq11(claims.lostItemId, id))));
+    if (active.length) throw new HTTPException6(409, { message: "An ownership claim is active. Ask the campus desk before withdrawing." });
+    await tx.update(items).set({ status: "WITHDRAWN", updatedAt: Math.max(Date.now(), item.updatedAt + 1) }).where(eq11(items.id, id));
+  });
+  return c.json({ ok: true });
+});
+uiCaseRoutes.get("/custody", async (c) => {
+  const user2 = await signedIn(c);
+  if (user2.role !== "staff") return c.json({ error: "Only the campus desk can open the safe keeping register." }, 403);
+  const reports = await db.select({ id: items.id, type: items.type, title: items.title, category: items.category, zone: items.zone, custody: items.custody, status: items.status }).from(items);
+  const notes = (await client.execute("SELECT item_id,state,created_at FROM ui_case_notes WHERE kind='custody' ORDER BY created_at DESC,id DESC")).rows;
+  return c.json({ custody: reports.filter((item) => item.type !== "LOST" && item.status !== "WITHDRAWN").map((item) => ({
+    ...item,
+    state: notes.find((note) => note.item_id === item.id)?.state || (item.custody === "DESK" ? "stored" : "finder")
+  })) });
+});
+uiCaseRoutes.post("/items/:id/custody", async (c) => {
+  const user2 = await signedIn(c);
+  if (user2.role !== "staff") return c.json({ error: "Only the campus desk can change safe keeping." }, 403);
+  const input = z6.object({ state: z6.enum(["intake", "stored", "released"]) }).safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ error: "Choose whether the desk received, stored or released the item." }, 400);
+  const id = c.req.param("id");
+  await db.transaction(async (tx) => {
+    const [item] = await tx.select().from(items).where(eq11(items.id, id));
+    if (!item) throw new HTTPException6(404, { message: "This report could not be found." });
+    if (item.type !== "FOUND" || ["RETURNED", "WITHDRAWN"].includes(item.status)) throw new HTTPException6(409, { message: "This report is no longer available for desk safe keeping." });
+    if (input.data.state === "intake" && item.custody === "DESK") throw new HTTPException6(409, { message: "This item is already held at the desk." });
+    if (input.data.state !== "intake" && item.custody !== "DESK") throw new HTTPException6(409, { message: "Receive the item at the desk before updating its storage." });
+    await tx.update(items).set({ custody: input.data.state === "released" ? "FINDER" : "DESK" }).where(eq11(items.id, id));
+    const text3 = input.data.state === "intake" ? "Received at the campus desk" : input.data.state === "stored" ? "Safely stored at the campus desk" : "Released from the campus desk";
+    await tx.run(sql4`INSERT INTO ui_case_notes(id,kind,item_id,actor_id,text,state,created_at) VALUES(${`note-${randomUUID()}`},'custody',${id},${user2.id},${text3},${input.data.state},${Date.now()})`);
+  });
+  return c.json({ ok: true, state: input.data.state });
+});
+
+// src/network/store.ts
+import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
+import { HTTPException as HTTPException7 } from "hono/http-exception";
+var DEMO_CLOCK = Date.parse("2026-11-29T06:00:00Z");
+var ready2;
+function ensureNetwork() {
+  return ready2 ??= initialize().catch((e) => {
+    ready2 = void 0;
+    throw e;
+  });
+}
+async function initialize() {
+  await client.execute("PRAGMA foreign_keys=ON");
+  const common = "id TEXT PRIMARY KEY, space TEXT NOT NULL REFERENCES network_spaces(id) ON DELETE CASCADE";
+  await client.batch([
+    "CREATE TABLE IF NOT EXISTS network_spaces (id TEXT PRIMARY KEY, generation INTEGER NOT NULL DEFAULT 1, clock INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS network_runs (space TEXT PRIMARY KEY REFERENCES network_spaces(id) ON DELETE CASCADE, cursor INTEGER NOT NULL)",
+    `CREATE TABLE IF NOT EXISTS network_people (${common}, name TEXT NOT NULL, role TEXT NOT NULL, org TEXT NOT NULL DEFAULT '')`,
+    `CREATE TABLE IF NOT EXISTS network_reports (${common}, actor TEXT NOT NULL, type TEXT NOT NULL CHECK(type IN ('lost','found')), state TEXT NOT NULL DEFAULT 'open', title TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL, place_id TEXT NOT NULL, color TEXT NOT NULL DEFAULT '', brand TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', size TEXT NOT NULL DEFAULT '', answer_hash TEXT NOT NULL, photo TEXT, image_feature TEXT NOT NULL DEFAULT '', occurred_at INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS network_candidates (${common}, lost_id TEXT NOT NULL REFERENCES network_reports(id) ON DELETE CASCADE, found_id TEXT NOT NULL REFERENCES network_reports(id) ON DELETE CASCADE, state TEXT NOT NULL DEFAULT 'suggested', evidence TEXT NOT NULL, UNIQUE(lost_id,found_id))`,
+    `CREATE TABLE IF NOT EXISTS network_claims (${common}, found_id TEXT NOT NULL REFERENCES network_reports(id) ON DELETE CASCADE, lost_id TEXT NOT NULL REFERENCES network_reports(id) ON DELETE CASCADE, actor TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'submitted', attempts INTEGER NOT NULL DEFAULT 0, next_attempt INTEGER NOT NULL DEFAULT 0, decision TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`,
+    "CREATE UNIQUE INDEX IF NOT EXISTS network_one_winner ON network_claims(found_id) WHERE state = 'approved'",
+    "CREATE UNIQUE INDEX IF NOT EXISTS network_one_lost_winner ON network_claims(lost_id) WHERE state = 'approved'",
+    "CREATE UNIQUE INDEX IF NOT EXISTS network_one_claim ON network_claims(found_id, actor) WHERE state NOT IN ('rejected','withdrawn')",
+    `CREATE TABLE IF NOT EXISTS network_custody (${common}, report_id TEXT NOT NULL UNIQUE REFERENCES network_reports(id) ON DELETE CASCADE, state TEXT NOT NULL, org TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS network_handovers (${common}, claim_id TEXT NOT NULL REFERENCES network_claims(id) ON DELETE CASCADE, found_id TEXT NOT NULL REFERENCES network_reports(id) ON DELETE CASCADE, state TEXT NOT NULL, token_hash TEXT, expires_at INTEGER)`,
+    "CREATE UNIQUE INDEX IF NOT EXISTS network_handover_found ON network_handovers(found_id) WHERE state IN ('approved','token_issued','completed')",
+    "CREATE UNIQUE INDEX IF NOT EXISTS network_handover_claim ON network_handovers(claim_id) WHERE state IN ('approved','token_issued','completed')",
+    `CREATE TABLE IF NOT EXISTS network_sightings (${common}, report_id TEXT NOT NULL REFERENCES network_reports(id) ON DELETE CASCADE, actor TEXT NOT NULL, place_id TEXT NOT NULL, text TEXT NOT NULL, state TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS network_disputes (${common}, claim_id TEXT NOT NULL REFERENCES network_claims(id) ON DELETE CASCADE, state TEXT NOT NULL, decision TEXT NOT NULL DEFAULT '')`,
+    `CREATE TABLE IF NOT EXISTS network_messages (${common}, claim_id TEXT NOT NULL REFERENCES network_claims(id) ON DELETE CASCADE, actor TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS network_notifications (${common}, actor TEXT NOT NULL, type TEXT NOT NULL, entity TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, UNIQUE(space,actor,type,entity))`,
+    `CREATE TABLE IF NOT EXISTS network_preferences (space TEXT NOT NULL REFERENCES network_spaces(id) ON DELETE CASCADE, actor TEXT NOT NULL, type TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY(space,actor,type))`,
+    `CREATE TABLE IF NOT EXISTS network_follows (space TEXT NOT NULL REFERENCES network_spaces(id) ON DELETE CASCADE, actor TEXT NOT NULL, place_id TEXT NOT NULL, PRIMARY KEY(space,actor,place_id))`,
+    `CREATE TABLE IF NOT EXISTS network_events (${common}, actor TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, from_state TEXT, to_state TEXT NOT NULL, created_at INTEGER NOT NULL, seq INTEGER NOT NULL)`,
+    "CREATE TRIGGER IF NOT EXISTS network_events_immutable_update BEFORE UPDATE ON network_events BEGIN SELECT RAISE(ABORT,'Events are immutable'); END",
+    "CREATE TRIGGER IF NOT EXISTS network_events_immutable_delete BEFORE DELETE ON network_events WHEN EXISTS(SELECT 1 FROM network_spaces WHERE id=old.space) BEGIN SELECT RAISE(ABORT,'Events are immutable'); END",
+    "INSERT OR IGNORE INTO network_spaces(id,clock) VALUES('live',0)"
+  ], "write");
+  await initializeZones(client);
+}
+async function rows(q, sql5, args = []) {
+  return (await q.execute({ sql: sql5, args })).rows;
+}
+async function one(q, table, id, space) {
+  const [r] = await rows(q, `SELECT * FROM ${table} WHERE id=? AND space=?`, [id, space]);
+  if (!r)
+    throw new HTTPException7(404, { message: "Record not found." });
+  return r;
+}
+function assert(ok, status, message = "Action is not allowed.") {
+  if (!ok)
+    throw new HTTPException7(status, { message });
+}
+async function atomic(fn) {
+  const tx = await client.transaction("write");
+  try {
+    const result = await fn(tx);
+    await tx.commit();
+    return result;
+  } catch (e) {
+    await tx.rollback();
+    throw e;
+  }
+}
+function digest(value) {
+  return createHash2("sha256").update(value.normalize("NFKC").trim().toLocaleLowerCase("en").replace(/\s+/g, " ")).digest("hex");
+}
+async function clock(q, space) {
+  return space === "live" ? Date.now() : Number((await rows(q, "SELECT clock FROM network_spaces WHERE id=?", [space]))[0].clock);
+}
+async function nextId(q, table, space) {
+  const [r] = await rows(q, `SELECT COUNT(*) AS n FROM ${table} WHERE space=?`, [space]);
+  return space === "live" ? randomUUID2() : `${space}:${table.replace("network_", "")}:${Number(r.n) + 1}`;
+}
+async function event(q, a, type, id, from, to) {
+  const [r] = await rows(q, "SELECT COALESCE(MAX(seq),0)+1 n FROM network_events WHERE space=?", [a.space]);
+  await q.execute({ sql: "INSERT INTO network_events VALUES(?,?,?,?,?,?,?,?,?)", args: [await nextId(q, "network_events", a.space), a.space, a.id, type, id, from, to, await clock(q, a.space), Number(r.n)] });
+}
+async function notice(q, a, recipient, type, entity) {
+  const [pref] = await rows(q, "SELECT enabled FROM network_preferences WHERE space=? AND actor=? AND type=?", [a.space, recipient, type]);
+  if (pref?.enabled === 0 && ["match", "sighting", "message"].includes(type))
+    return;
+  const result = await q.execute({ sql: "INSERT OR IGNORE INTO network_notifications VALUES(?,?,?,?,?,?,?)", args: [await nextId(q, "network_notifications", a.space), a.space, recipient, type, entity, 0, await clock(q, a.space)] });
+  if (result.rowsAffected)
+    await event(q, a, "notification", entity, null, "persisted");
+}
+var machines = {
+  report: { open: ["closed", "withdrawn", "flagged", "returned"], flagged: ["open", "closed"], closed: [], withdrawn: [], returned: [] },
+  candidate: { suggested: ["viewed", "dismissed", "claim_linked", "rejected"], viewed: ["dismissed", "claim_linked", "rejected"], dismissed: ["suggested"], claim_linked: ["confirmed_by_humans", "rejected"], confirmed_by_humans: [], rejected: [] },
+  claim: { submitted: ["verification_pending", "withdrawn", "rejected", "disputed"], verification_pending: ["verification_passed", "verification_failed", "under_review", "withdrawn", "rejected", "disputed"], verification_failed: ["verification_pending", "under_review", "rejected", "disputed"], verification_passed: ["under_review", "approved", "rejected", "disputed", "withdrawn"], under_review: ["approved", "rejected", "disputed", "withdrawn"], approved: ["disputed", "rejected"], disputed: ["under_review", "rejected"], rejected: [], withdrawn: [] },
+  custody: { received: ["stored", "released"], stored: ["released", "disposed"], released: [], disposed: [] },
+  handover: { approved: ["token_issued", "completed", "cancelled"], token_issued: ["completed", "expired", "cancelled"], expired: ["cancelled"], cancelled: [], completed: [] },
+  sighting: { submitted: ["visible", "removed"], visible: ["flagged", "removed"], flagged: ["visible", "removed"], removed: [] },
+  dispute: { open: ["evidence_review"], evidence_review: ["decided"], decided: ["closed"], closed: [] }
+};
+function legal(type, from, to) {
+  assert(machines[type]?.[from]?.includes(to), 409, "Illegal state transition.");
+}
+async function move(q, a, type, r, to) {
+  legal(type, r.state, to);
+  const table = `network_${{ report: "reports", candidate: "candidates", claim: "claims", custody: "custody", handover: "handovers", sighting: "sightings", dispute: "disputes" }[type]}`;
+  const changed = await q.execute({ sql: `UPDATE ${table} SET state=? WHERE id=? AND space=? AND state=?`, args: [to, r.id, a.space, r.state] });
+  assert(changed.rowsAffected, 409, "State changed. Refresh and retry.");
+  await event(q, a, type, r.id, r.state, to);
+  r.state = to;
+}
+function reportView(r) {
+  const { answer_hash, photo, image_feature, ...safe } = r;
+  return { ...safe, has_photo: Boolean(photo), photo_url: photo ? `/api/network/reports/${encodeURIComponent(r.id)}/photo` : null };
+}
+function orgFor(place) {
+  return ["diu", "diu-library"].includes(place) ? "diu" : "";
+}
+function isStaff(a, r) {
+  return ["org_staff", "org_admin"].includes(a.role) && Boolean(a.org) && a.org === orgFor(r.place_id);
+}
+function reviewer(a, r) {
+  return orgFor(r.place_id) ? isStaff(a, r) : a.id === r.actor;
+}
+
+// src/routes/ui.ts
+var uiRoutes = new Hono7();
+uiRoutes.use("*", async (_c, next) => {
+  await ensureNetwork();
+  await next();
+});
+uiRoutes.route("/", uiCaseRoutes);
+function campusPlaceFor(zone) {
+  const name = zone.trim().toLowerCase();
+  if (/farmgate/.test(name)) return "metro-farmgate";
+  if (/agargaon/.test(name)) return "metro-agargaon";
+  if (/uttara/.test(name)) return "metro-uttara-center";
+  if (/bashundhara|panthapath/.test(name)) return "bashundhara";
+  if (/medical|hospital/.test(name)) return "hospital";
+  if (/library/.test(name)) return "diu";
+  return "diu";
+}
+function venueZone(zone, placeId) {
+  const selectedName = zone.split("\xB7").at(-1).trim().toLocaleLowerCase();
+  const supported = zonesForPlace(placeId);
+  const selected = supported.find((entry) => entry.name.toLocaleLowerCase() === selectedName || entry.id === selectedName);
+  if (selected) return selected.id;
+  if (placeId === "diu") return beaconZoneFor(zone) || beaconZoneFor(selectedName) || (/gate\s*(?:0?([1-4]))/i.exec(zone)?.[1] ? `gate-${/gate\s*0?([1-4])/i.exec(zone)[1]}` : null);
+  if (placeId.startsWith("metro-")) {
+    const match = /entrance[- ]north|entrance[- ]south|ticketing|gates|concourse|stairs[- ]lifts|platform[- ]1|platform[- ]2/i.exec(zone);
+    return match?.[0].toLowerCase().replace(/ /g, "-") || null;
+  }
+  return null;
+}
+async function reportsAt(placeId) {
+  const rows2 = await db.select().from(items).orderBy(desc6(items.createdAt));
+  return rows2.filter((item) => item.status !== "WITHDRAWN" && (!placeId || campusPlaceFor(item.zone) === placeId));
+}
+uiRoutes.get("/places", async (c) => {
+  const reports = await reportsAt();
+  const sightings = (await client.execute("SELECT i.zone FROM ui_case_notes n JOIN items i ON i.id=n.item_id WHERE n.kind='sighting' AND i.status!='WITHDRAWN'")).rows;
+  return c.json({ places: places.map((place) => {
+    const local = reports.filter((item) => campusPlaceFor(item.zone) === place.id);
+    return {
+      ...place,
+      has_zones: Boolean(place.scene),
+      counts: {
+        lost: local.filter((r) => r.type === "LOST" && r.status !== "RETURNED").length,
+        found: local.filter((r) => r.type === "FOUND" && r.status !== "RETURNED").length,
+        returned: local.filter((r) => r.status === "RETURNED").length,
+        sightings: sightings.filter((row) => campusPlaceFor(String(row.zone)) === place.id).length
+      },
+      reportCount: local.length,
+      policy: "Arrange collection in a public place. Private proof and a human decision protect every return."
+    };
+  }).sort((a, b) => b.reportCount - a.reportCount) });
+});
+uiRoutes.get("/places/:id/activity", async (c) => {
+  const place = places.find((p) => p.id === c.req.param("id"));
+  if (!place) return c.json({ error: "This place could not be found." }, 404);
+  const reports = await reportsAt(place.id), ids = new Set(reports.map((row) => row.id));
+  const sightings = (await client.execute("SELECT id,item_id AS itemId,text,created_at AS createdAt FROM ui_case_notes WHERE kind='sighting' ORDER BY created_at DESC,id")).rows.filter((row) => ids.has(String(row.itemId)));
+  return c.json({ place: { ...place, has_zones: Boolean(place.scene) }, reports: reports.map((row) => ({ ...sanitizePublicItem(row), place_id: campusPlaceFor(row.zone), zone_id: venueZone(row.zone, place.id) })), sightings });
+});
+uiRoutes.get("/places/:id/zones", async (c) => {
+  const placeId = c.req.param("id");
+  if (!places.some((p) => p.id === placeId)) return c.json({ error: "This place could not be found." }, 404);
+  const zones = (await client.execute({ sql: "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", args: [placeId] })).rows;
+  return c.json({ place_id: placeId, zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(String(zone.id)) || {} })) });
+});
+uiRoutes.get("/places/:id/zone-activity", async (c) => {
+  const placeId = c.req.param("id");
+  if (!places.some((p) => p.id === placeId)) return c.json({ error: "This place could not be found." }, 404);
+  const zones = (await client.execute({ sql: "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", args: [placeId] })).rows;
+  const reports = await reportsAt(placeId);
+  const activity = reports.map((row) => {
+    const publicRow = sanitizePublicItem(row);
+    return {
+      id: row.id,
+      report_id: row.id,
+      source: "campus",
+      type: row.type.toLowerCase(),
+      state: row.status.toLowerCase(),
+      title: row.title,
+      description: row.description,
+      category: row.category,
+      place_id: placeId,
+      zone_id: venueZone(row.zone, placeId),
+      source_zone: row.zone,
+      created_at: row.createdAt,
+      occurred_at: row.occurredAt || row.createdAt,
+      photo_url: publicRow.publicImageUrl,
+      has_photo: Boolean(publicRow.publicImageUrl)
+    };
+  });
+  const sightings = (await client.execute("SELECT id,item_id,text,created_at FROM ui_case_notes WHERE kind='sighting' ORDER BY created_at DESC,id")).rows;
+  for (const sighting of sightings) {
+    const report = activity.find((row) => row.id === sighting.item_id);
+    if (report) activity.push({ ...report, id: String(sighting.id), type: "sighting", state: "visible", description: String(sighting.text), created_at: Number(sighting.created_at), occurred_at: Number(sighting.created_at) });
+  }
+  const group = (zoneId) => {
+    const grouped = activity.filter((item) => item.zone_id === zoneId || zoneId === null && !zones.some((zone) => zone.id === item.zone_id));
+    return { items: grouped, counts: { lost: grouped.filter((i) => i.type === "lost").length, found: grouped.filter((i) => i.type === "found").length, sighting: grouped.filter((i) => i.type === "sighting").length } };
+  };
+  const user2 = await getSessionUser(c);
+  let leads = [];
+  if (user2) {
+    const own = new Set(reports.filter((row) => user2.role === "staff" || row.userId === user2.id).map((row) => row.id));
+    const ids = new Set(reports.filter((row) => row.status !== "RETURNED").map((row) => row.id));
+    const dismissed = new Set((await db.select().from(matchDismissals).where(eq12(matchDismissals.userId, user2.id))).map((row) => row.matchId));
+    leads = (await db.select().from(matches).where(gte2(matches.score, PUBLISHED_MATCH_SCORE))).filter((row) => !dismissed.has(row.id) && ids.has(row.lostItemId) && ids.has(row.foundItemId) && (own.has(row.lostItemId) || own.has(row.foundItemId))).map((row) => ({
+      id: row.id,
+      match_id: row.id,
+      source: "campus",
+      lost_id: row.lostItemId,
+      found_id: row.foundItemId,
+      lost_title: reports.find((r) => r.id === row.lostItemId).title,
+      found_title: reports.find((r) => r.id === row.foundItemId).title,
+      evidence: { score: row.score }
+    }));
+  }
+  return c.json({
+    place_id: placeId,
+    zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(String(zone.id)) || {}, ...group(String(zone.id)) })),
+    unspecified: { id: null, name: "Around this place", ...group(null) },
+    matches: leads,
+    beacon_matches: leads,
+    beacon_matches_locked: !user2,
+    clock: Date.now()
+  });
+});
+
+// src/network/routes.ts
+init_config();
+import { Hono as Hono8 } from "hono";
+import { getCookie as getCookie2, setCookie as setCookie2, deleteCookie as deleteCookie2 } from "hono/cookie";
+import { SignJWT as SignJWT2, jwtVerify as jwtVerify2 } from "jose";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { z as z7 } from "zod";
+import { eq as eq13, gte as gte3 } from "drizzle-orm";
+
+// src/network/matching.ts
+var WEIGHTS = { text: 0.44, attributes: 0.16, location: 0.16, time: 0.14, image: 0.1 };
+function evidenceFor(lost, found, options = {}) {
+  const project = (r) => ({ title: r.title, description: r.description, category: r.category, zone: r.place_id, occurredAt: r.occurred_at });
+  const base = computeMatch(project(lost), project(found));
+  const attributes = ["color", "brand", "model", "size"].map((key3) => ({
+    key: key3,
+    lost: lost[key3],
+    found: found[key3],
+    status: !lost[key3] || !found[key3] ? "unknown" : lost[key3].toLowerCase() === found[key3].toLowerCase() ? "matched" : "mismatched"
+  }));
+  const known = attributes.filter((a) => a.status !== "unknown");
+  const delta = found.occurred_at - lost.occurred_at;
+  const imageAvailable = options.image !== false && /^[01]{64}$/.test(lost.image_feature || "") && /^[01]{64}$/.test(found.image_feature || "");
+  const imageScore = imageAvailable ? 1 - [...lost.image_feature].filter((bit, i) => bit !== found.image_feature[i]).length / 64 : 0;
+  const raw = {
+    text: base.breakdown.text / 100,
+    attributes: known.length ? known.filter((a) => a.status === "matched").length / known.length : 0,
+    location: locationRelevance(lost.place_id, found.place_id),
+    time: delta >= 0 ? Math.exp(-delta / (7 * 864e5)) : 0,
+    image: imageScore
+  };
+  const signals = Object.entries(WEIGHTS).map(([key3, weight]) => ({
+    key: key3,
+    raw: raw[key3],
+    normalized: raw[key3],
+    weight,
+    contribution: raw[key3] * weight * 100,
+    flag: key3 === "image" && !imageAvailable ? "missing public photo or image signal disabled" : key3 === "attributes" && !known.length ? "missing data" : raw[key3] === 0 ? "mismatch or missing data" : null
+  }));
+  const contradiction = attributes.some((a) => ["color", "model"].includes(a.key) && a.status === "mismatched");
+  const score = base.score === 0 || contradiction ? 0 : Math.round(signals.reduce((s, x) => s + x.contribution, 0));
+  return {
+    version: 1,
+    score,
+    signals,
+    attributes,
+    reasons: [lost.place_id === found.place_id ? "Same place" : "Different places", delta < 0 ? "Found before loss: check dates" : "Found after loss", "Public details only"],
+    mode: "Deterministic lexical fallback",
+    image: imageAvailable ? "Public-photo perceptual fingerprint; not semantic image model inference" : "Image signal unavailable or disabled; contributes zero",
+    whyNotHigher: contradiction ? "Public attributes conflict" : imageAvailable ? "A perceptual fingerprint compares appearance, not identity; missing public attributes earn no points" : "Public image signal is missing or disabled; missing attributes earn no points",
+    humanVerification: "Possible match. Humans verify ownership."
+  };
+}
+
+// src/network/scenarios.ts
+function scenarioSteps(scenario) {
+  const place = scenario === "authority" || scenario === "competing" || scenario === "hybrid" ? "diu" : scenario === "sighting" ? "metro-agargaon" : "metro-farmgate";
+  const staff = ["authority", "hybrid", "competing"].includes(scenario), reviewer2 = staff ? "staff" : "finder";
+  const report = (type) => ({ type, title: "Light grey canvas backpack", description: "Light grey canvas backpack with red brand patch and front pocket. Public description for comparison.", category: "Bag", place_id: place, zone_id: scenario === "hero" ? type === "lost" ? "concourse" : "gates" : ["authority", "competing"].includes(scenario) ? type === "lost" ? "ab4-knowledge-tower" : "central-field" : null, color: "grey", brand: "", model: "", size: "medium", answer: "violet paper crane", occurred_at: DEMO_CLOCK - (type === "lost" ? 72e5 : 36e5) });
+  const base = [
+    { label: "Owner publishes a lost backpack", persona: "owner", screen: "reports", path: "/reports", body: report("lost"), save: "lost" }
+  ];
+  if (scenario === "sighting")
+    return [...base, { label: "Community adds a sighting; report stays open", persona: "finder", screen: "places", path: "/sightings", body: (r) => ({ report_id: r.lost.report.id, place_id: place, text: "A similar backpack was seen near the public entrance. This is a sighting, not a found report." }), save: "sighting" }];
+  base.push({ label: "Finder publishes a similar backpack", persona: "finder", screen: "reports", path: "/reports", body: report("found"), save: "found" }, { label: "Real matching persists evidence and an inbox alert", persona: "finder", screen: "matches", path: "/matches/compute", body: {} }, { label: "Owner files a claim linked to their lost report", persona: "owner", screen: "activity", path: "/claims", body: (r) => ({ found_id: r.found.report.id, lost_id: r.lost.report.id }), save: "claim" }, { label: "Simulated owner submits a private answer; server returns pass/fail", persona: "owner", screen: "activity", path: (r) => `/claims/${encodeURIComponent(r.claim.claim.id)}/verify`, body: { answer: "violet paper crane" } }, { label: "Owner coordinates a public meeting in protected messages", persona: "owner", screen: "activity", path: "/messages", body: (r) => ({ claim_id: r.claim.claim.id, text: "Let us meet at the public service desk for a human ownership check." }) });
+  if (staff)
+    base.push({ label: "Authorized DIU staff registers custody", persona: "staff", screen: "activity", path: "/custody", body: (r) => ({ report_id: r.found.report.id }), save: "custody" });
+  if (scenario === "competing")
+    base.push({ label: "A second claimant publishes their own lost report", persona: "rival", screen: "reports", path: "/reports", body: report("lost"), save: "rivalLost" }, { label: "Second claimant files a separate competing claim", persona: "rival", screen: "activity", path: "/claims", body: (r) => ({ found_id: r.found.report.id, lost_id: r.rivalLost.report.id }), save: "rivalClaim" }, { label: "Second claim enters the dispute queue", persona: "rival", screen: "activity", path: (r) => `/claims/${encodeURIComponent(r.rivalClaim.claim.id)}/dispute`, body: {}, save: "dispute" }, { label: "Staff opens an evidence review", persona: "staff", screen: "activity", path: (r) => `/disputes/${encodeURIComponent(r.dispute.id)}/state`, body: { state: "evidence_review" } }, { label: "Human decision is recorded in the audit trail", persona: "staff", screen: "activity", path: (r) => `/disputes/${encodeURIComponent(r.dispute.id)}/state`, body: { state: "decided", reason: "Private verification and claimant evidence reviewed by the simulated desk." } }, { label: "Staff closes the reviewed dispute", persona: "staff", screen: "activity", path: (r) => `/disputes/${encodeURIComponent(r.dispute.id)}/state`, body: { state: "closed" } });
+  base.push({ label: "Human reviewer approves the verified claim", persona: reviewer2, screen: "activity", path: (r) => `/claims/${encodeURIComponent(r.claim.claim.id)}/review`, body: { state: "approved", reason: "Human review of private verification and the item is complete." } }, { label: "Reviewer authorizes an ordinary handover", persona: reviewer2, screen: "activity", path: "/handovers", body: (r) => ({ claim_id: r.claim.claim.id }), save: "handover" }, { label: "Authorized handover completes; both reports become returned", persona: reviewer2, screen: "activity", path: (r) => `/handovers/${encodeURIComponent(r.handover.id)}/complete`, body: { authorized: true } });
+  return base;
+}
+async function playScenario(scenario, count3, send) {
+  const photo = (await fixturePhoto("backpack", false)).publicImageUrl;
+  const results = {};
+  for (const s of scenarioSteps(scenario).slice(0, count3)) {
+    const payload = typeof s.body === "function" ? s.body(results) : s.body || {};
+    const result = await send(s.persona, typeof s.path === "function" ? s.path(results) : s.path, s.path === "/reports" ? { ...payload, photo } : payload);
+    if (s.save)
+      results[s.save] = result;
+  }
+  return results;
+}
+
+// src/network/routes.ts
+var networkRoutes = new Hono8();
+var key2 = new TextEncoder().encode(config.jwtSecret);
+var DEMO = process.env.DEMO_MODE === "true";
+var scenarios = [
+  { id: "hero", name: "A \xB7 Metro peer recovery", place: "metro-farmgate" },
+  { id: "authority", name: "B/C \xB7 University desk", place: "diu" },
+  { id: "hybrid", name: "C \xB7 Campus hybrid", place: "diu" },
+  { id: "sighting", name: "D \xB7 Community sighting", place: "metro-agargaon" },
+  { id: "competing", name: "E \xB7 Competing claims", place: "diu" }
+];
+var personas = [
+  { id: "owner", name: "Item owner", role: "owner", org: "" },
+  { id: "finder", name: "Community finder", role: "finder", org: "" },
+  { id: "staff", name: "DIU desk operator", role: "org_staff", org: "diu" },
+  { id: "other-staff", name: "Other organization staff", role: "org_staff", org: "other" },
+  { id: "rival", name: "Second claimant", role: "claimant", org: "" },
+  { id: "presenter", name: "Demo presenter", role: "presenter", org: "" }
+];
+async function actor(c, required = true) {
+  const cookie = getCookie2(c, "campusfind_network");
+  if (cookie && DEMO) {
+    try {
+      const { payload: p } = await jwtVerify2(cookie, key2, { algorithms: ["HS256"], issuer: "campusfind-network", audience: config.appUrl, requiredClaims: ["sub", "exp", "iat"] });
+      const [space] = await rows(client, "SELECT generation FROM network_spaces WHERE id=?", [String(p.space)]);
+      if (space && space.generation === p.generation) {
+        const [person] = await rows(client, "SELECT * FROM network_people WHERE id=? AND space=?", [String(p.sub), String(p.space)]);
+        if (person)
+          return { ...person, generation: Number(space.generation) };
+      }
+    } catch {
+    }
+  }
+  const user2 = await getSessionUser(c);
+  if (user2) {
+    const [membership] = await rows(client, "SELECT role,org FROM network_people WHERE id=? AND space='live'", [user2.id]);
+    return { id: user2.id, name: user2.name, role: membership?.role || "member", org: membership?.org || "", space: "live" };
+  }
+  assert(!required, 401, "Sign in or select a demo persona.");
+  return null;
+}
+async function session(c, a) {
+  const token = await new SignJWT2({ space: a.space, generation: a.generation }).setProtectedHeader({ alg: "HS256" }).setSubject(a.id).setIssuer("campusfind-network").setAudience(config.appUrl).setIssuedAt().setExpirationTime("2h").sign(key2);
+  setCookie2(c, "campusfind_network", token, { httpOnly: true, sameSite: "Strict", path: "/api/network", maxAge: 7200 });
+}
+async function scope(c) {
+  return (await actor(c, false))?.space || "live";
+}
+function text2(value, max = 1e3) {
+  return z7.string().trim().min(1).max(max).parse(value);
+}
+var mask = (value) => value.replace(/(?:\+?\d[\d ()-]{7,}\d)|(?:[\w.+-]+@[\w.-]+\.[a-z]{2,})/gi, "[contact detail protected]");
+async function body(c) {
+  const b = await c.req.json().catch(() => null);
+  assert(b && typeof b === "object" && !Array.isArray(b), 400, "Invalid request.");
+  return b;
+}
+networkRoutes.use("*", async (c, next) => {
+  await ensureNetwork();
+  await next();
+});
+networkRoutes.get("/session", async (c) => c.json({ actor: await actor(c, false), clock: await clock(client, await scope(c)), demoEnabled: DEMO, scenarios: DEMO ? scenarios : [], personas: DEMO ? personas : [], matching: "Deterministic lexical fallback", image: "Public-photo perceptual fingerprint; semantic image model unavailable", labels: "Real place names; illustrative schematic; no partnership implied." }));
+networkRoutes.post("/logout", (c) => {
+  deleteCookie2(c, "campusfind_network", { path: "/api/network" });
+  return c.json({ ok: true });
+});
+async function reset(q, scenario) {
+  const space = `demo-${scenario}`;
+  const [old] = await rows(q, "SELECT generation FROM network_spaces WHERE id=?", [space]);
+  await q.execute({ sql: "DELETE FROM network_spaces WHERE id=?", args: [space] });
+  await q.execute({ sql: "INSERT INTO network_spaces VALUES(?,?,?)", args: [space, Number(old?.generation || 0) + 1, DEMO_CLOCK] });
+  for (const p of personas)
+    await q.execute({ sql: "INSERT INTO network_people VALUES(?,?,?,?,?)", args: [`${space}:${p.id}`, space, p.name, p.role, p.org] });
+  return { space, generation: Number(old?.generation || 0) + 1 };
+}
+networkRoutes.post("/demo/session", async (c) => {
+  if (!DEMO)
+    return c.notFound();
+  const b = await body(c);
+  assert(scenarios.some((s2) => s2.id === b.scenario) && personas.some((p2) => p2.id === b.persona), 400, "Choose a seeded scenario and persona.");
+  const space = `demo-${b.scenario}`;
+  if (!(await rows(client, "SELECT id FROM network_spaces WHERE id=?", [space])).length)
+    await atomic((q) => reset(q, b.scenario));
+  const [s] = await rows(client, "SELECT generation FROM network_spaces WHERE id=?", [space]);
+  const p = await one(client, "network_people", `${space}:${b.persona}`, space);
+  const a = { ...p, generation: s.generation };
+  await session(c, a);
+  return c.json({ actor: a });
+});
+networkRoutes.post("/demo/reset", async (c) => {
+  if (!DEMO)
+    return c.notFound();
+  const a = await actor(c);
+  assert(a.role === "presenter" && a.space !== "live", 403);
+  assert(!playing.has(a.space), 409, "A scenario command is in progress.");
+  const b = await body(c);
+  assert(b.all === true || b.scenario === a.space.replace("demo-", ""), 400, "Reset the active scenario or reset all.");
+  const result = await atomic(async (q) => {
+    let r;
+    for (const s of b.all ? scenarios : scenarios.filter((s2) => s2.id === b.scenario)) {
+      const next = await reset(q, s.id);
+      if (next.space === a.space)
+        r = next;
+    }
+    return r;
+  });
+  await session(c, { ...a, ...result });
+  return c.json({ ok: true, ...result });
+});
+networkRoutes.post("/demo/clock", async (c) => {
+  if (!DEMO)
+    return c.notFound();
+  const a = await actor(c);
+  assert(a.role === "presenter" && a.space !== "live", 403);
+  const b = await body(c);
+  const seconds = z7.number().int().min(1).max(86400).parse(b.seconds);
+  await client.execute({ sql: "UPDATE network_spaces SET clock=clock+? WHERE id=?", args: [seconds * 1e3, a.space] });
+  return c.json({ ok: true });
+});
+networkRoutes.get("/places", async (c) => {
+  const space = await scope(c), query = (c.req.query("q") || "").toLowerCase(), category = c.req.query("category"), itemCategory = c.req.query("itemCategory");
+  const reports = await rows(client, "SELECT type,category,place_id,state FROM network_reports WHERE space=?", [space]);
+  const sightings = await rows(client, "SELECT place_id FROM network_sightings WHERE space=? AND state='visible'", [space]);
+  const zoned = new Set((await rows(client, "SELECT DISTINCT place_id FROM network_zones")).map((z8) => z8.place_id));
+  return c.json({ places: places.filter((p) => (!query || `${p.name} ${p.area}`.toLowerCase().includes(query)) && (!category || p.category === category)).map((p) => ({
+    ...p,
+    has_zones: zoned.has(p.id),
+    policy: "Coordinate collection in a public place. Humans verify ownership. Layout is illustrative.",
+    counts: { lost: reports.filter((r) => r.place_id === p.id && r.type === "lost" && (!itemCategory || r.category === itemCategory)).length, found: reports.filter((r) => r.place_id === p.id && r.type === "found" && (!itemCategory || r.category === itemCategory)).length, sightings: sightings.filter((r) => r.place_id === p.id).length }
+  })) });
+});
+networkRoutes.get("/places/:id/zones", async (c) => {
+  const place = c.req.param("id");
+  assert(places.some((p) => p.id === place), 404, "Place not found.");
+  const zones = await rows(client, "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", [place]);
+  return c.json({ place_id: place, zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(zone.id) || {} })) });
+});
+networkRoutes.get("/places/:id/zone-activity", async (c) => {
+  const place = c.req.param("id"), space = await scope(c);
+  assert(places.some((p) => p.id === place), 404, "Place not found.");
+  const type = c.req.query("type"), sinceText = c.req.query("since");
+  assert(!type || ["lost", "found", "sighting"].includes(type), 400, "Choose lost, found or sighting.");
+  const since = sinceText === void 0 ? 0 : Number(sinceText);
+  assert(Number.isSafeInteger(since) && since >= 0, 400, "Use an epoch-millisecond start time.");
+  const zones = await rows(client, "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", [place]);
+  const reports = (await rows(client, "SELECT * FROM network_reports WHERE space=? AND place_id=? AND state IN ('open','returned','closed') AND created_at>=? ORDER BY created_at DESC,id", [space, place, since])).map((r) => ({ ...reportView(r), report_id: r.id, demo: space !== "live" }));
+  const sightings = await rows(client, "SELECT s.*,r.title,r.category,r.photo FROM network_sightings s JOIN network_reports r ON r.id=s.report_id AND r.space=s.space WHERE s.space=? AND s.place_id=? AND s.state='visible' AND s.created_at>=? ORDER BY s.created_at DESC,s.id", [space, place, since]);
+  const beaconReports = place === "diu" ? (await db.select({
+    id: items.id,
+    type: items.type,
+    title: items.title,
+    description: items.description,
+    category: items.category,
+    zone: items.zone,
+    status: items.status,
+    occurredAt: items.occurredAt,
+    createdAt: items.createdAt,
+    publicImageUrl: items.publicImageUrl,
+    updatedAt: items.updatedAt
+  }).from(items)).filter((item) => item.createdAt >= since).map((item) => {
+    const photo = item.publicImageUrl?.startsWith("data:image/jpeg;base64,") ? `/api/items/${encodeURIComponent(item.id)}/thumbnail?v=${item.updatedAt}` : item.publicImageUrl && !item.publicImageUrl.startsWith("data:") ? item.publicImageUrl : null;
+    return {
+      id: item.id,
+      report_id: item.id,
+      source: "beacon",
+      type: item.type.toLowerCase(),
+      state: item.status.toLowerCase(),
+      title: item.title,
+      description: item.description,
+      category: item.category,
+      place_id: "diu",
+      zone_id: beaconZoneFor(item.zone),
+      source_zone: item.zone || null,
+      created_at: item.createdAt,
+      occurred_at: item.occurredAt || item.createdAt,
+      demo: DEMO,
+      has_photo: Boolean(photo),
+      photo_url: photo
+    };
+  }) : [];
+  const items2 = [...reports, ...sightings.map((s) => ({ id: s.id, space: s.space, report_id: s.report_id, type: "sighting", state: s.state, title: s.title, description: s.text, category: s.category, place_id: s.place_id, zone_id: s.zone_id, created_at: s.created_at, occurred_at: s.created_at, demo: space !== "live", has_photo: Boolean(s.photo), photo_url: s.photo ? `/api/network/reports/${encodeURIComponent(s.report_id)}/photo` : null })), ...beaconReports].filter((item) => !type || item.type === type);
+  const reportMap = new Map(beaconReports.filter((item) => item.zone_id && item.state !== "returned").map((item) => [item.id, item]));
+  let beacon_matches = [];
+  const user2 = place === "diu" ? await getSessionUser(c) : null;
+  if (user2) {
+    const dismissedRows = await db.select({ matchId: matchDismissals.matchId }).from(matchDismissals).where(eq13(matchDismissals.userId, user2.id));
+    const dismissed = new Set(dismissedRows.map((row) => row.matchId));
+    const stored = await db.select({
+      id: matches.id,
+      lostId: matches.lostItemId,
+      foundId: matches.foundItemId,
+      score: matches.score
+    }).from(matches).where(gte3(matches.score, PUBLISHED_MATCH_SCORE));
+    beacon_matches = stored.filter((match) => !dismissed.has(match.id) && reportMap.has(match.lostId) && reportMap.has(match.foundId)).map((match) => ({
+      id: `beacon:${match.id}`,
+      match_id: match.id,
+      source: "beacon",
+      lost_id: match.lostId,
+      found_id: match.foundId,
+      lost_title: reportMap.get(match.lostId).title,
+      found_title: reportMap.get(match.foundId).title,
+      evidence: { score: match.score }
+    }));
+  }
+  const group = (zone_id) => {
+    const grouped = items2.filter((item) => item.zone_id === zone_id);
+    return { counts: { lost: grouped.filter((i) => i.type === "lost").length, found: grouped.filter((i) => i.type === "found").length, sighting: grouped.filter((i) => i.type === "sighting").length }, items: grouped };
+  };
+  return c.json({ place_id: place, zones: zones.map((zone) => ({ ...zone, ...group(zone.id) })), unspecified: { id: null, name: "Unspecified area", ...group(null) }, beacon_matches, beacon_matches_locked: place === "diu" && !user2, clock: await clock(client, space) });
+});
+networkRoutes.post("/places/:id/follow", async (c) => {
+  const a = await actor(c);
+  assert(places.some((p) => p.id === c.req.param("id")), 404);
+  await client.execute({ sql: "INSERT OR IGNORE INTO network_follows VALUES(?,?,?)", args: [a.space, a.id, c.req.param("id")] });
+  return c.json({ ok: true });
+});
+networkRoutes.get("/reports", async (c) => {
+  const a = await actor(c, false), space = a?.space || "live", q = (c.req.query("q") || "").toLowerCase();
+  const reports = await rows(client, `SELECT r.*,EXISTS(SELECT 1 FROM network_candidates m WHERE (m.lost_id=r.id OR m.found_id=r.id) AND m.state NOT IN ('dismissed','rejected')) has_candidates,EXISTS(SELECT 1 FROM network_claims cl WHERE (cl.lost_id=r.id OR cl.found_id=r.id) AND cl.state IN ('submitted','verification_pending','verification_failed','verification_passed','under_review','disputed')) has_active_claims FROM network_reports r WHERE r.space=? ORDER BY r.created_at DESC,r.id`, [space]);
+  return c.json({ reports: reports.filter((r) => (!c.req.query("place") || r.place_id === c.req.query("place")) && (!q || `${r.title} ${r.description} ${r.category}`.toLowerCase().includes(q))).map(reportView) });
+});
+networkRoutes.post("/reports", async (c) => {
+  const a = await actor(c);
+  assert(a.role !== "presenter", 403, "Choose the owner or finder persona.");
+  const b = await body(c);
+  const parsed = z7.object({ type: z7.enum(["lost", "found"]), title: z7.string().trim().min(3).max(100), description: z7.string().trim().min(5).max(1200), category: z7.enum(["Bag", "Electronics", "Wallet", "Keys", "ID Card", "Other", "Cards"]), place_id: z7.string(), color: z7.string().max(30).default(""), brand: z7.string().max(40).default(""), model: z7.string().max(40).default(""), size: z7.string().max(30).default(""), answer: z7.string().trim().min(3).max(200), occurred_at: z7.number().int().positive(), photo: z7.string().max(8e6).optional() }).parse(b);
+  assert(places.some((p) => p.id === parsed.place_id), 400, "Choose a listed place.");
+  const zone = await validateZone(client, parsed.place_id, b.zone_id);
+  let photo = null;
+  let imageFeature = "";
+  if (parsed.photo) {
+    assert(/^data:image\/(jpeg|png|webp);base64,/.test(parsed.photo), 400, "Use a JPEG, PNG or WebP photo.");
+    const bytes = Buffer.from(parsed.photo.split(",")[1], "base64");
+    assert(bytes.length <= config.maxPhotoBytes, 400, "Photo is too large.");
+    photo = (await processUploadedImage(bytes, ["ID Card", "Wallet", "Cards"].includes(parsed.category), "db")).publicImageUrl;
+  }
+  if (photo) {
+    const sharp = (await import("sharp")).default;
+    const pixels = await sharp(Buffer.from(photo.split(",")[1], "base64")).greyscale().resize(9, 8, { fit: "fill" }).raw().toBuffer();
+    imageFeature = Array.from({ length: 64 }, (_, i) => pixels[Math.floor(i / 8) * 9 + i % 8] > pixels[Math.floor(i / 8) * 9 + i % 8 + 1] ? "1" : "0").join("");
+  }
+  return c.json(await atomic(async (q) => {
+    const id = await nextId(q, "network_reports", a.space), now = await clock(q, a.space);
+    assert(parsed.occurred_at <= now + 6e4, 400, "Occurrence time cannot be in the future.");
+    await q.execute({ sql: "INSERT INTO network_reports(id,space,actor,type,title,description,category,place_id,color,brand,model,size,answer_hash,photo,image_feature,occurred_at,created_at,zone_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", args: [id, a.space, a.id, parsed.type, mask(parsed.title), mask(parsed.description), parsed.category, parsed.place_id, mask(parsed.color), mask(parsed.brand), mask(parsed.model), mask(parsed.size), digest(`${id}:${parsed.answer}`), photo, imageFeature, parsed.occurred_at, now, zone] });
+    await event(q, a, "report", id, null, "open");
+    return { report: reportView(await one(q, "network_reports", id, a.space)) };
+  }), 201);
+});
+networkRoutes.get("/reports/:id/photo", async (c) => {
+  const r = await one(client, "network_reports", c.req.param("id"), await scope(c));
+  assert(r.photo, 404);
+  return c.body(Buffer.from(r.photo.split(",")[1], "base64"), 200, { "Content-Type": "image/jpeg" });
+});
+networkRoutes.post("/reports/:id/state", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const r = await one(q, "network_reports", c.req.param("id"), a.space);
+    assert(r.actor === a.id || isStaff(a, r), 403);
+    assert(["closed", "withdrawn", "flagged", "open"].includes(b.state), 400, "Returns require a completed handover.");
+    await move(q, a, "report", r, b.state);
+    return { ok: true };
+  }));
+});
+networkRoutes.post("/matches/compute", async (c) => {
+  const a = await actor(c);
+  assert(a.role !== "presenter", 403);
+  return c.json(await atomic(async (q) => {
+    const reports = await rows(q, "SELECT * FROM network_reports WHERE space=? AND state='open'", [a.space]);
+    for (const l of reports.filter((r) => r.type === "lost"))
+      for (const f of reports.filter((r) => r.type === "found")) {
+        if (l.actor === f.actor || locationRelevance(l.place_id, f.place_id) === 0 || l.category !== f.category || Math.abs(f.occurred_at - l.occurred_at) > 30 * 864e5)
+          continue;
+        const evidence = evidenceFor(l, f);
+        if (evidence.score < 40)
+          continue;
+        const id = await nextId(q, "network_candidates", a.space);
+        const result = await q.execute({ sql: "INSERT OR IGNORE INTO network_candidates VALUES(?,?,?,?,?,?)", args: [id, a.space, l.id, f.id, "suggested", JSON.stringify(evidence)] });
+        if (result.rowsAffected) {
+          await event(q, a, "candidate", id, null, "suggested");
+          await notice(q, a, l.actor, "match", id);
+        }
+      }
+    return { ok: true };
+  }));
+});
+networkRoutes.get("/matches", async (c) => c.json({ matches: (await rows(client, "SELECT * FROM network_candidates WHERE space=? ORDER BY id", [await scope(c)])).map((r) => ({ ...r, evidence: JSON.parse(r.evidence) })).sort((a, b) => b.evidence.score - a.evidence.score || a.id.localeCompare(b.id)) }));
+networkRoutes.post("/matches/:id/state", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const m = await one(q, "network_candidates", c.req.param("id"), a.space), l = await one(q, "network_reports", m.lost_id, a.space);
+    assert(l.actor === a.id, 403);
+    assert(["viewed", "dismissed", "suggested"].includes(b.state), 400);
+    await move(q, a, "candidate", m, b.state);
+    return { ok: true };
+  }));
+});
+networkRoutes.post("/sightings", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const r = await one(q, "network_reports", text2(b.report_id), a.space);
+    assert(r.type === "lost" && r.state === "open", 409);
+    assert(places.some((p) => p.id === b.place_id), 400);
+    const zone = await validateZone(q, b.place_id, b.zone_id);
+    const id = await nextId(q, "network_sightings", a.space);
+    await q.execute({ sql: "INSERT INTO network_sightings(id,space,report_id,actor,place_id,text,state,zone_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)", args: [id, a.space, r.id, a.id, b.place_id, mask(text2(b.text)), "submitted", zone, await clock(q, a.space)] });
+    await event(q, a, "sighting", id, null, "submitted");
+    const s = await one(q, "network_sightings", id, a.space);
+    await move(q, a, "sighting", s, "visible");
+    await notice(q, a, r.actor, "sighting", id);
+    for (const f of await rows(q, "SELECT actor FROM network_follows WHERE space=? AND place_id=?", [a.space, b.place_id]))
+      await notice(q, a, f.actor, "sighting", id);
+    return { id };
+  }), 201);
+});
+networkRoutes.get("/sightings", async (c) => c.json({ sightings: await rows(client, "SELECT * FROM network_sightings WHERE space=? AND state='visible'", [await scope(c)]) }));
+networkRoutes.post("/sightings/:id/state", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const s = await one(q, "network_sightings", c.req.param("id"), a.space), r = await one(q, "network_reports", s.report_id, a.space);
+    assert(b.state === "flagged" || s.actor === a.id || isStaff(a, r), 403);
+    await move(q, a, "sighting", s, text2(b.state));
+    return { ok: true };
+  }));
+});
+networkRoutes.post("/claims", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const f = await one(q, "network_reports", text2(b.found_id), a.space), l = await one(q, "network_reports", text2(b.lost_id), a.space);
+    assert(f.type === "found" && l.type === "lost" && l.actor === a.id && f.actor !== a.id, 403);
+    assert(f.state === "open" && l.state === "open", 409);
+    const id = await nextId(q, "network_claims", a.space);
+    await q.execute({ sql: "INSERT INTO network_claims(id,space,found_id,lost_id,actor,created_at) VALUES(?,?,?,?,?,?)", args: [id, a.space, f.id, l.id, a.id, await clock(q, a.space)] });
+    await event(q, a, "claim", id, null, "submitted");
+    const cl = await one(q, "network_claims", id, a.space);
+    await move(q, a, "claim", cl, "verification_pending");
+    for (const m of await rows(q, "SELECT * FROM network_candidates WHERE space=? AND lost_id=? AND found_id=? AND state IN ('suggested','viewed')", [a.space, l.id, f.id]))
+      await move(q, a, "candidate", m, "claim_linked");
+    await notice(q, a, f.actor, "claim", id);
+    return { claim: cl };
+  }), 201);
+});
+networkRoutes.post("/claims/:id/verify", async (c) => {
+  const a = await actor(c), b = await body(c), id = c.req.param("id");
+  const cl = await one(client, "network_claims", id, a.space);
+  assert(cl.actor === a.id, 403);
+  const answer = text2(b.answer, 200), peer = c.env?.incoming?.socket?.remoteAddress || "shared-peer";
+  let limited = false;
+  for (const [s, v, max] of [["account", a.id, 20], ["claim", id, 6], ["peer", peer, 200]]) {
+    if (await takeAuthSlot(`network-verify:${s}`, `${a.space}:${a.generation || 0}:${v}`, max))
+      limited = true;
+  }
+  if (limited) {
+    await atomic((q) => event(q, a, "verification", id, null, "rate_limited"));
+    return c.json({ error: "Verification unavailable. Try later or request manual review." }, 429);
+  }
+  const result = await atomic(async (q) => {
+    const r = await one(q, "network_claims", id, a.space), now = await clock(q, a.space);
+    if (r.attempts >= 3 || r.next_attempt > now || !["verification_pending", "verification_failed"].includes(r.state)) {
+      await event(q, a, "verification", id, null, "unavailable");
+      return { passed: false, remaining: Math.max(0, 3 - r.attempts) };
+    }
+    if (r.state === "verification_failed")
+      await move(q, a, "claim", r, "verification_pending");
+    const f = await one(q, "network_reports", r.found_id, a.space);
+    const passed = timingSafeEqual(Buffer.from(f.answer_hash, "hex"), Buffer.from(digest(`${f.id}:${answer}`), "hex"));
+    const attempts = r.attempts + 1;
+    await q.execute({ sql: "UPDATE network_claims SET attempts=?,next_attempt=? WHERE id=? AND space=?", args: [attempts, passed ? 0 : now + attempts * 3e4, id, a.space] });
+    await event(q, a, "verification", id, null, passed ? "passed" : "failed");
+    await move(q, a, "claim", r, passed ? "verification_passed" : "verification_failed");
+    if (!passed && attempts >= 3)
+      await move(q, a, "claim", r, "under_review");
+    return { passed, remaining: 3 - attempts };
+  });
+  return c.json(result);
+});
+networkRoutes.post("/claims/:id/review", async (c) => {
+  const a = await actor(c), b = await body(c), decision = z7.enum(["approved", "rejected", "under_review"]).parse(b.state), reason = mask(text2(b.reason, 400));
+  return c.json(await atomic(async (q) => {
+    const cl = await one(q, "network_claims", c.req.param("id"), a.space), f = await one(q, "network_reports", cl.found_id, a.space), l = await one(q, "network_reports", cl.lost_id, a.space);
+    assert(reviewer(a, f) && cl.actor !== a.id, 403);
+    assert(f.state === "open" && l.state === "open", 409, "The reports are no longer open.");
+    if (decision === "approved")
+      assert(["verification_passed", "under_review"].includes(cl.state), 409, "Verify or complete manual review first.");
+    await move(q, a, "claim", cl, decision);
+    await q.execute({ sql: "UPDATE network_claims SET decision=? WHERE id=? AND space=?", args: [reason, cl.id, a.space] });
+    await notice(q, a, cl.actor, `claim_${decision}`, cl.id);
+    return { ok: true };
+  }));
+});
+networkRoutes.post("/claims/:id/withdraw", async (c) => {
+  const a = await actor(c);
+  return c.json(await atomic(async (q) => {
+    const cl = await one(q, "network_claims", c.req.param("id"), a.space);
+    assert(cl.actor === a.id, 403);
+    await move(q, a, "claim", cl, "withdrawn");
+    return { ok: true };
+  }));
+});
+networkRoutes.post("/claims/:id/dispute", async (c) => {
+  const a = await actor(c);
+  return c.json(await atomic(async (q) => {
+    const cl = await one(q, "network_claims", c.req.param("id"), a.space), f = await one(q, "network_reports", cl.found_id, a.space);
+    assert(a.id === cl.actor || reviewer(a, f), 403);
+    assert(f.state === "open", 409);
+    const hs = await rows(q, "SELECT * FROM network_handovers WHERE claim_id=? AND space=?", [cl.id, a.space]);
+    for (const h of hs)
+      if (["approved", "token_issued"].includes(h.state))
+        await move(q, a, "handover", h, "cancelled");
+    await move(q, a, "claim", cl, "disputed");
+    const id = await nextId(q, "network_disputes", a.space);
+    await q.execute({ sql: "INSERT INTO network_disputes VALUES(?,?,?,?,?)", args: [id, a.space, cl.id, "open", ""] });
+    await event(q, a, "dispute", id, null, "open");
+    return { id };
+  }), 201);
+});
+networkRoutes.post("/disputes/:id/state", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const d = await one(q, "network_disputes", c.req.param("id"), a.space), cl = await one(q, "network_claims", d.claim_id, a.space), f = await one(q, "network_reports", cl.found_id, a.space);
+    assert(reviewer(a, f) && cl.actor !== a.id, 403);
+    await move(q, a, "dispute", d, text2(b.state));
+    if (b.state === "decided") {
+      await q.execute({ sql: "UPDATE network_disputes SET decision=? WHERE id=?", args: [mask(text2(b.reason, 400)), d.id] });
+      await move(q, a, "claim", cl, "under_review");
+    }
+    return { ok: true };
+  }));
+});
+networkRoutes.post("/custody", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const r = await one(q, "network_reports", text2(b.report_id), a.space);
+    assert(isStaff(a, r) && r.type === "found" && r.state === "open", 403);
+    const id = await nextId(q, "network_custody", a.space);
+    await q.execute({ sql: "INSERT INTO network_custody VALUES(?,?,?,?,?)", args: [id, a.space, r.id, "received", a.org] });
+    await event(q, a, "custody", id, null, "received");
+    await notice(q, a, r.actor, "organization", id);
+    return { id };
+  }), 201);
+});
+networkRoutes.post("/custody/:id/state", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const cr = await one(q, "network_custody", c.req.param("id"), a.space), r = await one(q, "network_reports", cr.report_id, a.space);
+    assert(isStaff(a, r), 403);
+    assert(["stored", "disposed"].includes(b.state), 400, "Release requires handover.");
+    await move(q, a, "custody", cr, b.state);
+    return { ok: true };
+  }));
+});
+networkRoutes.post("/handovers", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const cl = await one(q, "network_claims", text2(b.claim_id), a.space), f = await one(q, "network_reports", cl.found_id, a.space);
+    assert(reviewer(a, f), 403);
+    assert(cl.state === "approved" && f.state === "open", 409, "An approved, undisputed claim is required.");
+    const id = await nextId(q, "network_handovers", a.space);
+    await q.execute({ sql: "INSERT INTO network_handovers VALUES(?,?,?,?,?,?,?)", args: [id, a.space, cl.id, f.id, "approved", null, null] });
+    await event(q, a, "handover", id, null, "approved");
+    await notice(q, a, cl.actor, "handover", id);
+    return { id };
+  }), 201);
+});
+networkRoutes.post("/handovers/:id/token", async (c) => {
+  const a = await actor(c);
+  return c.json(await atomic(async (q) => {
+    const h = await one(q, "network_handovers", c.req.param("id"), a.space), cl = await one(q, "network_claims", h.claim_id, a.space);
+    assert(cl.actor === a.id, 403);
+    assert(cl.state === "approved", 409);
+    const token = randomBytes(24).toString("hex");
+    await move(q, a, "handover", h, "token_issued");
+    const expires = await clock(q, a.space) + 3e5;
+    await q.execute({ sql: "UPDATE network_handovers SET token_hash=?,expires_at=? WHERE id=?", args: [digest(token), expires, h.id] });
+    return { token, expires_at: expires };
+  }));
+});
+networkRoutes.post("/handovers/:id/complete", async (c) => {
+  const a = await actor(c), b = await body(c);
+  const result = await atomic(async (q) => {
+    const h = await one(q, "network_handovers", c.req.param("id"), a.space), cl = await one(q, "network_claims", h.claim_id, a.space), f = await one(q, "network_reports", cl.found_id, a.space), l = await one(q, "network_reports", cl.lost_id, a.space);
+    assert(reviewer(a, f), 403);
+    assert(cl.state === "approved" && f.state === "open" && l.state === "open", 409);
+    const disputes = await rows(q, "SELECT 1 FROM network_disputes WHERE claim_id=? AND state NOT IN ('decided','closed')", [cl.id]);
+    assert(!disputes.length, 409, "Resolve disputes first.");
+    if (h.state === "token_issued") {
+      if (h.expires_at <= await clock(q, a.space)) {
+        await move(q, a, "handover", h, "expired");
+        return { expired: true };
+      }
+      const supplied = typeof b.token === "string" ? b.token : "";
+      assert(timingSafeEqual(Buffer.from(h.token_hash, "hex"), Buffer.from(digest(supplied), "hex")), 403, "Invalid handover token.");
+    } else
+      assert(h.state === "approved" && b.authorized === true, 409, "Confirm authorized handover.");
+    if (orgFor(f.place_id)) {
+      const [cr] = await rows(q, "SELECT * FROM network_custody WHERE report_id=? AND space=?", [f.id, a.space]);
+      assert(cr && ["received", "stored"].includes(cr.state), 409, "Register custody before release.");
+      await move(q, a, "custody", cr, "released");
+    }
+    await move(q, a, "handover", h, "completed");
+    await move(q, a, "report", f, "returned");
+    await move(q, a, "report", l, "returned");
+    for (const other of await rows(q, "SELECT * FROM network_claims WHERE space=? AND id<>? AND (found_id=? OR lost_id=?) AND state NOT IN ('rejected','withdrawn')", [a.space, cl.id, f.id, l.id])) {
+      await move(q, a, "claim", other, "rejected");
+      await q.execute({ sql: "UPDATE network_claims SET decision=? WHERE id=?", args: ["Another claim completed an authorized handover.", other.id] });
+      await notice(q, a, other.actor, "claim_rejected", other.id);
+    }
+    for (const m of await rows(q, "SELECT * FROM network_candidates WHERE space=? AND lost_id=? AND found_id=? AND state='claim_linked'", [a.space, l.id, f.id]))
+      await move(q, a, "candidate", m, "confirmed_by_humans");
+    await notice(q, a, cl.actor, "handover_completed", h.id);
+    return { ok: true };
+  });
+  return result.expired ? c.json({ error: "Handover token expired." }, 409) : c.json(result);
+});
+networkRoutes.post("/messages", async (c) => {
+  const a = await actor(c), b = await body(c);
+  return c.json(await atomic(async (q) => {
+    const cl = await one(q, "network_claims", text2(b.claim_id), a.space), f = await one(q, "network_reports", cl.found_id, a.space);
+    assert(cl.actor === a.id || reviewer(a, f), 403);
+    const id = await nextId(q, "network_messages", a.space);
+    await q.execute({ sql: "INSERT INTO network_messages VALUES(?,?,?,?,?,?)", args: [id, a.space, cl.id, a.id, mask(text2(b.text)), await clock(q, a.space)] });
+    await event(q, a, "message", id, null, "sent");
+    await notice(q, a, a.id === cl.actor ? f.actor : cl.actor, "message", id);
+    return { id };
+  }), 201);
+});
+networkRoutes.get("/activity", async (c) => {
+  const a = await actor(c), reports = await rows(client, "SELECT * FROM network_reports WHERE space=?", [a.space]);
+  const visible = (r) => r.actor === a.id || isStaff(a, r), ids = new Set(reports.filter(visible).map((r) => r.id));
+  const claims2 = (await rows(client, "SELECT * FROM network_claims WHERE space=?", [a.space])).filter((cl) => cl.actor === a.id || ids.has(cl.found_id));
+  const claimIds = new Set(claims2.map((cl) => cl.id));
+  return c.json({ reports: reports.filter(visible).map(reportView), claims: claims2, handovers: (await rows(client, "SELECT id,space,claim_id,found_id,state,expires_at FROM network_handovers WHERE space=?", [a.space])).filter((h) => claimIds.has(h.claim_id)), custody: (await rows(client, "SELECT * FROM network_custody WHERE space=?", [a.space])).filter((r) => ids.has(r.report_id)), disputes: (await rows(client, "SELECT * FROM network_disputes WHERE space=?", [a.space])).filter((d) => claimIds.has(d.claim_id)), messages: (await rows(client, "SELECT * FROM network_messages WHERE space=? ORDER BY created_at,id", [a.space])).filter((m) => claimIds.has(m.claim_id)) });
+});
+networkRoutes.get("/notifications", async (c) => {
+  const a = await actor(c);
+  return c.json({ notifications: await rows(client, "SELECT * FROM network_notifications WHERE space=? AND actor=? ORDER BY created_at DESC,id", [a.space, a.id]), preferences: await rows(client, "SELECT type,enabled FROM network_preferences WHERE space=? AND actor=?", [a.space, a.id]), emailStatus: a.space === "live" ? "Email delivery is not configured" : "Simulation: email preview" });
+});
+networkRoutes.post("/notifications/:id/read", async (c) => {
+  const a = await actor(c);
+  await client.execute({ sql: "UPDATE network_notifications SET read=1 WHERE id=? AND space=? AND actor=?", args: [c.req.param("id"), a.space, a.id] });
+  return c.json({ ok: true });
+});
+networkRoutes.post("/preferences", async (c) => {
+  const a = await actor(c), b = await body(c);
+  assert(["match", "sighting", "message", "claim", "handover", "organization"].includes(b.type) && typeof b.enabled === "boolean", 400);
+  await client.execute({ sql: "INSERT INTO network_preferences VALUES(?,?,?,?) ON CONFLICT(space,actor,type) DO UPDATE SET enabled=excluded.enabled", args: [a.space, a.id, b.type, b.enabled ? 1 : 0] });
+  return c.json({ ok: true });
+});
+networkRoutes.get("/events", async (c) => {
+  const a = await actor(c);
+  assert(a.role === "presenter" && a.space !== "live", 403);
+  return c.json({ events: await rows(client, "SELECT * FROM network_events WHERE space=? ORDER BY created_at,seq", [a.space]) });
+});
+networkRoutes.get("/architecture", (c) => c.json({ components: [
+  { id: "ui", name: "Frontend", status: "Implemented", files: ["public/network.html", "public/network.js", "public/network.css"], tech: "Vanilla JavaScript + HTML + CSS", flow: "Browser \u2192 local Hono API; no external assets" },
+  { id: "api", name: "Recovery API", status: "Implemented", files: ["src/network/routes.ts", "src/network/store.ts"], tech: "Hono 4 / TypeScript / Zod", flow: "Authenticated API \u2192 scoped transaction \u2192 persisted events and inbox" },
+  { id: "ai", name: "Match intelligence", status: "Implemented", files: ["src/network/matching.ts", "src/ai/matcher.ts", "src/ai/banglish.ts"], tech: "Deterministic bilingual lexical matcher; public structured attributes", flow: "Public reports \u2192 candidate retrieval \u2192 stored weighted evidence; semantic image model unavailable; public-photo fingerprint implemented" },
+  { id: "db", name: "Database", status: "Implemented", files: ["src/network/store.ts", "src/db/index.ts"], tech: "libSQL client 0.18 / SQLite locally", flow: "Separate entity tables, unique winning-claim indexes, append-only events" },
+  { id: "demo", name: "Scenario fixtures", status: "Simulated", files: ["src/network/routes.ts", "public/scenarios.js"], tech: "Fixed clock and scenario namespaces", flow: "Presenter UI \u2192 ordinary API commands; simulations use real persistence" }
+] }));
+var playing = /* @__PURE__ */ new Set();
+networkRoutes.get("/demo/script", async (c) => {
+  if (!DEMO)
+    return c.notFound();
+  const a = await actor(c);
+  assert(a.space !== "live", 403);
+  const scenario = a.space.replace("demo-", "");
+  const [run] = await rows(client, "SELECT cursor FROM network_runs WHERE space=?", [a.space]);
+  return c.json({ cursor: Number(run?.cursor || 0), steps: scenarioSteps(scenario).map(({ label, persona, screen }) => ({ label, persona, screen })) });
+});
+networkRoutes.post("/demo/play", async (c) => {
+  if (!DEMO)
+    return c.notFound();
+  const a = await actor(c);
+  assert(a.role === "presenter" && a.space !== "live", 403);
+  assert(!playing.has(a.space), 409, "Scenario is already playing.");
+  const b = await body(c), scenario = a.space.replace("demo-", "");
+  const count3 = z7.number().int().min(0).max(scenarioSteps(scenario).length).parse(b.count);
+  playing.add(a.space);
+  try {
+    const resetResult = await atomic((q) => reset(q, scenario));
+    await playScenario(scenario, count3, async (persona, path5, body2) => {
+      const token = await new SignJWT2({ space: a.space, generation: resetResult.generation }).setProtectedHeader({ alg: "HS256" }).setSubject(`${a.space}:${persona}`).setIssuer("campusfind-network").setAudience(config.appUrl).setIssuedAt().setExpirationTime("2h").sign(key2);
+      const response = await networkRoutes.request(path5, { method: "POST", headers: { "Content-Type": "application/json", Cookie: `campusfind_network=${token}` }, body: JSON.stringify(body2) });
+      assert(response.ok, 409, `Scenario command failed (${response.status}): ${path5.split("/")[1]}.`);
+      return response.json();
+    });
+    await client.execute({ sql: "INSERT INTO network_runs VALUES(?,?) ON CONFLICT(space) DO UPDATE SET cursor=excluded.cursor", args: [a.space, count3] });
+    await session(c, { ...a, ...resetResult });
+    return c.json({ ok: true, cursor: count3 });
+  } finally {
+    playing.delete(a.space);
+  }
+});
+
 // src/app.ts
-var app = new Hono4();
+import { ZodError } from "zod";
+var app = new Hono9();
 app.onError((error, c) => {
-  if (error instanceof HTTPException5) return c.json({ error: error.message }, error.status);
+  if (error instanceof ZodError) return c.json({ error: "Check the form fields and try again." }, 400);
+  if (error instanceof HTTPException8) return c.json({ error: error.message }, error.status);
   const cause = error.cause;
   const code = cause?.code || error.code;
   const extendedCode = cause?.extendedCode || error.extendedCode;
@@ -2735,6 +4562,7 @@ app.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "no-referrer");
   c.header("X-Frame-Options", "DENY");
+  c.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   if (IS_PRODUCTION) c.header("Strict-Transport-Security", "max-age=31536000");
   await next();
 });
@@ -2752,6 +4580,7 @@ var formLimit = bodyLimit({ maxSize: config.maxPhotoBytes + 128 * 1024, onError:
 var textLimit = bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ error: "Request is too large." }, 413) });
 app.use("/api/*", (c, next) => {
   const upload = /^multipart\/form-data\b/i.test(c.req.header("Content-Type") ?? "") && (c.req.method === "POST" && /^\/api\/items\/?$/.test(c.req.path) || c.req.method === "PATCH" && /^\/api\/items\/[^/]+$/.test(c.req.path));
+  if (c.req.method === "POST" && c.req.path === "/api/network/reports") return bodyLimit({ maxSize: 8 * 1024 * 1024, onError: (c2) => c2.json({ error: "Photo is too large." }, 413) })(c, next);
   return (upload ? formLimit : textLimit)(c, next);
 });
 var checking;
@@ -2761,10 +4590,10 @@ app.get("/api/health", async (c) => {
   });
   let timer;
   try {
-    const ready = await Promise.race([checking, new Promise((resolve) => {
+    const ready3 = await Promise.race([checking, new Promise((resolve) => {
       timer = setTimeout(() => resolve(false), IS_PRODUCTION ? 15e3 : 6e4);
     })]);
-    if (!ready) return c.json({ ok: false }, 503);
+    if (!ready3) return c.json({ ok: false }, 503);
     return c.json({ ok: true, aiProvider: getEmbeddingProvider().name, mail: isMailEnabled() ? "ready" : "disabled", maxPhotoBytes: config.maxPhotoBytes, timestamp: (/* @__PURE__ */ new Date()).toISOString() });
   } finally {
     clearTimeout(timer);
@@ -2779,8 +4608,8 @@ app.get("/api/uploads/public/:filename", async (c) => {
   if (filename !== path4.basename(filename) || !filename.endsWith(".jpg")) return c.notFound();
   const fullPath = path4.resolve("uploads/public", filename);
   if (!fs3.existsSync(fullPath)) return c.notFound();
-  const { rows } = await client.execute("SELECT 1 FROM items WHERE public_image_url = ? LIMIT 1", [`/api/uploads/public/${filename}`]);
-  if (!rows.length) return c.notFound();
+  const { rows: rows2 } = await client.execute("SELECT 1 FROM items WHERE public_image_url = ? LIMIT 1", [`/api/uploads/public/${filename}`]);
+  if (!rows2.length) return c.notFound();
   try {
     return c.body(fs3.readFileSync(fullPath), 200, { "Content-Type": "image/jpeg" });
   } catch (error) {
@@ -2788,9 +4617,14 @@ app.get("/api/uploads/public/:filename", async (c) => {
     throw error;
   }
 });
+app.route("/api/network", networkRoutes);
 app.route("/api/auth", authRoutes);
 app.route("/api/items", itemRoutes);
 app.route("/api/claims", claimRoutes);
+app.route("/api/notifications", notificationRoutes);
+app.route("/api/watchlists", watchlistRoutes);
+app.route("/api/ui", uiRoutes);
+app.get("/index.html", (c) => c.redirect("/" + new URL(c.req.url).search));
 var app_default = app;
 
 // api/hono.ts

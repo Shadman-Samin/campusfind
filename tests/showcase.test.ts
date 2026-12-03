@@ -88,6 +88,7 @@ async function fixtureCode(id: string, stored: string) {
 }
 
 const families = [
+  ["FARMGATE", "Backpack", "OPEN", 2, null],
   ["WALLET", "Wallet", "OPEN", 2, null],
   ["ID", "ID Card", "CLAIMED", 3, "APPROVED"],
   ["KEYS", "Keys", "CLAIMED", 3, "PENDING"],
@@ -135,7 +136,7 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     });
     report = await showcase.seedShowcase();
     assert.equal(report.fresh, true);
-    assert.deepEqual(report.inserted, { users: 3, items: 13, matches: 5, claims: 3, notifications: 6 });
+    assert.deepEqual(report.inserted, { users: 3, items: 15, matches: 6, claims: 3, notifications: 7 });
     assert.deepEqual(await counts(), report.inserted);
     const accounts = await db.select().from(users);
     assert.deepEqual(accounts.map((row) => [row.name, row.email, row.role]).sort(), [
@@ -150,7 +151,7 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     }
   });
 
-  test("showcase has five distinct typed pairs with valid claim owners and checkpoint states", async () => {
+  test("showcase has six distinct typed pairs with valid claim owners and checkpoint states", async () => {
     const reports = await db.select().from(items);
     const links = await db.select().from(matches);
     const ownershipClaims = await db.select().from(claims);
@@ -217,6 +218,12 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     const rows = await db.select().from(items);
     const familyImages = new Set<string>();
     for (const row of rows) {
+      if (row.id.startsWith("CF-DEMO-FARMGATE-")) {
+        assert.equal(row.publicImageUrl, null, "original category illustration is used instead of an unrelated photograph");
+        assert.equal(row.privateImageUrl, null);
+        assert.equal(row.visualType, "backpack");
+        continue;
+      }
       await assertBundledPhoto(row.id, row.privateImageUrl);
       const publicBytes = imageBytes(row.publicImageUrl);
       const privateBytes = imageBytes(row.privateImageUrl);
@@ -244,19 +251,19 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     const rows = await db.select().from(items);
     const ownershipClaims = await db.select().from(claims);
     const alerts = await db.select().from(notifications);
-    assert.equal(embeddingInputs.length, 13);
-    assert.equal(new Set(embeddingInputs).size, 13);
+    assert.equal(embeddingInputs.length, 15);
+    assert.equal(new Set(embeddingInputs).size, 15);
     for (const row of rows) assert.ok(embeddingInputs.includes(buildItemText(row)));
     const publicProjection = rows.map(({ title, description, category, zone, locationDetail, verifyPrompt }) => ({ title, description, category, zone, locationDetail, verifyPrompt }));
     const publicText = JSON.stringify([publicProjection, alerts.map(({ title, message }) => ({ title, message })), embeddingInputs, report]);
     const privateValues = [...rows.map((row) => row.privateVerificationDetail), ...ownershipClaims.map((row) => row.proofText)];
-    for (const fragment of ["violet library membership card", "637", "Software Engineering", "PALASH", "Rainy Afternoon", "comet sticker", "Meet me under the old banyan tree", "orange paper ticket", "parallel scratches", "embossed crescent"]) {
+    for (const fragment of ["violet library membership card", "637", "Software Engineering", "PALASH", "Rainy Afternoon", "comet sticker", "Meet me under the old banyan tree", "orange paper ticket", "parallel scratches", "embossed crescent", "pressed shiuli flower"]) {
       assert.ok(!publicText.includes(fragment), "a private identifying fragment entered public text");
     }
     for (const value of privateValues) {
       assert.ok(!publicText.includes(value), "a private fixture value entered public text");
       for (const row of rows) {
-        assert.ok(!imageBytes(row.publicImageUrl).includes(Buffer.from(value)), "a private value entered image bytes");
+        assert.ok(!row.publicImageUrl || !imageBytes(row.publicImageUrl).includes(Buffer.from(value)), "a private value entered image bytes");
       }
     }
     for (const claim of ownershipClaims) {
@@ -298,7 +305,8 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     assert.ok(!text.includes("handoverCode"));
     for (const value of privateValues) assert.ok(!text.includes(value), "a private answer reached the matches API");
     const suggestions = (JSON.parse(text) as { matches: Array<{ id: string }> }).matches;
-    assert.equal(suggestions.length, 4);
+    assert.equal(suggestions.length, 5);
+    assert.ok(suggestions.some((row) => row.id === "M-DEMO-FARMGATE"));
     assert.ok(!suggestions.some((row) => row.id === "M-DEMO-BACKPACK"));
   });
 
@@ -422,14 +430,14 @@ test("showcase prepare-only CLI creates different fresh databases and ignores an
       const output = JSON.parse(result.stdout.trim());
       assert.equal(output.fresh, true);
       assert.equal(output.port, 3107);
-      assert.deepEqual(output.inserted, { users: 3, items: 13, matches: 5, claims: 3, notifications: 6 });
+      assert.deepEqual(output.inserted, { users: 3, items: 15, matches: 6, claims: 3, notifications: 7 });
       assert.notEqual(output.databasePath, originalPath);
       assert.ok(path.relative(presentation, output.databasePath).startsWith("campusfind-demo-"));
       assert.equal(output.databaseUrl, fixtureUrl(output.databasePath));
       assert.ok(fs.existsSync(output.databasePath));
       const prepared = createClient({ url: output.databaseUrl });
       try {
-        assert.equal(Number((await prepared.execute("SELECT COUNT(*) AS count FROM items")).rows[0].count), 13);
+        assert.equal(Number((await prepared.execute("SELECT COUNT(*) AS count FROM items")).rows[0].count), 15);
         const rows = (await prepared.execute("SELECT private_verification_detail FROM items")).rows;
         for (const row of rows) assert.ok(!result.stdout.includes(String(row.private_verification_detail)), "CLI printed a private answer");
         const codes = (await prepared.execute("SELECT handover_code FROM claims WHERE handover_code IS NOT NULL")).rows;

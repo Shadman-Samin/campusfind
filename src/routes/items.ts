@@ -84,7 +84,7 @@ function publicThumbnail(item: Pick<typeof items.$inferSelect, "id" | "publicIma
 type PublicItemRow = Omit<typeof items.$inferSelect, "privateImageUrl" | "locationDetail" | "privateLocationDetail">
   & Partial<Pick<typeof items.$inferSelect, "locationDetail" | "privateLocationDetail">>;
 
-function sanitizePublicItem(item: PublicItemRow, viewerId?: string | null, viewerRole?: string) {
+export function sanitizePublicItem(item: PublicItemRow, viewerId?: string | null, viewerRole?: string) {
   const canSeePrivate = Boolean(viewerId && (viewerId === item.userId || viewerRole === "staff"));
   const exact = canSeePrivate ? (item.locationDetail || item.privateLocationDetail || "").trim() : "";
   const visibleLocation: { zone: string; locationDetail?: string } = canSeePrivate
@@ -99,8 +99,6 @@ function sanitizePublicItem(item: PublicItemRow, viewerId?: string | null, viewe
     zone: item.zone,
     location: publicLocation(visibleLocation),
     description: item.description,
-    verifyPrompt:
-      item.verifyPrompt || "Provide a private identifying detail that only the true owner would know.",
     custody: item.custody,
     sensitive: item.sensitive,
     publicImageUrl: publicThumbnail(item),
@@ -117,6 +115,19 @@ function sanitizePublicItem(item: PublicItemRow, viewerId?: string | null, viewe
   };
 }
 
+// UI labels describe existing evidence; they never alter the stored ranking.
+function matchPresentation(lost: Parameters<typeof computeMatch>[0], found: Parameters<typeof computeMatch>[1], score: number) {
+  const distinctive = computeMatch(lost, found).alertEvidence;
+  const plainReasons = [
+    "The public descriptions have details in common.",
+    ...(lost.category && lost.category.toLowerCase() === found.category.toLowerCase() ? ["Both reports describe the same kind of item."] : []),
+    ...(lost.zone && lost.zone.toLowerCase() === found.zone.toLowerCase() ? ["Both reports are from the same place."] : []),
+    ...(lost.occurredAt && found.occurredAt && Math.abs(lost.occurredAt - found.occurredAt) < 172800000 ? ["The reported times are close together."] : []),
+    ...(distinctive ? ["The reports share a distinctive public detail."] : []),
+  ];
+  return { distinctive, band: score < PUBLISHED_MATCH_SCORE ? "Weak" : distinctive ? "Strong lead" : "Possible match", plainReasons };
+}
+
 // GET /api/items (Live Feed + Hybrid Bilingual Semantic Search)
 itemRoutes.get("/", async (c) => {
   const q = (c.req.query("q") || "").trim();
@@ -127,6 +138,7 @@ itemRoutes.get("/", async (c) => {
   const user = await getSessionUser(c);
 
   const filtered = await db.select(reportColumns).from(items).where(and(
+    ne(items.status, "WITHDRAWN"),
     type === "ALL" ? undefined : eq(items.type, type),
     category === "ALL" ? undefined : eq(items.category, category),
     zone === "ALL" ? undefined : eq(items.zone, zone),
@@ -168,7 +180,7 @@ itemRoutes.post("/preview-matches", async (c) => {
   if ((type !== "LOST" && type !== "FOUND") || (!title && !description)) return c.json({ candidates: [] });
   const oppositeType = type === "LOST" ? "FOUND" : "LOST";
   const candidates = await db.select({ ...matchColumns, publicImageUrl: reportColumns.publicImageUrl, updatedAt: items.updatedAt, sensitive: items.sensitive })
-    .from(items).where(and(eq(items.type, oppositeType), ne(items.status, "RETURNED")));
+    .from(items).where(and(eq(items.type, oppositeType), ne(items.status, "RETURNED"), ne(items.status, "WITHDRAWN")));
 
   const draftEmbedding = candidates.some((i) => i.embeddingJson) ? await getEmbedding(buildItemText(fields)) : null;
   const draftItem = {
@@ -191,6 +203,7 @@ itemRoutes.post("/preview-matches", async (c) => {
       location: publicLocation(candidate), createdAt: candidate.createdAt, score,
       publicImageUrl: publicThumbnail(candidate), sensitive: candidate.sensitive,
       ...describeMatch(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, reasons),
+      ...matchPresentation(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, score),
     }));
 
   return c.json({ candidates: ranked });
@@ -211,11 +224,13 @@ itemRoutes.get("/matches", async (c) => {
     .map((m) => {
       const lost = itemMap.get(m.lostItemId);
       const found = itemMap.get(m.foundItemId);
-      if (!lost || !found || lost.status === "RETURNED" || found.status === "RETURNED") return null;
+      if (!lost || !found || ["RETURNED", "WITHDRAWN"].includes(lost.status) || ["RETURNED", "WITHDRAWN"].includes(found.status)) return null;
+      if (user.role !== "staff" && lost.userId !== user.id && found.userId !== user.id) return null;
       return {
         id: m.id,
         score: m.score,
         ...describeMatch(lost, found, JSON.parse(m.reasonsJson) as string[]),
+        ...matchPresentation(lost, found, m.score),
         lostReport: sanitizePublicItem(lost),
         foundCandidate: sanitizePublicItem(found),
       };
@@ -235,6 +250,8 @@ itemRoutes.patch("/matches/:id/dismiss", async (c) => {
   if (!parsed.success) return c.json({ error: "Invalid dismissal value." }, 400);
   const [match] = await db.select().from(matches).where(eq(matches.id, id));
   if (!match) return c.json({ error: "Match not found." }, 404);
+  const pair = await db.select({ userId: items.userId }).from(items).where(or(eq(items.id, match.lostItemId), eq(items.id, match.foundItemId)));
+  if (user.role !== "staff" && !pair.some((item) => item.userId === user.id)) return c.json({ error: "You can only update possible matches for your own reports." }, 403);
   const dismissed = parsed.data.dismissed;
   if (dismissed) {
     await db.insert(matchDismissals).values({ matchId: id, userId: user.id }).onConflictDoNothing();
@@ -251,12 +268,13 @@ itemRoutes.post("/matches/rescore", async (c) => {
 
   const updated = await db.transaction(async (tx) => {
     const allMatches = await tx.select().from(matches);
-    const itemMap = new Map((await tx.select(matchColumns).from(items)).map((item) => [item.id, item]));
+    const itemMap = new Map((await tx.select({ ...matchColumns, userId: items.userId }).from(items)).map((item) => [item.id, item]));
     let count = 0;
     for (const match of allMatches) {
       const lost = itemMap.get(match.lostItemId);
       const found = itemMap.get(match.foundItemId);
-      if (!lost || !found || lost.status === "RETURNED" || found.status === "RETURNED") continue;
+      if (!lost || !found || ["RETURNED", "WITHDRAWN"].includes(lost.status) || ["RETURNED", "WITHDRAWN"].includes(found.status)) continue;
+      if (user.role !== "staff" && lost.userId !== user.id && found.userId !== user.id) continue;
       const result = computeMatch(lost, found);
       await tx.update(matches).set({ score: result.score, reasonsJson: JSON.stringify(result.reasons) }).where(eq(matches.id, match.id));
       count++;
@@ -264,6 +282,17 @@ itemRoutes.post("/matches/rescore", async (c) => {
     return count;
   });
   return c.json({ ok: true, updated });
+});
+
+// Verification questions are available only when an authenticated claimant asks.
+itemRoutes.get("/:id/claim-question", async (c) => {
+  const user = await getSessionUser(c);
+  if (!user) return c.json({ error: "Sign in to start an ownership claim." }, 401);
+  const [item] = await db.select({ type: items.type, status: items.status, verifyPrompt: items.verifyPrompt })
+    .from(items).where(eq(items.id, c.req.param("id")));
+  if (!item) return c.json({ error: "This report could not be found." }, 404);
+  if (item.type !== "FOUND" || ["RETURNED", "WITHDRAWN"].includes(item.status)) return c.json({ error: "This report is not accepting ownership claims." }, 409);
+  return c.json({ question: item.verifyPrompt || "What private detail would help the finder recognise your item?" });
 });
 
 itemRoutes.get("/:id/thumbnail", async (c) => {
@@ -313,7 +342,7 @@ itemRoutes.patch("/:id", async (c) => {
   const custody = String(body.custody ?? item.custody).toUpperCase() === "DESK" ? "DESK" : "FINDER";
   const privateVerificationDetail = String(body.privateVerificationDetail ?? item.privateVerificationDetail).trim();
   const requestedSensitive = (body.sensitive === undefined ? item.sensitive : multipart ? body.sensitive === "true" : Boolean(body.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
-  const uploaded = multipart && body.photo instanceof File ? body.photo : null;
+  const uploaded = multipart && body.photo instanceof File && body.photo.size > 0 ? body.photo : null;
   const sensitive = uploaded ? requestedSensitive : item.sensitive || requestedSensitive;
   const media = await prepareEditMedia(item, uploaded, sensitive);
   let persisted = false;
@@ -383,7 +412,7 @@ itemRoutes.post("/", async (c) => {
   const verifyPrompt = String(body.verifyPrompt || "").trim();
   const custody = String(body.custody || "").toUpperCase() === "DESK" ? "DESK" : "FINDER";
   const sensitive = (multipart ? body.sensitive === "true" : Boolean(body.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
-  const photo = multipart && body.photo instanceof File ? body.photo : null;
+  const photo = multipart && body.photo instanceof File && body.photo.size > 0 ? body.photo : null;
   if (type === "FOUND" && !photo?.size) return c.json({ error: "Choose a non-empty photo of the found item before publishing." }, 400);
   if (photo && photo.size > config.maxPhotoBytes) return c.json({ error: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB.` }, 400);
   const processed = photo ? await processUploadedImage(Buffer.from(await photo.arrayBuffer()), sensitive) : null;
@@ -424,8 +453,10 @@ itemRoutes.post("/", async (c) => {
 
   const result = await db.transaction(async (tx) => {
     await tx.insert(items).values(newItem);
+    await tx.insert(notifications).values({ id: `notif-${crypto.randomUUID()}`, userId: user.id, title: "Report published",
+      message: `Your ${type.toLowerCase()} report “${title}” is now available for the community to find.`, itemId: id, read: false, createdAt: now });
     const oppositeType = type === "LOST" ? "FOUND" : "LOST";
-    const candidates = await tx.select(matchColumns).from(items).where(and(eq(items.type, oppositeType), ne(items.status, "RETURNED")));
+    const candidates = await tx.select(matchColumns).from(items).where(and(eq(items.type, oppositeType), ne(items.status, "RETURNED"), ne(items.status, "WITHDRAWN")));
     const scoreInput = { ...fields, occurredAt, embedding };
     const comparisons = candidates.map((candidate) => ({ candidate, ...computeMatch(scoreInput, candidate) }));
     let bestMatchScore = 0;
@@ -449,7 +480,7 @@ itemRoutes.post("/", async (c) => {
       const found = type === "FOUND" ? newItem : top.candidate;
       const [lostOwner] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq(users.id, lost.userId));
       if (lostOwner) {
-        const label = `Match score: ${top.score}/100`;
+        const label = "Possible match";
         const message = `Your lost report "${lost.title}" is similar to "${found.title}". This ranking is not proof of ownership. Review it: ${config.appUrl}/#matches`;
         await tx.insert(notifications).values({ id: `notif-${crypto.randomUUID()}`, userId: lostOwner.id,
           title: label, message, itemId: found.id, read: false, createdAt: now });

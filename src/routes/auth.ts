@@ -1,13 +1,14 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import type { HttpBindings } from "@hono/node-server";
 import { z } from "zod";
 import { config, IS_PRODUCTION } from "../config";
 import { db } from "../db";
-import { items, notifications, users } from "../db/schema";
+import { notifications, users } from "../db/schema";
 import { clearSessionCookie, getSessionUser, setSessionCookie } from "../services/auth";
+import { publicNotifications } from "../services/public-notifications";
 import { takeAuthSlot } from "../services/auth-limit";
 
 export const authRoutes = new Hono<{ Bindings: Partial<HttpBindings> }>();
@@ -49,9 +50,18 @@ async function unreadCount(userId: string) {
 
 authRoutes.get("/me", async (c) => {
   const user = await getSessionUser(c);
-  if (!user) return c.json({ user: null, unreadNotifications: 0, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === 'true' });
+  if (!user) return c.json({ user: null, unreadNotifications: 0, allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === 'true' });
 
-  return c.json({ user, unreadNotifications: await unreadCount(user.id), demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === 'true' });
+  return c.json({ user, unreadNotifications: await unreadCount(user.id), allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === 'true' });
+});
+
+authRoutes.patch("/me", async (c) => {
+  const user = await getSessionUser(c);
+  if (!user) return c.json({ error: "Sign in to update your profile." }, 401);
+  const parsed = z.object({ name: z.string().trim().min(2).max(80) }).strict().safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "Use a display name between 2 and 80 characters. Only your name can be changed here." }, 400);
+  await db.update(users).set({ name: parsed.data.name }).where(eq(users.id, user.id));
+  return c.json({ user: { ...user, name: parsed.data.name } });
 });
 
 authRoutes.post("/register", async (c) => {
@@ -144,21 +154,7 @@ authRoutes.get("/notifications", async (c) => {
   const user = await getSessionUser(c);
   if (!user) return c.json({ error: "Unauthorized" }, 401);
 
-  const list = await db
-    .select({ id: notifications.id, title: notifications.title, itemId: notifications.itemId, read: notifications.read,
-      createdAt: notifications.createdAt, reportTitle: items.title })
-    .from(notifications).leftJoin(items, eq(items.id, notifications.itemId))
-    .where(eq(notifications.userId, user.id))
-    .orderBy(asc(notifications.read), desc(notifications.createdAt), desc(notifications.id)).limit(20);
-  // Historical notice bodies may contain pickup details. Rebuild inbox text from public facts.
-  return c.json({ notifications: list.map(({ title, reportTitle, ...row }) => {
-    if (/match/i.test(title)) return { ...row, title: /^Match score: \d{1,2}\/100$/.test(title) ? title : "Possible match",
-      message: `Compare ${reportTitle ? `the public report "${reportTitle}"` : "the two reports"}. This ranking is not proof of ownership.` };
-    const summary = /reject|not approved/i.test(title) ? "Verification Claim Rejected" : /complet|returned/i.test(title) ? "Handover Completed"
-      : /approv|renew/i.test(title) ? "Pickup approved" : /code|pickup/i.test(title) ? "Pickup update"
-      : /claim|review|proof/i.test(title) ? "Ownership claim to review" : "Report update";
-    return { ...row, title: summary, message: "Open the related report or My Activity for current details." };
-  }) });
+  return c.json({ notifications: await publicNotifications(user.id, 20) });
 });
 
 authRoutes.post("/notifications/read", async (c) => {

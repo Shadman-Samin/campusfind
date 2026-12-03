@@ -13,3 +13,4 @@ uploads/
 .~lock.*#
 .superpowers/
 .recovery-work/
+.test-tmp/

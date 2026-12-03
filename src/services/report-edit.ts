@@ -67,7 +67,7 @@ export async function reconcileMatchesForItem(
 
   let active = 0;
   for (const candidate of candidates) {
-    if (candidate.status === "RETURNED") continue;
+    if (["RETURNED", "WITHDRAWN"].includes(candidate.status)) continue;
     const lost = edited.type === "LOST" ? edited : candidate;
     const found = edited.type === "FOUND" ? edited : candidate;
     const result = computeMatch({ ...edited, embedding }, candidate);

@@ -274,12 +274,12 @@ test("correct handover resolves both reports, hides suggestions and spent codes,
   assert.equal(completed.handoverCode, null);
   for (const cookie of [student, finder]) {
     const notifications = (await request("GET", "/api/auth/notifications", cookie)).data.notifications;
-    assert.equal(notifications.filter((row: any) => row.itemId === found.id && row.title === "Handover Completed").length, 1);
+    assert.equal(notifications.filter((row: any) => row.itemId === found.id && /^Item returned:/.test(row.title)).length, 1);
   }
   assert.equal((await request("POST", `/api/claims/${id}/complete-handover`, finder, { handoverCode: code })).status, 200);
   assert.equal((await request("PATCH", `/api/claims/${id}/review`, finder, { decision: "REJECTED" })).status, 409);
   const repeated = (await request("GET", "/api/auth/notifications", finder)).data.notifications;
-  assert.equal(repeated.filter((row: any) => row.itemId === found.id && row.title === "Handover Completed").length, 1);
+  assert.equal(repeated.filter((row: any) => row.itemId === found.id && /^Item returned:/.test(row.title)).length, 1);
 });
 
 test("rejecting a competing claim does not reopen an approved item", async () => {

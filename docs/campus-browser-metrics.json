@@ -1,0 +1,593 @@
+{
+  "suite": "unified",
+  "browsers": [
+    "Chromium"
+  ],
+  "screens": [],
+  "accessibility": [],
+  "responsive": [],
+  "states": [],
+  "errors": [],
+  "expectedErrors": [],
+  "expectedHttpFailures": [],
+  "warnings": [],
+  "expectedWarnings": [
+    {
+      "text": "[.WebGL-0x1fe401da0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:3217/?verification=2#explorer/diu",
+      "location": {
+        "url": "http://127.0.0.1:3217/?verification=2#explorer/diu",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
+    },
+    {
+      "text": "[.WebGL-0x1fe401da0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:3217/?verification=2#explorer/diu",
+      "location": {
+        "url": "http://127.0.0.1:3217/?verification=2#explorer/diu",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
+    },
+    {
+      "text": "[.WebGL-0x1fe401da0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:3217/?verification=2#explorer/diu",
+      "location": {
+        "url": "http://127.0.0.1:3217/?verification=2#explorer/diu",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
+    },
+    {
+      "text": "[.WebGL-0x1fe401da0000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+      "page": "http://127.0.0.1:3217/?verification=2#explorer/diu",
+      "location": {
+        "url": "http://127.0.0.1:3217/?verification=2#explorer/diu",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
+    }
+  ],
+  "external": [],
+  "resourceFailures": [],
+  "flows": [],
+  "campus": [
+    {
+      "width": 1280,
+      "theme": "light",
+      "mode": "3d",
+      "lastError": "",
+      "draws": 3,
+      "triangles": 258212,
+      "drawCalls": 251,
+      "activeFps": 0,
+      "pixelRatio": 1,
+      "animationFrames": 0,
+      "renderCpuMs": 16.699999999254942,
+      "labelsCpuMs": 2.600000001490116,
+      "campusModel": "diuCampus.html",
+      "modelTriangles": 256026,
+      "surroundings": "rural-green",
+      "ruralTrees": 950,
+      "ruralPonds": 2,
+      "ruralBuildings": 11,
+      "zonePositions": [
+        {
+          "id": "ab1-inspiration",
+          "x": 116,
+          "y": 28,
+          "z": 72
+        },
+        {
+          "id": "ab4-knowledge-tower",
+          "x": -111,
+          "y": 36,
+          "z": 8
+        },
+        {
+          "id": "basketball-ground",
+          "x": 130,
+          "y": 0.5,
+          "z": 140
+        },
+        {
+          "id": "bonomaya-lake",
+          "x": 111,
+          "y": 5,
+          "z": 7
+        },
+        {
+          "id": "central-field",
+          "x": 8,
+          "y": 0.5,
+          "z": 55
+        },
+        {
+          "id": "central-mosque",
+          "x": 91,
+          "y": 17,
+          "z": 113
+        },
+        {
+          "id": "diu-cafeteria",
+          "x": 153,
+          "y": 5,
+          "z": 129
+        },
+        {
+          "id": "diu-campus-grounds",
+          "x": 0,
+          "y": 0.4,
+          "z": 0
+        },
+        {
+          "id": "engineering-complex",
+          "x": -4,
+          "y": 21,
+          "z": -102
+        },
+        {
+          "id": "gate-1",
+          "x": 194,
+          "y": 7,
+          "z": 141
+        },
+        {
+          "id": "gate-2-3",
+          "x": 42,
+          "y": 7,
+          "z": 143
+        },
+        {
+          "id": "gate-3",
+          "x": -76,
+          "y": 7,
+          "z": 141
+        },
+        {
+          "id": "gate-4",
+          "x": -193,
+          "y": 7,
+          "z": 8
+        },
+        {
+          "id": "lake-side-facilities",
+          "x": 112,
+          "y": 0.5,
+          "z": -119
+        },
+        {
+          "id": "residential-areas",
+          "x": 145,
+          "y": 33,
+          "z": -70
+        }
+      ],
+      "cameraPosition": {
+        "x": 307.0499999999999,
+        "y": 286.3,
+        "z": 321.99999999999994
+      },
+      "cameraTarget": {
+        "x": 0,
+        "y": 8,
+        "z": 0
+      },
+      "cameraDistance": 524.7995736469304,
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 15,
+      "markers": 4,
+      "quality": "full",
+      "antialias": true,
+      "records": 12
+    },
+    {
+      "width": 1280,
+      "theme": "dark",
+      "mode": "3d",
+      "lastError": "",
+      "draws": 4,
+      "triangles": 258212,
+      "drawCalls": 251,
+      "activeFps": 0,
+      "pixelRatio": 1,
+      "animationFrames": 0,
+      "renderCpuMs": 5.299999997019768,
+      "labelsCpuMs": 3.100000001490116,
+      "campusModel": "diuCampus.html",
+      "modelTriangles": 256026,
+      "surroundings": "rural-green",
+      "ruralTrees": 950,
+      "ruralPonds": 2,
+      "ruralBuildings": 11,
+      "zonePositions": [
+        {
+          "id": "ab1-inspiration",
+          "x": 116,
+          "y": 28,
+          "z": 72
+        },
+        {
+          "id": "ab4-knowledge-tower",
+          "x": -111,
+          "y": 36,
+          "z": 8
+        },
+        {
+          "id": "basketball-ground",
+          "x": 130,
+          "y": 0.5,
+          "z": 140
+        },
+        {
+          "id": "bonomaya-lake",
+          "x": 111,
+          "y": 5,
+          "z": 7
+        },
+        {
+          "id": "central-field",
+          "x": 8,
+          "y": 0.5,
+          "z": 55
+        },
+        {
+          "id": "central-mosque",
+          "x": 91,
+          "y": 17,
+          "z": 113
+        },
+        {
+          "id": "diu-cafeteria",
+          "x": 153,
+          "y": 5,
+          "z": 129
+        },
+        {
+          "id": "diu-campus-grounds",
+          "x": 0,
+          "y": 0.4,
+          "z": 0
+        },
+        {
+          "id": "engineering-complex",
+          "x": -4,
+          "y": 21,
+          "z": -102
+        },
+        {
+          "id": "gate-1",
+          "x": 194,
+          "y": 7,
+          "z": 141
+        },
+        {
+          "id": "gate-2-3",
+          "x": 42,
+          "y": 7,
+          "z": 143
+        },
+        {
+          "id": "gate-3",
+          "x": -76,
+          "y": 7,
+          "z": 141
+        },
+        {
+          "id": "gate-4",
+          "x": -193,
+          "y": 7,
+          "z": 8
+        },
+        {
+          "id": "lake-side-facilities",
+          "x": 112,
+          "y": 0.5,
+          "z": -119
+        },
+        {
+          "id": "residential-areas",
+          "x": 145,
+          "y": 33,
+          "z": -70
+        }
+      ],
+      "cameraPosition": {
+        "x": 307.0499999999999,
+        "y": 286.3,
+        "z": 321.99999999999994
+      },
+      "cameraTarget": {
+        "x": 0,
+        "y": 8,
+        "z": 0
+      },
+      "cameraDistance": 524.7995736469304,
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 15,
+      "markers": 4,
+      "quality": "full",
+      "antialias": true,
+      "records": 12
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "mode": "3d",
+      "lastError": "",
+      "draws": 3,
+      "triangles": 258212,
+      "drawCalls": 251,
+      "activeFps": 0,
+      "pixelRatio": 0.85,
+      "animationFrames": 0,
+      "renderCpuMs": 5.399999998509884,
+      "labelsCpuMs": 2.5,
+      "campusModel": "diuCampus.html",
+      "modelTriangles": 256026,
+      "surroundings": "rural-green",
+      "ruralTrees": 950,
+      "ruralPonds": 2,
+      "ruralBuildings": 11,
+      "zonePositions": [
+        {
+          "id": "ab1-inspiration",
+          "x": 116,
+          "y": 28,
+          "z": 72
+        },
+        {
+          "id": "ab4-knowledge-tower",
+          "x": -111,
+          "y": 36,
+          "z": 8
+        },
+        {
+          "id": "basketball-ground",
+          "x": 130,
+          "y": 0.5,
+          "z": 140
+        },
+        {
+          "id": "bonomaya-lake",
+          "x": 111,
+          "y": 5,
+          "z": 7
+        },
+        {
+          "id": "central-field",
+          "x": 8,
+          "y": 0.5,
+          "z": 55
+        },
+        {
+          "id": "central-mosque",
+          "x": 91,
+          "y": 17,
+          "z": 113
+        },
+        {
+          "id": "diu-cafeteria",
+          "x": 153,
+          "y": 5,
+          "z": 129
+        },
+        {
+          "id": "diu-campus-grounds",
+          "x": 0,
+          "y": 0.4,
+          "z": 0
+        },
+        {
+          "id": "engineering-complex",
+          "x": -4,
+          "y": 21,
+          "z": -102
+        },
+        {
+          "id": "gate-1",
+          "x": 194,
+          "y": 7,
+          "z": 141
+        },
+        {
+          "id": "gate-2-3",
+          "x": 42,
+          "y": 7,
+          "z": 143
+        },
+        {
+          "id": "gate-3",
+          "x": -76,
+          "y": 7,
+          "z": 141
+        },
+        {
+          "id": "gate-4",
+          "x": -193,
+          "y": 7,
+          "z": 8
+        },
+        {
+          "id": "lake-side-facilities",
+          "x": 112,
+          "y": 0.5,
+          "z": -119
+        },
+        {
+          "id": "residential-areas",
+          "x": 145,
+          "y": 33,
+          "z": -70
+        }
+      ],
+      "cameraPosition": {
+        "x": 407.4616564417177,
+        "y": 377.3098159509203,
+        "z": 427.30061349693244
+      },
+      "cameraTarget": {
+        "x": 0,
+        "y": 8,
+        "z": 0
+      },
+      "cameraDistance": 696.4198129883913,
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 15,
+      "markers": 4,
+      "quality": "mobile-simplified",
+      "antialias": false,
+      "records": 12
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "mode": "3d",
+      "lastError": "",
+      "draws": 4,
+      "triangles": 258212,
+      "drawCalls": 251,
+      "activeFps": 0,
+      "pixelRatio": 0.85,
+      "animationFrames": 0,
+      "renderCpuMs": 4.699999999254942,
+      "labelsCpuMs": 2.600000001490116,
+      "campusModel": "diuCampus.html",
+      "modelTriangles": 256026,
+      "surroundings": "rural-green",
+      "ruralTrees": 950,
+      "ruralPonds": 2,
+      "ruralBuildings": 11,
+      "zonePositions": [
+        {
+          "id": "ab1-inspiration",
+          "x": 116,
+          "y": 28,
+          "z": 72
+        },
+        {
+          "id": "ab4-knowledge-tower",
+          "x": -111,
+          "y": 36,
+          "z": 8
+        },
+        {
+          "id": "basketball-ground",
+          "x": 130,
+          "y": 0.5,
+          "z": 140
+        },
+        {
+          "id": "bonomaya-lake",
+          "x": 111,
+          "y": 5,
+          "z": 7
+        },
+        {
+          "id": "central-field",
+          "x": 8,
+          "y": 0.5,
+          "z": 55
+        },
+        {
+          "id": "central-mosque",
+          "x": 91,
+          "y": 17,
+          "z": 113
+        },
+        {
+          "id": "diu-cafeteria",
+          "x": 153,
+          "y": 5,
+          "z": 129
+        },
+        {
+          "id": "diu-campus-grounds",
+          "x": 0,
+          "y": 0.4,
+          "z": 0
+        },
+        {
+          "id": "engineering-complex",
+          "x": -4,
+          "y": 21,
+          "z": -102
+        },
+        {
+          "id": "gate-1",
+          "x": 194,
+          "y": 7,
+          "z": 141
+        },
+        {
+          "id": "gate-2-3",
+          "x": 42,
+          "y": 7,
+          "z": 143
+        },
+        {
+          "id": "gate-3",
+          "x": -76,
+          "y": 7,
+          "z": 141
+        },
+        {
+          "id": "gate-4",
+          "x": -193,
+          "y": 7,
+          "z": 8
+        },
+        {
+          "id": "lake-side-facilities",
+          "x": 112,
+          "y": 0.5,
+          "z": -119
+        },
+        {
+          "id": "residential-areas",
+          "x": 145,
+          "y": 33,
+          "z": -70
+        }
+      ],
+      "cameraPosition": {
+        "x": 407.4616564417177,
+        "y": 377.3098159509203,
+        "z": 427.30061349693244
+      },
+      "cameraTarget": {
+        "x": 0,
+        "y": 8,
+        "z": 0
+      },
+      "cameraDistance": 696.4198129883913,
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 15,
+      "markers": 4,
+      "quality": "mobile-simplified",
+      "antialias": false,
+      "records": 12
+    }
+  ]
+}

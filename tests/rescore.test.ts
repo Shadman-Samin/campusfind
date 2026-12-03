@@ -20,7 +20,7 @@ mock.method(nodemailer, "createTransport", () => ({ sendMail: async () => { emai
 const { default: app } = await import("../src/app");
 const { client } = await import("../src/db");
 const { getEmbeddingProvider } = await import("../src/ai/provider");
-let owner = "", finder = "", observer = "";
+let owner = "", finder = "", observer = "", staff = "";
 
 async function request(method: string, url: string, cookie = "", body?: Record<string, unknown> | FormData) {
   const form = body instanceof FormData;
@@ -32,6 +32,8 @@ async function request(method: string, url: string, cookie = "", body?: Record<s
 }
 
 before(async () => {
+  staff = (await request("POST", "/api/auth/login", "", { email: "desk@diu.edu.bd", password: "demo1234" })).cookie!;
+  assert.ok(staff);
   for (const name of ["Owner", "Finder", "Observer"]) {
     const result = await request("POST", "/api/auth/register", "", { name, email: `rescore-${name}@diu.edu.bd`, password: "fixture-password" });
     assert.equal(result.status, 201);
@@ -72,13 +74,13 @@ async function publish(type: "LOST" | "FOUND", cookie: string, fields: Record<st
 }
 
 async function dashboardPair(lost: string, found: string) {
-  const res = await request("GET", "/api/items/matches", observer);
+  const res = await request("GET", "/api/items/matches", staff);
   assert.equal(res.status, 200);
   return res.data.matches.find((m: any) => m.lostReport.id === lost && m.foundCandidate.id === found);
 }
 
 async function deliveryCounts() {
-  return [Number((await client.execute("SELECT count(*) AS n FROM notifications WHERE title LIKE 'Match score:%'")).rows[0].n), emails];
+  return [Number((await client.execute("SELECT count(*) AS n FROM notifications WHERE title = 'Possible match'")).rows[0].n), emails];
 }
 
 for (const url of ["/api/items/preview-matches", "/api/items"]) {
@@ -139,8 +141,9 @@ test("rescore hides weak suggestions without replacing IDs, reviving dismissals 
   const found = (await publish("FOUND", finder, { title })).id;
   const lost = (await request("POST", "/api/items", owner, { type: "LOST", title })).data.item.id;
   const dashboard = async (cookie: string) => (await request("GET", "/api/items/matches", cookie)).data.matches as any[];
-  const match = (await dashboard(observer)).find((m) => m.lostReport.id === lost && m.foundCandidate.id === found);
+  const match = (await dashboard(finder)).find((m) => m.lostReport.id === lost && m.foundCandidate.id === found);
   assert.ok(match);
+  assert.deepEqual(await dashboard(observer), [], "unrelated accounts cannot browse other people’s leads");
   const visible = async (cookie: string) => (await dashboard(cookie)).find((m) => m.id === match.id);
   const refresh = async () => assert.equal((await request("POST", "/api/items/matches/rescore", finder)).status, 200);
   const retained = async () => Promise.all(["match_dismissals", "claims", "notifications"].map(async (table) => (await client.execute(`SELECT * FROM ${table} ORDER BY rowid`)).rows));
@@ -149,9 +152,9 @@ test("rescore hides weak suggestions without replacing IDs, reviving dismissals 
   const history = await retained(), mailCount = emails;
   assert.ok(mailCount > 0);
   await client.execute({ sql: "UPDATE matches SET score = 55, reasons_json = '[]' WHERE id = ?", args: [match.id] });
-  assert.equal((await visible(observer)).score, 55, "the published cutoff is inclusive");
+  assert.equal((await visible(finder)).score, 55, "the published cutoff is inclusive");
   await refresh();
-  assert.deepEqual((await visible(observer)).reasons, match.reasons);
+  assert.deepEqual((await visible(finder)).reasons, match.reasons);
   assert.equal((await visible(finder)).score, match.score);
   assert.ok(!(await visible(owner)));
 
@@ -159,12 +162,12 @@ test("rescore hides weak suggestions without replacing IDs, reviving dismissals 
   await refresh();
   const row = (await client.execute({ sql: "SELECT score FROM matches WHERE id = ?", args: [match.id] })).rows[0];
   assert.ok(row && Number(row.score) < 55, "weak row is rescored in place");
-  assert.ok(!(await visible(observer)), "weak row must not be served to an unrelated account");
+  assert.ok(!(await visible(finder)), "weak row must not be served to the finder");
   assert.ok(!(await visible(finder)));
 
   await client.execute({ sql: "UPDATE items SET title = ? WHERE id = ?", args: [title, found] });
   await refresh();
-  assert.equal((await visible(observer)).score, match.score);
+  assert.equal((await visible(finder)).score, match.score);
   assert.ok(!(await visible(owner)), "dismissal survives requalification");
   assert.deepEqual(await retained(), history);
   assert.equal(emails, mailCount);
@@ -176,8 +179,9 @@ test("new match alerts label the ranking rather than implying proof of ownership
   const before = await deliveryCounts();
   const lost = (await request("POST", "/api/items", owner, { type: "LOST", title })).data.item.id;
   const stored = (await client.execute({ sql: "SELECT score FROM matches WHERE lost_item_id = ? AND found_item_id = ?", args: [lost, found] })).rows[0];
-  const alert = (await request("GET", "/api/auth/notifications", owner)).data.notifications.find((n: any) => n.itemId === found && n.message.includes(title));
-  assert.equal(alert?.title, `Match score: ${stored.score}/100`);
+  const alert = (await request("GET", "/api/auth/notifications", owner)).data.notifications.find((n: any) => n.itemId === found && n.title.includes(title));
+  assert.equal(alert?.title, `Possible match for “${title}”`);
+  assert.ok(stored && Number(stored.score) >= 55);
   assert.match(alert.message, /not proof of ownership/i);
   assert.deepEqual(await deliveryCounts(), before.map((n) => n + 1));
 });
@@ -269,7 +273,7 @@ for (const type of ["LOST", "FOUND"] as const) {
       assert.ok(await dashboardPair(type === "LOST" ? incoming.id : candidate.id, type === "FOUND" ? incoming.id : candidate.id));
     }
     const notices = (await request("GET", "/api/auth/notifications", owner)).data.notifications;
-    assert.ok(notices.some((n: any) => n.itemId === (type === "LOST" ? strong.id : incoming.id) && n.title.startsWith("Match score:")));
+    assert.ok(notices.some((n: any) => n.itemId === (type === "LOST" ? strong.id : incoming.id) && n.title.startsWith("Possible match for")));
     assert.deepEqual(await deliveryCounts(), before.map((n) => n + 1));
   });
 }

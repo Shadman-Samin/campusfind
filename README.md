@@ -2,7 +2,7 @@
 
 CampusFind helps students compare lost and found reports in English, বাংলা, and Banglish. The matcher suggests leads using public details; a finder or campus desk reviews private ownership proof and confirms the return with a six-digit pickup code.
 
-**Presenting CampusFind?** Run `npm run demo` after installation and open **http://localhost:3001/network.html** for Beacon, the place-first recovery network. Real API scenarios cover Metro, authority, hybrid, sightings and competing claims. Farmgate adds a lazy local 3D venue with equivalent SVG/list activity. Run `npm run demo:check`; see [the script](docs/DEMO_SCRIPT.md), [status](docs/IMPLEMENTED_VS_SIMULATED.md), [verification](docs/TESTING.md) and [performance](docs/PERFORMANCE.md). Final checks and visual evidence are recorded in [the recovery delivery](docs/RECOVERY_DELIVERY.md). The preserved campus app remains at `/index.html`.
+**Presenting CampusFind?** Run `npm ci`, then `npm run demo`, and open **http://localhost:3001/**. The unified interface includes place-first search, reports, private ownership review, safe handover and a local 3D explorer for all six listed places. DIU includes its library; Uttara Center Metro Area is also available. Each launch creates a new disposable database with 15 curated reports, including a grey canvas backpack at Farmgate. Existing `/index.html` and `/network.html` bookmarks redirect to the same app. See [the demo script](docs/DEMO_SCRIPT.md), [redesign report](docs/UI_REDESIGN_REPORT.md), [UI architecture](docs/UI_ARCHITECTURE.md), and [design system](docs/DESIGN_SYSTEM.md).
 
 ## Stack
 
@@ -10,7 +10,7 @@ CampusFind helps students compare lost and found reports in English, বাং�
 - **Database:** Drizzle ORM + libSQL (`@libsql/client`) — zero-setup SQLite locally, Turso in cloud/Vercel
 - **AI Matching Engine:** Pluggable `EmbeddingProvider` (Gemini Embeddings / OpenAI Embeddings / local `@huggingface/transformers` ONNX / built-in cross-lingual fallback) + hybrid multi-signal scoring (semantic text + campus zone + category + time decay)
 - **Media Privacy:** Sharp server-side Gaussian blur masking for sensitive items (ID cards, NIDs, bank cards)
-- **Frontend:** Vanilla JavaScript, local Beacon tokens/fonts/icons, lazy Three.js venue; preserved Tailwind campus interface
+- **Frontend:** Vanilla ES modules, hand-written light/dark CSS, local fonts and original SVG artwork; lazy Three.js venue
 
 ## Quick Start (Local)
 
@@ -27,9 +27,9 @@ Use Node.js **20.9 or newer**. The app and local Transformers provider share one
 
 ## University Showcase
 
-Run `npm run demo` and open `http://localhost:3001`. Each launch creates a **new** temporary database with 13 reports and three claim checkpoints; it never resets a previous run. `npm run demo -- --prepare-only` prepares the fixtures and exits without opening a port. The default uses the system temp directory; an existing local directory can be selected with `CAMPUSFIND_TEST_TMP`.
+Run `npm run demo` and open `http://localhost:3001`. Each launch creates a **new** temporary database with 15 reports and three claim checkpoints; it never resets a previous run. `npm run demo -- --prepare-only` prepares the fixtures and exits without opening a port. The default uses the system temp directory; an existing local directory can be selected with `CAMPUSFIND_TEST_TMP`.
 
-Use separate browser profiles for the student and finder. The wallet pair is ready for a new claim, the keys await proof review, the ID pickup needs renewal, and the backpack is already returned. Only the claimant sees an active pickup code. Stop the showcase with Ctrl+C.
+Use separate browser profiles for the student and finder. The **Farmgate grey canvas backpack** is an open lost/found pair prepared for the complete claim-to-return story. The wallet pair offers another new-claim example, the keys await proof review, the ID pickup needs renewal, and the **Central Library sage-green backpack** is already returned. These are separate cases. Only the approved claimant sees an active pickup code. Stop the showcase with Ctrl+C. Follow [the demo script](docs/DEMO_SCRIPT.md); recorded verification and outstanding limitations live in [the final report](docs/UI_REDESIGN_REPORT.md).
 
 ## Workflow Verification
 
@@ -40,6 +40,7 @@ npm run test:browser
 npm run test:browser:local
 npm run typecheck
 npm run build
+npm run build:vercel
 npm run test:production
 npm run test:zones
 npm run test:beacon
@@ -49,15 +50,15 @@ npm audit
 
 `npm test` covers matching, showcase, media, migration, claims, and production controls on disposable databases. `npm run test:local` verifies real local embeddings and image sanitization in the same process; it requires the optional Transformers package and may download the model on first use. `test:production` starts the built artifact twice with the same temporary database and keys and finishes an approved pickup after restart.
 
-The browser commands own a disposable loopback server for the full Firefox workflow: lexical by default or ONNX with `test:browser:local`. They reuse an existing Playwright installation (set `NODE_PATH` to its `node_modules` directory when necessary); do not launch `tests/serve-browser.ts` manually.
+The browser commands run the unified recovery workflow in **Chromium and Firefox**: lexical by default or ONNX with `test:browser:local`. Chromium also captures the route/theme gallery and runs accessibility checks. `test:beacon` is retained as a compatibility command for this unified runner. Each foreground command owns its disposable loopback server and database; do not launch `tests/serve-browser.ts` manually or keep a test server alive between commands. Install the matching browsers with `npx playwright install chromium firefox` when needed. If checks run in parallel, give each run distinct `CAMPUSFIND_TEST_TMP`, `CAMPUSFIND_TEST_PORT` and disposable `DATABASE_URL` values; never use `data/campusfind.db` for a test.
 
 Claims now link one claimant-owned LOST report to one FOUND report. Approval generates a pickup code valid for 24 hours; five incorrect attempts lock it until the finder renews it. Successful pickup resolves both reports. Match dismissals are personal to the signed-in user.
 
 Owners can edit a report for a fixed window after posting (3 hours by default, configurable with `REPORT_EDIT_WINDOW_HOURS`; `0` disables editing). Editing is locked once a claim exists or the report leaves `OPEN`. The report type cannot be changed. On save, the server re-embeds the report, refreshes existing match scores, removes suggestions that fell below the publish threshold, and adds newly qualifying ones; dismissals are preserved for pairs that remain. Match alerts are not replayed on edit.
 
-The dashboard compares shared, differently worded, and missing public details. Unspecified zone, category, and occurrence time earn no points. A published suggestion need not generate an alert: only a sufficiently distinct first candidate with corroborating public text is eligible. Check **Matches → My reports** even if the inbox is empty. Report photos and private proof never contribute to a score.
+Matches shows public descriptions, shared or different category/place details, and plain explanations. Qualitative lead bands introduce the comparison; a numerical ranking signal is available in a disclosure and is never ownership proof. Unspecified zone, category, and occurrence time earn no points. A published suggestion need not generate an alert: only a sufficiently distinct first candidate with corroborating public text is eligible. Check **Matches** even if the inbox is empty. Matches and rescoring are limited to pairs involving your reports, except for staff. Report photos and private proof never contribute to the campus score.
 
-See the [workflow report](docs/phase12-readiness.md), [matching evaluation](docs/phase34-readiness.md), and [production runbook and verification](docs/phase5-readiness.md). Matching scores are rankings, not ownership probabilities. Photos do not participate in matching. `npm run build` also compiles the existing Tailwind utilities into `public/utilities.css`; use `npm run build:css` after changing frontend utility classes.
+See the [workflow report](docs/phase12-readiness.md), [matching evaluation](docs/phase34-readiness.md), and [production runbook and verification](docs/phase5-readiness.md) for earlier backend evidence; the [redesign report](docs/UI_REDESIGN_REPORT.md) records current UI acceptance. The compatibility network API retains its separate lexical/photo-fingerprint matcher; its historical evaluation is not a measurement of the campus matcher used by the unified app. Historical network-only records are not migrated into campus reports. `npm run build` and `npm run build:vercel` first rebuild the local lazy 3D bundle and run design checks. Styles are hand-written in `public/tokens.css`, `base.css`, `components.css`, `pages.css` and `explorer.css`; there is no Tailwind build step.
 
 ### Local Demo Accounts (Password: `demo1234`)
 - **Student:** `student@diu.edu.bd`

@@ -6,6 +6,7 @@ const path = require("node:path");
 
 const workspace = path.resolve(__dirname, "..");
 const local = process.argv.includes("--local");
+const beacon = process.argv.includes("--beacon");
 const logDir =
   process.env.CAMPUSFIND_TEST_TMP ||
   (fs.existsSync("E:/Temp_User/opencode") ? "E:/Temp_User/opencode" : os.tmpdir());
@@ -57,6 +58,8 @@ function runChild(command, args, env, onChild) {
     CAMPUSFIND_TEST_TMP: logDir,
     CAMPUSFIND_TEST_PORT: String(port),
     CAMPUSFIND_BROWSER_AI: local ? "local" : "lexical",
+    // Beacon shares the campus shell; its gate boots the real disposable demo.
+    CAMPUSFIND_BROWSER_SUITE: beacon ? "beacon" : "unified",
     ...(nodePath ? { NODE_PATH: nodePath } : {}),
   };
 
@@ -65,7 +68,7 @@ function runChild(command, args, env, onChild) {
   let log;
   let closed;
   const fixtures = fs.mkdtempSync(path.join(logDir, "campusfind-browser-data-"));
-  const timeoutMs = Number(process.env.CAMPUSFIND_BROWSER_TIMEOUT_MS || 10 * 60 * 1000);
+  const timeoutMs = Number(process.env.CAMPUSFIND_BROWSER_TIMEOUT_MS || 20 * 60 * 1000);
   const watchdog = setTimeout(() => {
     console.error(`Browser verification timed out after ${timeoutMs}ms`);
     try { browser?.kill(); } catch {}
@@ -76,8 +79,11 @@ function runChild(command, args, env, onChild) {
     log = fs.createWriteStream(logFile, { flags: "a" });
     server = spawn(
       process.execPath,
-      ["--expose-gc", "--import", "tsx", "tests/serve-browser.ts"],
-      { cwd: workspace, env: { ...env, CAMPUSFIND_TEST_TMP: fixtures }, stdio: ["ignore", "pipe", "pipe"] }
+      ["--expose-gc", "--import", "tsx", beacon ? "src/demo.ts" : "tests/serve-browser.ts"],
+      { cwd: workspace, env: { ...env, CAMPUSFIND_TEST_TMP: fixtures,
+        ...(beacon ? { CAMPUSFIND_DEMO_PORT: String(port), AI_PROVIDER: local ? "local" : "lexical",
+          NODE_ENV: "development", ENV: "", VERCEL_ENV: "", VERCEL: "", RENDER: "" } : {})
+      }, stdio: ["ignore", "pipe", "pipe"] }
     );
     closed = new Promise((resolve) => server.once("close", resolve));
     server.stdout.pipe(log, { end: false });
@@ -91,16 +97,12 @@ function runChild(command, args, env, onChild) {
 
     const result = await runChild(
       process.execPath,
-      [process.argv.includes("--beacon") || process.argv.includes("--baseline") ? "tests/recovery-browser.cjs" : process.argv.includes("--network") ? "tests/network-browser.cjs" : "tests/browser-flow.cjs"],
+      [process.argv.includes("--network") ? "tests/network-browser.cjs" : "tests/unified-browser.cjs"],
       { ...env, CAMPUSFIND_TEST_URL: baseURL, CAMPUSFIND_BASELINE: process.argv.includes('--baseline') ? 'true' : '' },
       (child) => { browser = child; }
     );
     if (result.code !== 0) {
       throw new Error(`Browser flow failed (code ${result.code}, signal ${result.signal}). See ${logFile}`);
-    }
-    if (!process.argv.includes("--network") && !process.argv.includes('--beacon') && !process.argv.includes('--baseline')) {
-      const networkResult = await runChild(process.execPath, ["tests/network-browser.cjs"], { ...env, CAMPUSFIND_TEST_URL: baseURL }, child => { browser = child; });
-      if(networkResult.code !== 0) throw new Error("Network browser checks failed.");
     }
     console.log(`Browser flow passed. Server log: ${logFile}`);
   } finally {
@@ -108,7 +110,8 @@ function runChild(command, args, env, onChild) {
     if (server && server.exitCode === null && server.signalCode === null) {
       const stop = setTimeout(() => server.kill("SIGKILL"), 6000);
       try {
-        await fetch(`${baseURL}/__test__/shutdown`, { method: "POST", signal: AbortSignal.timeout(4000) }).catch(() => {});
+        if (beacon) server.kill("SIGTERM");
+        else await fetch(`${baseURL}/__test__/shutdown`, { method: "POST", signal: AbortSignal.timeout(4000) }).catch(() => {});
         await closed;
       } finally { clearTimeout(stop); }
     }

@@ -1,721 +1,531 @@
 {
-  "screens": [
-    {
-      "name": "home",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "places",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "reports",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "report-detail",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "report-form",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "matches",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "simulation",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "activity",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "inbox",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "architecture",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "place",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "explorer",
-      "width": 360,
-      "theme": "light"
-    },
-    {
-      "name": "home",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "places",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "reports",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "report-detail",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "report-form",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "matches",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "simulation",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "activity",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "inbox",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "architecture",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "place",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "explorer",
-      "width": 360,
-      "theme": "dark"
-    },
-    {
-      "name": "home",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "places",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "reports",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "report-detail",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "report-form",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "matches",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "simulation",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "activity",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "inbox",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "architecture",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "place",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "explorer",
-      "width": 768,
-      "theme": "light"
-    },
-    {
-      "name": "home",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "places",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "reports",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "report-detail",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "report-form",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "matches",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "simulation",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "activity",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "inbox",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "architecture",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "place",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "explorer",
-      "width": 768,
-      "theme": "dark"
-    },
-    {
-      "name": "home",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "places",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "reports",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "report-detail",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "report-form",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "matches",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "simulation",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "activity",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "inbox",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "architecture",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "place",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "explorer",
-      "width": 1280,
-      "theme": "light"
-    },
-    {
-      "name": "home",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "places",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "reports",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "report-detail",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "report-form",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "matches",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "simulation",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "activity",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "inbox",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "architecture",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "place",
-      "width": 1280,
-      "theme": "dark"
-    },
-    {
-      "name": "explorer",
-      "width": 1280,
-      "theme": "dark"
-    }
+  "suite": "unified",
+  "browsers": [
+    "Chromium"
   ],
-  "accessibility": [
+  "screens": [],
+  "accessibility": [],
+  "responsive": [],
+  "states": [],
+  "errors": [],
+  "expectedErrors": [],
+  "expectedHttpFailures": [],
+  "warnings": [],
+  "expectedWarnings": [
     {
-      "name": "home",
-      "theme": "light",
-      "violations": []
+      "text": "[.WebGL-0x7294019df400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:43173/?verification=2#explorer/metro-farmgate",
+      "location": {
+        "url": "http://127.0.0.1:43173/?verification=2#explorer/metro-farmgate",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
     },
     {
-      "name": "places",
-      "theme": "light",
-      "violations": []
+      "text": "[.WebGL-0x7294019df400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:43173/?verification=2#explorer/metro-farmgate",
+      "location": {
+        "url": "http://127.0.0.1:43173/?verification=2#explorer/metro-farmgate",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
     },
     {
-      "name": "reports",
-      "theme": "light",
-      "violations": []
+      "text": "[.WebGL-0x7294019df400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:43173/?verification=2#explorer/metro-farmgate",
+      "location": {
+        "url": "http://127.0.0.1:43173/?verification=2#explorer/metro-farmgate",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
     },
     {
-      "name": "report-detail",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "report-form",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "matches",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "simulation",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "activity",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "inbox",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "architecture",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "place",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "explorer",
-      "theme": "light",
-      "violations": []
-    },
-    {
-      "name": "home",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "places",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "reports",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "report-detail",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "report-form",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "matches",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "simulation",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "activity",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "inbox",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "architecture",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "place",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "explorer",
-      "theme": "dark",
-      "violations": []
-    },
-    {
-      "name": "venue-3d-controls",
-      "theme": "light",
-      "violations": []
+      "text": "[.WebGL-0x7294019df400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+      "page": "http://127.0.0.1:43173/?verification=2#explorer/metro-farmgate",
+      "location": {
+        "url": "http://127.0.0.1:43173/?verification=2#explorer/metro-farmgate",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "reason": "Native software renderer diagnostic during screenshot capture"
     }
   ],
   "external": [],
-  "errors": [],
-  "scene": {
-    "mode": "3d",
-    "lastError": "",
-    "draws": 2,
-    "triangles": 1800,
-    "drawCalls": 27,
-    "activeFps": 43.03296324984886,
-    "pixelRatio": 1,
-    "animationFrames": 1,
-    "renderCpuMs": 1.199999999254942,
-    "labelsCpuMs": 0,
-    "separated": false,
-    "idle": true,
-    "zoneCount": 8,
-    "markers": 2,
-    "quality": "full",
-    "antialias": true,
-    "records": 2
-  },
-  "venueControls": {
-    "selectionParity": true,
-    "filters": true,
-    "reportNavigation": true,
-    "deepLinks": true,
-    "retryStates": true,
-    "contextLoss": true
-  },
-  "routeMotion": [
+  "resourceFailures": [],
+  "flows": [],
+  "metroStations": [
     {
-      "duration": 200,
-      "frames": [
+      "placeId": "metro-farmgate",
+      "width": 1280,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 45132,
+      "drawCalls": 153,
+      "activeFps": 0,
+      "pixelRatio": 1,
+      "animationFrames": 0,
+      "renderCpuMs": 8.100000001490116,
+      "labelsCpuMs": 1.0999999977648258,
+      "stationModel": "metroStation.html",
+      "stationName": "FARMGATE",
+      "modelTriangles": 22686,
+      "surroundings": "urban",
+      "platformOffset": 0,
+      "zonePositions": [
         {
-          "offset": null,
-          "easing": "linear",
-          "composite": "auto",
-          "transform": "translateY(8px)",
-          "opacity": "0.5",
-          "computedOffset": 0
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
         },
         {
-          "offset": null,
-          "easing": "linear",
-          "composite": "auto",
-          "transform": "none",
-          "opacity": "1",
-          "computedOffset": 1
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
         }
-      ]
-    }
-  ],
-  "browserUse": {
-    "status": 0,
-    "output": "{'url': 'http://127.0.0.1:32745/network.html#explorer', 'title': 'CampusFind · A signal toward home', 'w': 1280, 'h': 900, 'sx': 0, 'sy': 0, 'pw': 1280, 'ph': 2228}\r\n[('button', 'Switch color theme'), ('heading', 'Recovery, live.'), ('heading', 'Simulated owner submits a private answer; server returns pass/fail'), ('button', '← Back'), ('button', 'Next →'), ('button', 'Replay'), ('button', 'Reset'), ('button', 'Reset all'), ('button', '01 Discover'), ('button', '02 Places & network'), ('button', '03 Lost & found'), ('button', '04 Match intelligence'), ('button', '05 Recovery desk'), ('button', '06 Inbox 1'), ('button', '07 Live simulation'), ('button', '08 Under the hood'), ('heading', 'Farmgate Metro Station'), ('heading', 'Every step leaves a trace.'), ('button', 'Refresh event stream'), ('heading', 'Inside Farmgate.')]\r\n",
-    "error": "",
-    "screenshot": "screenshots/after/browser-use-1280-dark.png"
-  },
-  "mobileScene": {
-    "mode": "3d",
-    "lastError": "",
-    "draws": 120,
-    "triangles": 1116,
-    "drawCalls": 23,
-    "activeFps": 95.06638256023597,
-    "pixelRatio": 0.85,
-    "animationFrames": 58,
-    "renderCpuMs": 2.799999998882413,
-    "labelsCpuMs": 0.40000000037252903,
-    "separated": false,
-    "idle": true,
-    "zoneCount": 8,
-    "markers": 2,
-    "quality": "mobile-simplified",
-    "antialias": false,
-    "records": 2
-  },
-  "homePerformance": {
-    "lcp": 2152,
-    "cls": 0.0019594325697063733,
-    "shifts": [
-      {
-        "value": 0.0019594325697063733,
-        "time": 2208,
-        "sources": [
-          {
-            "node": "<svg class=\"map signal-map\" role=\"group\" aria-label=\"Dhaka place network, schematic, not to scale\" viewBox=\"0 0 360 360\"><path class=\"river\" d=\"M300 0 Q190 80 295 160 T310 360\"></p",
-            "previous": {
-              "x": 17,
-              "y": 762,
-              "width": 356,
-              "height": 82,
-              "top": 762,
-              "right": 373,
-              "bottom": 844,
-              "left": 17
-            },
-            "current": {
-              "x": 17,
-              "y": 778,
-              "width": 356,
-              "height": 66,
-              "top": 778,
-              "right": 373,
-              "bottom": 844,
-              "left": 17
-            }
-          },
-          {
-            "node": "<span class=\"pill\">0 open reports</span>",
-            "previous": {
-              "x": 238.625,
-              "y": 716,
-              "width": 110.375,
-              "height": 26,
-              "top": 716,
-              "right": 349,
-              "bottom": 742,
-              "left": 238.625
-            },
-            "current": {
-              "x": 233.859375,
-              "y": 716,
-              "width": 115.140625,
-              "height": 42,
-              "top": 716,
-              "right": 349,
-              "bottom": 758,
-              "left": 233.859375
-            }
-          }
-        ]
-      }
-    ],
-    "navigation": {
-      "name": "http://127.0.0.1:32744/network.html",
-      "entryType": "navigation",
-      "startTime": 0,
-      "duration": 2807.5,
-      "navigationId": 5660,
-      "initiatorType": "navigation",
-      "deliveryType": "",
-      "nextHopProtocol": "http/1.1",
-      "renderBlockingStatus": "non-blocking",
-      "contentType": "text/html",
-      "contentEncoding": "",
-      "workerStart": 0,
-      "workerRouterEvaluationStart": 0,
-      "workerCacheLookupStart": 0,
-      "workerMatchedSourceType": "",
-      "workerFinalSourceType": "",
-      "redirectStart": 0,
-      "redirectEnd": 0,
-      "fetchStart": 0.6000000014901161,
-      "domainLookupStart": 0.6000000014901161,
-      "domainLookupEnd": 0.6000000014901161,
-      "connectStart": 0.6000000014901161,
-      "secureConnectionStart": 0,
-      "connectEnd": 0.6000000014901161,
-      "requestStart": 6.800000000745058,
-      "responseStart": 157,
-      "firstInterimResponseStart": 0,
-      "finalResponseHeadersStart": 157,
-      "responseEnd": 193.40000000037253,
-      "transferSize": 5256,
-      "encodedBodySize": 4956,
-      "decodedBodySize": 4956,
-      "responseStatus": 200,
-      "serverTiming": [],
-      "unloadEventStart": 0,
-      "unloadEventEnd": 0,
-      "domInteractive": 435.7000000011176,
-      "domContentLoadedEventStart": 1792,
-      "domContentLoadedEventEnd": 1792.5,
-      "domComplete": 2807.300000000745,
-      "loadEventStart": 2807.5,
-      "loadEventEnd": 2807.5,
-      "type": "navigate",
-      "redirectCount": 0,
-      "activationStart": 0,
-      "criticalCHRestart": 0,
-      "notRestoredReasons": null,
-      "confidence": {
-        "randomizedTriggerRate": 0.4994798,
-        "value": "high"
-      }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 1,
+      "quality": "full",
+      "antialias": true,
+      "records": 3
     },
-    "viewport": {
-      "width": 390,
-      "height": 844
+    {
+      "placeId": "metro-farmgate",
+      "width": 360,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 45132,
+      "drawCalls": 153,
+      "activeFps": 0,
+      "pixelRatio": 0.85,
+      "animationFrames": 0,
+      "renderCpuMs": 6.100000001490116,
+      "labelsCpuMs": 0.19999999925494194,
+      "stationModel": "metroStation.html",
+      "stationName": "FARMGATE",
+      "modelTriangles": 22686,
+      "surroundings": "urban",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 1,
+      "quality": "mobile-simplified",
+      "antialias": false,
+      "records": 3
+    },
+    {
+      "placeId": "metro-agargaon",
+      "width": 1280,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 45036,
+      "drawCalls": 149,
+      "activeFps": 0,
+      "pixelRatio": 1,
+      "animationFrames": 0,
+      "renderCpuMs": 75.19999999925494,
+      "labelsCpuMs": 2.600000001490116,
+      "stationModel": "metroStation.html",
+      "stationName": "AGARGAON",
+      "modelTriangles": 22686,
+      "surroundings": "urban",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 0,
+      "quality": "full",
+      "antialias": true,
+      "records": 1
+    },
+    {
+      "placeId": "metro-agargaon",
+      "width": 360,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 45036,
+      "drawCalls": 149,
+      "activeFps": 0,
+      "pixelRatio": 0.85,
+      "animationFrames": 0,
+      "renderCpuMs": 14,
+      "labelsCpuMs": 0.10000000149011612,
+      "stationModel": "metroStation.html",
+      "stationName": "AGARGAON",
+      "modelTriangles": 22686,
+      "surroundings": "urban",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 0,
+      "quality": "mobile-simplified",
+      "antialias": false,
+      "records": 1
+    },
+    {
+      "placeId": "metro-uttara-center",
+      "width": 1280,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 57768,
+      "drawCalls": 160,
+      "activeFps": 0,
+      "pixelRatio": 1,
+      "animationFrames": 0,
+      "renderCpuMs": 8.5,
+      "labelsCpuMs": 1.6000000014901161,
+      "stationModel": "metroStation.html",
+      "stationName": "UTTARA CENTER",
+      "modelTriangles": 28842,
+      "surroundings": "lake-and-greenery",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 0,
+      "quality": "full",
+      "antialias": true,
+      "records": 0
+    },
+    {
+      "placeId": "metro-uttara-center",
+      "width": 360,
+      "mode": "3d",
+      "lastError": "",
+      "draws": 2,
+      "triangles": 57768,
+      "drawCalls": 160,
+      "activeFps": 0,
+      "pixelRatio": 0.85,
+      "animationFrames": 0,
+      "renderCpuMs": 119.90000000223517,
+      "labelsCpuMs": 0,
+      "stationModel": "metroStation.html",
+      "stationName": "UTTARA CENTER",
+      "modelTriangles": 28842,
+      "surroundings": "lake-and-greenery",
+      "platformOffset": 0,
+      "zonePositions": [
+        {
+          "id": "concourse",
+          "x": 18,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "entrance-north",
+          "x": -60,
+          "y": 0.4,
+          "z": -13.8
+        },
+        {
+          "id": "entrance-south",
+          "x": 60,
+          "y": 0.4,
+          "z": 13.8
+        },
+        {
+          "id": "gates",
+          "x": -2,
+          "y": 5.7,
+          "z": 0
+        },
+        {
+          "id": "stairs-lifts",
+          "x": 33,
+          "y": 8,
+          "z": 5
+        },
+        {
+          "id": "ticketing",
+          "x": -31,
+          "y": 5.7,
+          "z": -7.5
+        },
+        {
+          "id": "platform-1",
+          "x": 0,
+          "y": 11.8,
+          "z": -9.15
+        },
+        {
+          "id": "platform-2",
+          "x": 0,
+          "y": 11.8,
+          "z": 9.15
+        }
+      ],
+      "dusk": false,
+      "separated": false,
+      "idle": true,
+      "zoneCount": 8,
+      "markers": 0,
+      "quality": "mobile-simplified",
+      "antialias": false,
+      "records": 0
     }
-  },
-  "targetedRecaptures": [
-    "explorer-360-light.png",
-    "explorer-360-dark.png",
-    "organization-360-light.png",
-    "organization-360-dark.png",
-    "organization-768-light.png",
-    "organization-768-dark.png",
-    "organization-1280-light.png",
-    "organization-1280-dark.png",
-    "messages-360-light.png",
-    "messages-360-dark.png",
-    "messages-768-light.png",
-    "messages-768-dark.png",
-    "messages-1280-light.png",
-    "messages-1280-dark.png"
-  ],
-  "previousBrowserUseAttempt": {
-    "status": 1,
-    "output": "",
-    "error": "Traceback (most recent call last):\r\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\r\n  File \"<frozen runpy>\", line 88, in _run_code\r\n  File \"C:\\Users\\PC\\.local\\bin\\browser-use.exe\\__main__.py\", line 10, in <module>\r\n  File \"C:\\Users\\PC\\AppData\\Roaming\\uv\\tools\\browser-use\\Lib\\site-packages\\browser_use\\cli.py\", line 433, in main\r\n    result, command = _dispatch(args)\r\n                      ^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\PC\\AppData\\Roaming\\uv\\tools\\browser-use\\Lib\\site-packages\\browser_use\\cli.py\", line 391, in _dispatch\r\n    return _run_browser_harness(), args[0] if args else 'run'\r\n           ^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"C:\\Users\\PC\\AppData\\Roaming\\uv\\tools\\browser-use\\Lib\\site-packages\\browser_use\\cli.py\", line 201, in _run_browser_harness\r\n    run.main()\r\n  File \"C:\\Users\\PC\\AppData\\Roaming\\uv\\tools\\browser-use\\Lib\\site-packages\\browser_harness\\run.py\", line 248, in main\r\n    _run(args)\r\n  File \"C:\\Users\\PC\\AppData\\Roaming\\uv\\tools\\browser-use\\Lib\\site-packages\\browse"
-  },
-  "additionalAccessibilityChecks": {
-    "screens": [
-      "organization-light",
-      "organization-dark",
-      "messages-light",
-      "messages-dark"
-    ],
-    "seriousOrCriticalViolations": 0,
-    "evidence": "Assertions in final targeted recapture stage passed."
-  },
-  "verificationStages": [
-    "72-view responsive matrix and24axe checks completed",
-    "Application controls verified in controls-only continuation; see control-verification.json",
-    "Venue/error/reduced-motion/performance continuation passed",
-    "14 final targeted recaptures and4additionalaxe checks passed",
-    "Browser Use visual screenshot and AX inspection passed"
   ]
 }

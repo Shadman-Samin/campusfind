@@ -21,7 +21,7 @@ const DEMO = process.env.DEMO_MODE === 'true';
 export const scenarios = [
     { id: 'hero', name: 'A · Metro peer recovery', place: 'metro-farmgate' },
     { id: 'authority', name: 'B/C · University desk', place: 'diu' },
-    { id: 'hybrid', name: 'C · Library hybrid', place: 'diu-library' },
+    { id: 'hybrid', name: 'C · Campus hybrid', place: 'diu' },
     { id: 'sighting', name: 'D · Community sighting', place: 'metro-agargaon' },
     { id: 'competing', name: 'E · Competing claims', place: 'diu' },
 ];

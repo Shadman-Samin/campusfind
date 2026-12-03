@@ -20,6 +20,7 @@ async function main() {
   }
   const workspace = fileURLToPath(new URL("../", import.meta.url));
   const parent = path.resolve(process.env.CAMPUSFIND_TEST_TMP || os.tmpdir());
+  fs.mkdirSync(parent, { recursive: true });
   if (!fs.statSync(parent).isDirectory()) throw new Error("Invalid demo temporary directory.");
   const directory = fs.mkdtempSync(path.join(parent, "campusfind-demo-"));
   const databasePath = path.join(directory, "showcase.db");
@@ -52,7 +53,7 @@ async function main() {
     const { serveStatic } = await import("@hono/node-server/serve-static");
     app.use("/*", serveStatic({ root: "./public" }));
     const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port }, (info) => {
-      console.log(`CampusFind fresh showcase: http://localhost:${info.port}`);
+      console.log(`CampusFind fresh showcase: http://localhost:${info.port}/#home`);
       console.log("Demo accounts (password: demo1234): student@diu.edu.bd | finder@diu.edu.bd | desk@diu.edu.bd");
     });
     serving = true;

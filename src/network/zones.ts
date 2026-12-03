@@ -13,6 +13,30 @@ export const metroZones = [
     { id: 'platform-2', name: 'Platform 2', type: 'platform', level: 1, x: 0, z: 4, width: 40, depth: 5 },
 ];
 
+// The two public venue scenes are orientation aids, not measured floor plans.
+export const venueZonesByPlace = {
+    bashundhara: [
+        { id: 'public-entry', name: 'Public entrances', type: 'entrance', level: 0, x: -14, z: 9, width: 8, depth: 6 },
+        { id: 'shopping-floors', name: 'Shopping floors', type: 'building', level: 0, x: 0, z: 0, width: 28, depth: 20 },
+        { id: 'information-desk', name: 'Information desks', type: 'service', level: 0, x: 13, z: -5, width: 7, depth: 5 },
+        { id: 'public-pickup', name: 'Public pickup area', type: 'pickup', level: 0, x: 14, z: 10, width: 8, depth: 6 },
+        { id: 'outside-walkway', name: 'Outside walkway', type: 'outdoor', level: 0, x: -13, z: -10, width: 12, depth: 5 },
+    ],
+    hospital: [
+        { id: 'public-entry', name: 'Public entrances', type: 'entrance', level: 0, x: -14, z: 9, width: 8, depth: 6 },
+        { id: 'outpatient-area', name: 'Outpatient public area', type: 'building', level: 0, x: 0, z: 0, width: 28, depth: 20 },
+        { id: 'information-desk', name: 'Information desk', type: 'service', level: 0, x: 13, z: -5, width: 7, depth: 5 },
+        { id: 'public-pickup', name: 'Public pickup area', type: 'pickup', level: 0, x: 14, z: 10, width: 8, depth: 6 },
+        { id: 'outside-walkway', name: 'Outside walkway', type: 'outdoor', level: 0, x: -13, z: -10, width: 12, depth: 5 },
+    ],
+} as const;
+
+export function zonesForPlace(placeId: string) {
+    if (placeId === 'diu') return diuZones;
+    if (placeId.startsWith('metro-')) return metroZones;
+    return venueZonesByPlace[placeId as keyof typeof venueZonesByPlace] ?? [];
+}
+
 const knowledgeTowerPoint = { latitude: 23.8768, longitude: 90.31998 };
 function mappedDiuPoint(latitude: number, longitude: number) {
     const latitudeScale = 111_320;
@@ -48,7 +72,8 @@ export const diuZones = [
 const beaconZoneAliases = new Map([
     ['ab4', 'ab4-knowledge-tower'],
     ['knowledge tower', 'ab4-knowledge-tower'],
-    ['central library', 'ab4-knowledge-tower'],
+    ['central library', 'diu-campus-grounds'],
+    ['diu central library', 'diu-campus-grounds'],
     ['cafeteria', 'diu-cafeteria'],
 ]);
 
@@ -56,7 +81,11 @@ export function beaconZoneFor(value: string) {
     return beaconZoneAliases.get(value.trim().toLocaleLowerCase()) ?? null;
 }
 
-const spatialMetadata = new Map<string, { spatial_confidence: string; geometry_confidence: string; floor_verified: boolean; level_semantics: string; spatial_source: string; spatial_basis: string }>(diuZones.map(({ id, spatial_confidence, geometry_confidence, spatial_source, spatial_basis }) => [id, { spatial_confidence, geometry_confidence, floor_verified: false, level_semantics: 'schematic-display-layer', spatial_source, spatial_basis }]));
+const spatialMetadata = new Map<string, { spatial_confidence: string; geometry_confidence: string; floor_verified: boolean; level_semantics: string; spatial_source: string; spatial_basis: string }>([
+    ...diuZones.map(({ id, spatial_confidence = 'illustrative', geometry_confidence = 'illustrative', spatial_source = 'DIU campus orientation model.', spatial_basis = 'Schematic scene coordinates only.' }) => [id, { spatial_confidence, geometry_confidence, floor_verified: false, level_semantics: 'schematic-display-layer', spatial_source, spatial_basis }] as const),
+    ...metroZones.map(({ id }) => [id, { spatial_confidence: 'illustrative', geometry_confidence: 'illustrative', floor_verified: false, level_semantics: 'schematic-display-layer', spatial_source: 'Community orientation scene; no surveyed station plan is asserted.', spatial_basis: 'Schematic scene coordinates only.' }] as const),
+    ...Object.values(venueZonesByPlace).flat().map(({ id }) => [id, { spatial_confidence: 'illustrative', geometry_confidence: 'illustrative', floor_verified: false, level_semantics: 'schematic-display-layer', spatial_source: 'Community orientation scene; no surveyed venue plan is asserted.', spatial_basis: 'Schematic scene coordinates only.' }] as const),
+]);
 
 export function zoneSpatialMetadata(id: string) {
     return spatialMetadata.get(id) ?? null;
@@ -72,13 +101,14 @@ export async function initializeZones(client: Client) {
         for (const [name, definition] of definitions)
             if (!columns.includes(name)) await client.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
     }
-    await client.batch(metroZones.map(zone => ({
+    const placeZoneRows = [
+        ...['metro-farmgate', 'metro-agargaon', 'metro-uttara-center'].flatMap(place_id => metroZones.map(zone => ({ ...zone, place_id }))),
+        ...Object.entries(venueZonesByPlace).flatMap(([place_id, definitions]) => definitions.map(zone => ({ ...zone, place_id }))),
+        ...diuZones.map(zone => ({ ...zone, place_id: 'diu' })),
+    ];
+    await client.batch(placeZoneRows.map(zone => ({
         sql: 'INSERT OR IGNORE INTO network_zones(id,place_id,name,type,level,x,z,width,depth) VALUES(?,?,?,?,?,?,?,?,?)',
-        args: [zone.id, 'metro-farmgate', zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth],
-    })), 'write');
-    await client.batch(diuZones.map(zone => ({
-        sql: 'INSERT OR IGNORE INTO network_zones(id,place_id,name,type,level,x,z,width,depth) VALUES(?,?,?,?,?,?,?,?,?)',
-        args: [zone.id, 'diu', zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth],
+        args: [zone.id, zone.place_id, zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth],
     })), 'write');
     // SQLite cannot add a composite foreign key with ALTER TABLE. These checks
     // preserve existing rows while enforcing the same invariant on every write.

@@ -1,7 +1,7 @@
 {
-  "measuredAt": "2026-12-01T18:16:24.151Z",
+  "measuredAt": "2026-12-03T14:02:37.209Z",
   "tokenSource": "public/tokens.css",
-  "scope": "Beacon network and venue assets; legacy campus stylesheet excluded.",
+  "scope": "Unified CampusFind shell, page modules and optional venue assets.",
   "pass": true,
   "baseline": {
     "provenance": "Captured public network assets before Beacon recovery, commit 43d88b9; original HTML loaded network.js only.",
@@ -25,7 +25,9 @@
   },
   "tokenLint": {
     "files": [
-      "public/network.css",
+      "public/base.css",
+      "public/components.css",
+      "public/pages.css",
       "public/explorer.css"
     ],
     "rawColors": []
@@ -39,9 +41,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#14181D",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 16.105,
+        "foregroundColor": "#183C31",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 11.124,
         "pass": true
       },
       {
@@ -50,9 +52,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#5B6672",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 5.287,
+        "foregroundColor": "#58685E",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 5.409,
         "pass": true
       },
       {
@@ -61,9 +63,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#A85400",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 4.824,
+        "foregroundColor": "#9B450F",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 5.916,
         "pass": true
       },
       {
@@ -72,9 +74,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#08786E",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 4.838,
+        "foregroundColor": "#176443",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 6.543,
         "pass": true
       },
       {
@@ -83,9 +85,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#1A62C2",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 5.315,
+        "foregroundColor": "#285D88",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 6.388,
         "pass": true
       },
       {
@@ -94,9 +96,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#3F6B0A",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 5.717,
+        "foregroundColor": "#6A5310",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 6.732,
         "pass": true
       },
       {
@@ -105,9 +107,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#C62828",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 5.079,
+        "foregroundColor": "#AA3232",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 5.991,
         "pass": true
       },
       {
@@ -116,9 +118,9 @@
         "background": "--bg",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#1A62C2",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 5.315,
+        "foregroundColor": "#22664E",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 6.249,
         "pass": true
       },
       {
@@ -127,9 +129,9 @@
         "background": "--bg",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#7B817F",
-        "backgroundColor": "#F6F3EE",
-        "ratio": 3.588,
+        "foregroundColor": "#7A887A",
+        "backgroundColor": "#F7F5ED",
+        "ratio": 3.417,
         "pass": true
       },
       {
@@ -138,9 +140,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#14181D",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 17.825,
+        "foregroundColor": "#183C31",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 12.032,
         "pass": true
       },
       {
@@ -149,9 +151,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#5B6672",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 5.852,
+        "foregroundColor": "#58685E",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 5.851,
         "pass": true
       },
       {
@@ -160,9 +162,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#A85400",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 5.339,
+        "foregroundColor": "#9B450F",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 6.399,
         "pass": true
       },
       {
@@ -171,9 +173,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#08786E",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 5.354,
+        "foregroundColor": "#176443",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 7.077,
         "pass": true
       },
       {
@@ -182,9 +184,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#1A62C2",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 5.882,
+        "foregroundColor": "#285D88",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 6.91,
         "pass": true
       },
       {
@@ -193,9 +195,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#3F6B0A",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 6.328,
+        "foregroundColor": "#6A5310",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 7.282,
         "pass": true
       },
       {
@@ -204,9 +206,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#C62828",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 5.622,
+        "foregroundColor": "#AA3232",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 6.48,
         "pass": true
       },
       {
@@ -215,9 +217,9 @@
         "background": "--surface",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#1A62C2",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 5.882,
+        "foregroundColor": "#22664E",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 6.759,
         "pass": true
       },
       {
@@ -226,9 +228,9 @@
         "background": "--surface",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#7B817F",
-        "backgroundColor": "#FFFFFF",
-        "ratio": 3.971,
+        "foregroundColor": "#7A887A",
+        "backgroundColor": "#FFFEFA",
+        "ratio": 3.696,
         "pass": true
       },
       {
@@ -237,9 +239,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#14181D",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 16.951,
+        "foregroundColor": "#183C31",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 10.588,
         "pass": true
       },
       {
@@ -248,9 +250,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#5B6672",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 5.565,
+        "foregroundColor": "#58685E",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 5.149,
         "pass": true
       },
       {
@@ -259,9 +261,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#A85400",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 5.078,
+        "foregroundColor": "#9B450F",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 5.631,
         "pass": true
       },
       {
@@ -270,9 +272,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#08786E",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 5.092,
+        "foregroundColor": "#176443",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 6.228,
         "pass": true
       },
       {
@@ -281,9 +283,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#1A62C2",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 5.594,
+        "foregroundColor": "#285D88",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 6.081,
         "pass": true
       },
       {
@@ -292,9 +294,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#3F6B0A",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 6.017,
+        "foregroundColor": "#6A5310",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 6.408,
         "pass": true
       },
       {
@@ -303,9 +305,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#C62828",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 5.346,
+        "foregroundColor": "#AA3232",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 5.702,
         "pass": true
       },
       {
@@ -314,9 +316,9 @@
         "background": "--surface-raised",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#1A62C2",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 5.594,
+        "foregroundColor": "#22664E",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 5.948,
         "pass": true
       },
       {
@@ -325,9 +327,9 @@
         "background": "--surface-raised",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#7B817F",
-        "backgroundColor": "#FBF9F5",
-        "ratio": 3.776,
+        "foregroundColor": "#7A887A",
+        "backgroundColor": "#F0F0E6",
+        "ratio": 3.252,
         "pass": true
       },
       {
@@ -337,8 +339,8 @@
         "minimum": 4.5,
         "use": "primary button label",
         "foregroundColor": "#FFFFFF",
-        "backgroundColor": "#14181D",
-        "ratio": 17.825,
+        "backgroundColor": "#164D3D",
+        "ratio": 9.709,
         "pass": true
       },
       {
@@ -347,9 +349,9 @@
         "background": "--text",
         "minimum": 4.5,
         "use": "toast label",
-        "foregroundColor": "#F6F3EE",
-        "backgroundColor": "#14181D",
-        "ratio": 16.105,
+        "foregroundColor": "#F7F5ED",
+        "backgroundColor": "#183C31",
+        "ratio": 11.124,
         "pass": true
       },
       {
@@ -358,9 +360,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#E8EEF5",
-        "backgroundColor": "#0B0F14",
-        "ratio": 16.455,
+        "foregroundColor": "#F0F1E6",
+        "backgroundColor": "#111E19",
+        "ratio": 15.062,
         "pass": true
       },
       {
@@ -369,9 +371,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#8FA0B3",
-        "backgroundColor": "#0B0F14",
-        "ratio": 7.182,
+        "foregroundColor": "#B5C2B2",
+        "backgroundColor": "#111E19",
+        "ratio": 9.255,
         "pass": true
       },
       {
@@ -380,9 +382,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#FF9F1C",
-        "backgroundColor": "#0B0F14",
-        "ratio": 9.361,
+        "foregroundColor": "#FFC18A",
+        "backgroundColor": "#111E19",
+        "ratio": 10.826,
         "pass": true
       },
       {
@@ -391,9 +393,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#2EC4B6",
-        "backgroundColor": "#0B0F14",
-        "ratio": 8.866,
+        "foregroundColor": "#B5D8B4",
+        "backgroundColor": "#111E19",
+        "ratio": 10.989,
         "pass": true
       },
       {
@@ -402,9 +404,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#5AA9FF",
-        "backgroundColor": "#0B0F14",
-        "ratio": 7.829,
+        "foregroundColor": "#A8CFE8",
+        "backgroundColor": "#111E19",
+        "ratio": 10.425,
         "pass": true
       },
       {
@@ -413,9 +415,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#B8F25B",
-        "backgroundColor": "#0B0F14",
-        "ratio": 14.542,
+        "foregroundColor": "#F0D579",
+        "backgroundColor": "#111E19",
+        "ratio": 11.85,
         "pass": true
       },
       {
@@ -424,9 +426,9 @@
         "background": "--bg",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#FF5C5C",
-        "backgroundColor": "#0B0F14",
-        "ratio": 6.349,
+        "foregroundColor": "#FFB3A3",
+        "backgroundColor": "#111E19",
+        "ratio": 9.994,
         "pass": true
       },
       {
@@ -435,9 +437,9 @@
         "background": "--bg",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#FFD166",
-        "backgroundColor": "#0B0F14",
-        "ratio": 13.329,
+        "foregroundColor": "#F0D579",
+        "backgroundColor": "#111E19",
+        "ratio": 11.85,
         "pass": true
       },
       {
@@ -446,9 +448,9 @@
         "background": "--bg",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#708197",
-        "backgroundColor": "#0B0F14",
-        "ratio": 4.829,
+        "foregroundColor": "#91A98F",
+        "backgroundColor": "#111E19",
+        "ratio": 6.764,
         "pass": true
       },
       {
@@ -457,9 +459,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#E8EEF5",
-        "backgroundColor": "#121820",
-        "ratio": 15.273,
+        "foregroundColor": "#F0F1E6",
+        "backgroundColor": "#192B23",
+        "ratio": 13.06,
         "pass": true
       },
       {
@@ -468,9 +470,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#8FA0B3",
-        "backgroundColor": "#121820",
-        "ratio": 6.666,
+        "foregroundColor": "#B5C2B2",
+        "backgroundColor": "#192B23",
+        "ratio": 8.025,
         "pass": true
       },
       {
@@ -479,9 +481,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#FF9F1C",
-        "backgroundColor": "#121820",
-        "ratio": 8.688,
+        "foregroundColor": "#FFC18A",
+        "backgroundColor": "#192B23",
+        "ratio": 9.387,
         "pass": true
       },
       {
@@ -490,9 +492,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#2EC4B6",
-        "backgroundColor": "#121820",
-        "ratio": 8.229,
+        "foregroundColor": "#B5D8B4",
+        "backgroundColor": "#192B23",
+        "ratio": 9.528,
         "pass": true
       },
       {
@@ -501,9 +503,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#5AA9FF",
-        "backgroundColor": "#121820",
-        "ratio": 7.266,
+        "foregroundColor": "#A8CFE8",
+        "backgroundColor": "#192B23",
+        "ratio": 9.039,
         "pass": true
       },
       {
@@ -512,9 +514,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#B8F25B",
-        "backgroundColor": "#121820",
-        "ratio": 13.498,
+        "foregroundColor": "#F0D579",
+        "backgroundColor": "#192B23",
+        "ratio": 10.274,
         "pass": true
       },
       {
@@ -523,9 +525,9 @@
         "background": "--surface",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#FF5C5C",
-        "backgroundColor": "#121820",
-        "ratio": 5.893,
+        "foregroundColor": "#FFB3A3",
+        "backgroundColor": "#192B23",
+        "ratio": 8.666,
         "pass": true
       },
       {
@@ -534,9 +536,9 @@
         "background": "--surface",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#FFD166",
-        "backgroundColor": "#121820",
-        "ratio": 12.371,
+        "foregroundColor": "#F0D579",
+        "backgroundColor": "#192B23",
+        "ratio": 10.274,
         "pass": true
       },
       {
@@ -545,9 +547,9 @@
         "background": "--surface",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#708197",
-        "backgroundColor": "#121820",
-        "ratio": 4.482,
+        "foregroundColor": "#91A98F",
+        "backgroundColor": "#192B23",
+        "ratio": 5.865,
         "pass": true
       },
       {
@@ -556,9 +558,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#E8EEF5",
-        "backgroundColor": "#19212B",
-        "ratio": 13.897,
+        "foregroundColor": "#F0F1E6",
+        "backgroundColor": "#22382D",
+        "ratio": 11.025,
         "pass": true
       },
       {
@@ -567,9 +569,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#8FA0B3",
-        "backgroundColor": "#19212B",
-        "ratio": 6.065,
+        "foregroundColor": "#B5C2B2",
+        "backgroundColor": "#22382D",
+        "ratio": 6.775,
         "pass": true
       },
       {
@@ -578,9 +580,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#FF9F1C",
-        "backgroundColor": "#19212B",
-        "ratio": 7.906,
+        "foregroundColor": "#FFC18A",
+        "backgroundColor": "#22382D",
+        "ratio": 7.925,
         "pass": true
       },
       {
@@ -589,9 +591,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#2EC4B6",
-        "backgroundColor": "#19212B",
-        "ratio": 7.488,
+        "foregroundColor": "#B5D8B4",
+        "backgroundColor": "#22382D",
+        "ratio": 8.044,
         "pass": true
       },
       {
@@ -600,9 +602,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#5AA9FF",
-        "backgroundColor": "#19212B",
-        "ratio": 6.612,
+        "foregroundColor": "#A8CFE8",
+        "backgroundColor": "#22382D",
+        "ratio": 7.631,
         "pass": true
       },
       {
@@ -611,9 +613,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#B8F25B",
-        "backgroundColor": "#19212B",
-        "ratio": 12.282,
+        "foregroundColor": "#F0D579",
+        "backgroundColor": "#22382D",
+        "ratio": 8.674,
         "pass": true
       },
       {
@@ -622,9 +624,9 @@
         "background": "--surface-raised",
         "minimum": 4.5,
         "use": "body text and semantic labels",
-        "foregroundColor": "#FF5C5C",
-        "backgroundColor": "#19212B",
-        "ratio": 5.362,
+        "foregroundColor": "#FFB3A3",
+        "backgroundColor": "#22382D",
+        "ratio": 7.316,
         "pass": true
       },
       {
@@ -633,9 +635,9 @@
         "background": "--surface-raised",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#FFD166",
-        "backgroundColor": "#19212B",
-        "ratio": 11.257,
+        "foregroundColor": "#F0D579",
+        "backgroundColor": "#22382D",
+        "ratio": 8.674,
         "pass": true
       },
       {
@@ -644,9 +646,9 @@
         "background": "--surface-raised",
         "minimum": 3,
         "use": "focus or control boundary",
-        "foregroundColor": "#708197",
-        "backgroundColor": "#19212B",
-        "ratio": 4.078,
+        "foregroundColor": "#91A98F",
+        "backgroundColor": "#22382D",
+        "ratio": 4.951,
         "pass": true
       },
       {
@@ -655,9 +657,9 @@
         "background": "--primary",
         "minimum": 4.5,
         "use": "primary button label",
-        "foregroundColor": "#0B0F14",
-        "backgroundColor": "#FF9F1C",
-        "ratio": 9.361,
+        "foregroundColor": "#14291E",
+        "backgroundColor": "#B8D5B7",
+        "ratio": 9.695,
         "pass": true
       },
       {
@@ -666,56 +668,156 @@
         "background": "--text",
         "minimum": 4.5,
         "use": "toast label",
-        "foregroundColor": "#0B0F14",
-        "backgroundColor": "#E8EEF5",
-        "ratio": 16.455,
+        "foregroundColor": "#111E19",
+        "backgroundColor": "#F0F1E6",
+        "ratio": 15.062,
         "pass": true
       }
     ]
   },
   "assets": {
     "initialJavaScript": {
-      "bytes": 71633,
-      "gzipBytes": 21707,
+      "bytes": 217252,
+      "gzipBytes": 68302,
       "files": [
         {
           "file": "public/theme-init.js",
-          "bytes": 461,
-          "gzipBytes": 260
+          "bytes": 565,
+          "gzipBytes": 289
         },
         {
-          "file": "public/icons.js",
-          "bytes": 2254,
-          "gzipBytes": 1044
+          "file": "public/js/app.js",
+          "bytes": 7124,
+          "gzipBytes": 2231
         },
         {
-          "file": "public/network.js",
-          "bytes": 68918,
-          "gzipBytes": 20403
+          "file": "public/js/core.js",
+          "bytes": 5844,
+          "gzipBytes": 2520
+        },
+        {
+          "file": "public/js/art.js",
+          "bytes": 12421,
+          "gzipBytes": 4489
+        },
+        {
+          "file": "public/js/strings.js",
+          "bytes": 46069,
+          "gzipBytes": 16021
+        },
+        {
+          "file": "public/js/bn-strings-part1.js",
+          "bytes": 25490,
+          "gzipBytes": 6605
+        },
+        {
+          "file": "public/js/strings-bn-forms.js",
+          "bytes": 27264,
+          "gzipBytes": 6913
+        },
+        {
+          "file": "public/js/strings-bn-rest.js",
+          "bytes": 25729,
+          "gzipBytes": 6417
+        },
+        {
+          "file": "public/js/credits.js",
+          "bytes": 627,
+          "gzipBytes": 439
+        },
+        {
+          "file": "public/js/pages.js",
+          "bytes": 11940,
+          "gzipBytes": 4333
+        },
+        {
+          "file": "public/js/places.js",
+          "bytes": 3701,
+          "gzipBytes": 1415
+        },
+        {
+          "file": "public/js/wizard.js",
+          "bytes": 11810,
+          "gzipBytes": 4346
+        },
+        {
+          "file": "public/js/recovery.js",
+          "bytes": 7547,
+          "gzipBytes": 3006
+        },
+        {
+          "file": "public/js/account.js",
+          "bytes": 9277,
+          "gzipBytes": 3361
+        },
+        {
+          "file": "public/js/events.js",
+          "bytes": 17672,
+          "gzipBytes": 4254
+        },
+        {
+          "file": "public/js/presenter.js",
+          "bytes": 4172,
+          "gzipBytes": 1663
         }
       ],
-      "budgetGzipBytes": 174080,
+      "budgetGzipBytes": 122880,
       "pass": true
     },
     "lazyExplorerJavaScript": {
-      "bytes": 27055,
-      "gzipBytes": 7858,
+      "bytes": 168843,
+      "gzipBytes": 50551,
       "files": [
         {
           "file": "public/explorer.js",
-          "bytes": 27055,
-          "gzipBytes": 7858
+          "bytes": 25399,
+          "gzipBytes": 7147
+        },
+        {
+          "file": "public/js/strings.js",
+          "bytes": 46069,
+          "gzipBytes": 16021
+        },
+        {
+          "file": "public/js/bn-strings-part1.js",
+          "bytes": 25490,
+          "gzipBytes": 6605
+        },
+        {
+          "file": "public/js/strings-bn-forms.js",
+          "bytes": 27264,
+          "gzipBytes": 6913
+        },
+        {
+          "file": "public/js/strings-bn-rest.js",
+          "bytes": 25729,
+          "gzipBytes": 6417
+        },
+        {
+          "file": "public/js/art.js",
+          "bytes": 12421,
+          "gzipBytes": 4489
+        },
+        {
+          "file": "public/js/core.js",
+          "bytes": 5844,
+          "gzipBytes": 2520
+        },
+        {
+          "file": "public/js/credits.js",
+          "bytes": 627,
+          "gzipBytes": 439
         }
       ]
     },
     "lazySceneJavaScript": {
-      "bytes": 596171,
-      "gzipBytes": 150998,
+      "bytes": 844342,
+      "gzipBytes": 209207,
       "files": [
         {
           "file": "public/vendor/scene.js",
-          "bytes": 596171,
-          "gzipBytes": 150998
+          "bytes": 844342,
+          "gzipBytes": 209207
         }
       ],
       "budgetGzipBytes": 256000,
@@ -724,20 +826,62 @@
     "stylesheets": [
       {
         "file": "public/tokens.css",
-        "bytes": 3805,
-        "gzipBytes": 1499
+        "bytes": 4567,
+        "gzipBytes": 1848
       },
       {
-        "file": "public/network.css",
-        "bytes": 52023,
-        "gzipBytes": 8633
+        "file": "public/base.css",
+        "bytes": 4644,
+        "gzipBytes": 1638
+      },
+      {
+        "file": "public/components.css",
+        "bytes": 17398,
+        "gzipBytes": 3798
+      },
+      {
+        "file": "public/pages.css",
+        "bytes": 34336,
+        "gzipBytes": 6171
       },
       {
         "file": "public/explorer.css",
-        "bytes": 11878,
-        "gzipBytes": 2588
+        "bytes": 13973,
+        "gzipBytes": 2955
       }
     ],
+    "cssTotal": {
+      "bytes": 74918,
+      "gzipBytes": 16410,
+      "files": [
+        {
+          "file": "public/tokens.css",
+          "bytes": 4567,
+          "gzipBytes": 1848
+        },
+        {
+          "file": "public/base.css",
+          "bytes": 4644,
+          "gzipBytes": 1638
+        },
+        {
+          "file": "public/components.css",
+          "bytes": 17398,
+          "gzipBytes": 3798
+        },
+        {
+          "file": "public/pages.css",
+          "bytes": 34336,
+          "gzipBytes": 6171
+        },
+        {
+          "file": "public/explorer.css",
+          "bytes": 13973,
+          "gzipBytes": 2955
+        }
+      ]
+    },
+    "fontTotal": 246132,
     "localFonts": [
       {
         "file": "public/fonts/bricolage-grotesque-latin.woff2",
@@ -761,10 +905,12 @@
       }
     ],
     "localReferences": [
+      "public/favicon.svg",
       "public/fonts/instrument-sans-latin.woff2",
-      "public/fonts/bricolage-grotesque-latin.woff2",
       "public/tokens.css",
-      "public/network.css",
+      "public/base.css",
+      "public/components.css",
+      "public/pages.css",
       "public/fonts/bricolage-grotesque-latin.woff2",
       "public/fonts/instrument-sans-latin.woff2",
       "public/fonts/jetbrains-mono-latin.woff2",

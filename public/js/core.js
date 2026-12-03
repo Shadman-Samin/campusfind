@@ -1,0 +1,52 @@
+// Shared request, formatting and rendering helpers for every page.
+// The campus item and claim APIs remain the source of truth.
+// No private answer or pickup code is stored in browser storage.
+import { icon, illustration } from './art.js';
+import { strings as s, englishStrings, getLanguage, localizeValue } from './strings.js';
+import { photoCredit } from './credits.js';
+export { icon, illustration, s, englishStrings, localizeValue };
+export const $ = id => document.getElementById(id);
+export const state = { user: null, demo: false, items: [], places: [], view: 'home', id: '', reportType: 'LOST', returnTo: '', generation: 0 };
+export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const text = value => `<span${/[\u0980-\u09ff]/.test(value || '') ? " lang=\"bn\"" : ''}>${esc(value)}</span>`;
+export async function api(url, body, method) {
+    const response = await fetch(url, { credentials: 'same-origin', ...(body !== undefined ? { method: method || 'POST', ...(body instanceof FormData ? { body } : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) } : method ? { method } : {}) });
+    const data = await response.json();
+    if (!response.ok)
+        throw Error(data.error || s.copyWeCouldNotSaveThatPleaseTry);
+    return data;
+}
+export function date(time) {
+    if (!time)
+        return s.copyTimeNotShared;
+    const d = new Date(time);
+    if (!Number.isFinite(d.getTime()))
+        return s.copyTimeNotShared;
+    const now = new Date();
+    const locale = getLanguage() === 'bn' ? 'bn-BD' : 'en-GB';
+    const day = x => new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(x);
+    const clock = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+    return day(d) === day(now) ? `${s.copyToday} ${clock}` : `${new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric' }).format(d)}, ${clock}`;
+}
+export const btn = (label, action, id = '', kind = 'secondary') => `<button type="button" class="button ${kind}" data-action="${action}" data-id="${esc(id)}">${label}</button>`;
+export const link = (label, route, kind = 'secondary') => `<a class="button ${kind}" href="#${esc(route)}">${label}</a>`;
+export const heading = (over, title, copy = '') => `<header class="page-heading"><p class="eyebrow">${over}</p><h1>${title}</h1>${copy ? `<p class="muted">${copy}</p>` : ''}</header>`;
+export const empty = (title, copy, action = link(s.copyBrowseReports, 'reports')) => `<div class="empty">${illustration('other')}<h2>${title}</h2><p>${copy}</p>${action}</div>`;
+export function chip(item) { const status = item.status === 'RETURNED' ? 'returned' : item.type?.toLowerCase() || 'match'; return `<span class="chip ${status}">${icon(status === 'returned' ? 'check' : status, 16)} ${status === 'returned' ? s.returned : status === 'lost' ? s.lost : s.found}</span>`; }
+export function art(item, eager = false) { return item.publicImageUrl ? `<img src="${esc(item.publicImageUrl)}" alt="${esc(item.title)}" width="640" height="480" loading="${eager ? 'eager' : 'lazy'}">` : illustration(item.category || item.visualType || 'other'); }
+export function card(item) { return `<article class="report-card"><a class="report-art" href="#detail/${encodeURIComponent(item.id)}" aria-label="${s.copyOpen} ${esc(item.title)}">${art(item)}</a>${item.publicImageUrl && photoCredit(item.id) ? `<p class="photo-credit">${photoCredit(item.id)}</p>` : ""}<div class="card-body"><div class="section-head">${chip(item)}${state.demo && item.id.includes('DEMO') ? `<span class="small muted">${s.copyDemoData}</span>` : ''}</div><h3><a href="#detail/${encodeURIComponent(item.id)}">${text(item.title)}</a></h3><p class="muted small">${icon('pin', 16)} ${esc(localizeValue(item.zone || s.copyCampusCommunity))}</p><time class="small muted">${date(item.occurredAt || item.createdAt)}</time></div></article>`; }
+export function timeline(step = 1) { return `<ol class="timeline">${s.steps.map((label, i) => `<li class="${i < step ? 'complete' : ''}"${i === step - 1 ? " aria-current=\"step\"" : ''}><span>${i < step ? icon('check', 16) : i + 1}</span><strong>${label}</strong></li>`).join('')}</ol>`; }
+let toastTimer;
+export function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 5000); }
+let previousFocus;
+export function modal(title, content) {
+    const d = $('modal');
+    previousFocus = document.activeElement;
+    d.innerHTML = `<div class="section-head"><h2 id="modal-title">${title}</h2>${btn(icon('close') + `<span class="sr-only">${s.copyCloseDialog}</span>`, 'close', '', 'ghost')}</div>${content}`;
+    if (!d.open)
+        d.showModal();
+    d.addEventListener('close', () => previousFocus?.focus(), { once: true });
+    d.querySelector('input,select,textarea,button')?.focus();
+}
+export const gated = () => empty(s.copyYourRecoveryStartsHere, s.copySignInToSeeYourReportsPrivate, btn(s.signIn, 'auth', '', 'primary'));
+export async function refresh() { const [session, reports, places] = await Promise.all([api('/api/auth/me'), api('/api/items'), api('/api/ui/places')]); state.user = session.user; state.allowedEmailDomain = session.allowedEmailDomain; state.demo = session.demoEnabled === true; state.items = reports.items; state.places = places.places; $('auth-btn').textContent = state.user ? s.copySignOut : s.signIn; $('auth-btn').dataset.action = state.user ? 'logout' : 'auth'; $('desk-link').hidden = state.user?.role !== 'staff'; $('unread').textContent = session.unreadNotifications || ''; }
