@@ -354,3 +354,6 @@
 .lead-card .report-art{aspect-ratio:16/10}
 .lead-card .report-art>img{object-fit:cover;object-position:center}
 .lead-card .report-art [data-illustration]{display:flex;align-items:center;justify-content:center}
+
+.claim-helper{margin:var(--s-2) 0 0}
+.lead-card [data-action=dismiss]{border-color:var(--control-border)}

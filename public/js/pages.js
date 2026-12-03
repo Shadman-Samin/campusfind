@@ -201,7 +201,7 @@ ${matchTimeGap(m)}
 ${['category', 'zone'].filter(key => m.lostReport[key]?.toLowerCase() !== m.foundCandidate[key]?.toLowerCase()).map(key => `<p>${key === 'zone' ? s.copyPlace : s.copyCategory}: ${esc(localizeValue(m.lostReport[key] || s.copyNotShared))} / ${esc(localizeValue(m.foundCandidate[key] || s.copyNotShared))}</p>`).join('')}
 ${(m.plainReasons || []).map(reason => `<p>${esc(matchReason(reason))}</p>`).join('')}
 <p>${s.copySimilarity} ${Math.min(m.score, 99)}. ${s.copyRankingExplanation}</p></details>
-<div class="toolbar">${!m.foundCandidate.isOwn ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div></article>`;
+<div class="toolbar">${!m.foundCandidate.isOwn ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div>${!m.foundCandidate.isOwn ? `<p class="small muted claim-helper">${s.matchClaimHelper}</p>` : ''}</article>`;
 }
 
 export async function claim(id) {
