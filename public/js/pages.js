@@ -109,6 +109,7 @@ export async function detail(id) {
 <section>
 <h2>${s.copyEveryStepBringsItCloser}</h2>${timeline(r.step)}<p class="muted">${s.statuses[r.status] || s.copyACommunityLead}</p></section><section id="report-sightings"><h2>${s.pages.sightingsTitle}</h2><p class="small muted">${s.pages.sightingsHint}</p>${sightings.map(n => `<article class="card"><p>${text(n.text)}</p><time class="small muted">${date(Number(n.createdAt))}</time></article>`).join('') || `<p class="muted">${s.pages.sightingsEmpty}</p>`}</section>`;
 }
+const isStrongMatch = m => Boolean(m.distinctive && m.band === englishStrings.strong);
 function matchSignals(m) {
     const lost = m.lostReport, found = m.foundCandidate;
     const same = key => lost[key] && found[key] && lost[key].toLowerCase() === found[key].toLowerCase();
@@ -140,8 +141,8 @@ export async function matches() {
 <div class="section-head">
 <div>
 <p class="eyebrow">${s.copyConnection} ${i + 1}</p>
-<h2>${m.distinctive && m.band === s.strong ? s.strong : s.possible}</h2></div>
-<meter min="0" max="101" value="${Math.min(m.score, 99)}" aria-label="${s.copyRelativeSimilarity}">${s.possible}</meter></div>
+<h2>${isStrongMatch(m) ? s.strong : s.possible}</h2></div>
+<div class="strength-meter" data-strength="${isStrongMatch(m) ? 'strong' : 'possible'}" role="img" aria-label="${isStrongMatch(m) ? s.matchStrengthStrong : s.matchStrengthPossible}">${[0, 1, 2].map(index => `<span data-filled="${index < (isStrongMatch(m) ? 3 : 2)}" aria-hidden="true"></span>`).join('')}</div></div>
 <div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r)}<p class="small">${text(r.description)}</p></div>`).join('<span class="connection-line" aria-hidden="true"></span>')}</div>
 ${matchSignals(m)}
 <details>

@@ -4,6 +4,9 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  matchStrengthStrong: "Match strength: strong",
+  matchStrengthPossible: "Match strength: possible",
+
   matchCloseInTime: "Close in time",
   matchDistinctiveDetail: "Distinctive detail",
   matchReasonDescriptions: "The public descriptions have details in common.",

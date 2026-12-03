@@ -331,3 +331,8 @@
 
 .match-signals{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-block:var(--s-4)}
 .match-signals .chip{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+
+.strength-meter{display:flex;flex:none;gap:var(--s-1);width:var(--s-9);margin-inline:var(--s-2)}
+.strength-meter span{height:var(--s-2);flex:1;border-radius:var(--r-pill);background:var(--border)}
+.strength-meter [data-filled=true]{background:var(--found)}
+.strength-meter[data-strength=possible] [data-filled=true]{background:color-mix(in srgb,var(--found) 65%,var(--surface))}

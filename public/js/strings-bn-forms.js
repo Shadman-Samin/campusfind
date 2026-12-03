@@ -1,5 +1,8 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchStrengthStrong: "মিলের মাত্রা: জোরালো",
+  matchStrengthPossible: "মিলের মাত্রা: সম্ভাব্য",
+
   matchCloseInTime: "সময় কাছাকাছি",
   matchDistinctiveDetail: "বিশেষ বিবরণ মিলেছে",
   matchReasonDescriptions: "প্রকাশ্য বিবরণে কিছু তথ্যের মিল রয়েছে।",
