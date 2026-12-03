@@ -1,7 +1,7 @@
 // Personal recovery cases, human ownership review and six-digit handover.
 // Codes and private proof are fetched from authenticated APIs for each view.
 // Private material is rendered in memory only and never copied to public assets.
-import { state, $, api, esc, text, icon, s, localizeValue, btn, link, heading, empty, card, timeline, gated, date, modal, toast } from './core.js';
+import { state, $, api, esc, text, icon, s, localizeValue, btn, link, heading, empty, card, timeline, gated, date, modal, toast, reporterLabel } from './core.js';
 let tab = 'active';
 export async function recovery() {
     if (!state.user)
@@ -24,6 +24,7 @@ function cases(data) {
 <div>
 <p class="eyebrow">${r.status === 'RETURNED' ? s.copyHomeAgain : r.type === 'LOST' ? s.copyYouLostSomething : s.copyYouHelpedSomeone}</p>
 <h2>${text(r.title)}</h2>
+<p class="small muted">${s.postedBy}: ${reporterLabel(r)}</p>
 <p class="muted small">${esc(localizeValue(r.zone || s.copyCampusCommunity))} · ${date(r.createdAt)}</p></div>${link(s.copyOpenReport, 'detail/' + encodeURIComponent(r.id), 'ghost')}</div>${timeline(r.step)}<p>${r.status === 'RETURNED' ? s.copyOneLessThingMissingThankYouForLookingOut : s.statuses[r.status] || s.copyWeReFollowingTheNextLead}</p>${[...data.incomingClaims.filter(c => c.itemId === r.id).map(c => claimCard(c, true)), ...data.outgoingClaims.filter(c => c.lostItemId === r.id).map(c => claimCard(c, false))].join('')}</article>`).join('') || empty(tab === 'returned' ? s.copyAPlaceForHappyEndings : s.copyNothingToFollowJustYet, tab === 'returned' ? s.copyCompletedHandoversWillLiveHereEachOneStartsWith : s.copyReportALostOrFoundItemAndWeLl, link(s.report, 'report', 'primary'));
 }
 function claimCard(c, incoming) {
@@ -39,7 +40,7 @@ function claimCard(c, incoming) {
 <div>
 <h4>${s.copyYourPrivateDetail}</h4>
 <p>${text(c.privateVerificationDetail === s.copyNoneProvided ? s.copyNoPrivateDetailWasRecordedAskForMoreEvidence : c.privateVerificationDetail)}</p></div></div>
-<p class="small muted">${text(c.claimantName)} ${s.copyCompareTheDetailCarefullySimilarityAloneCannotEstablishOwnership}</p>` : `<p class="privacy-note">${icon('shield', 16)} ${s.copyYourProofWasSentPrivately}</p>`}${c.reviewerNote ? `<p>${s.copyReviewNote} ${text(c.reviewerNote)}</p>` : ''}${c.status === 'PENDING' && incoming ? `<div class="toolbar">${btn(s.copyApproveOwnership, 'approve', c.id, 'primary')}${btn(s.copyNotEnoughProof, 'reject', c.id, 'ghost')}</div>` : ''}${c.status === 'PENDING' && !incoming ? `<p class="muted">${s.copyTheFinderIsCheckingYourDetailWeLlUpdate}</p>` : ''}${c.status === 'APPROVED' ? incoming ? `<form class="handover-form" data-id="${esc(c.id)}">
+<p class="small muted">${text(c.claimantAnonymous ? s.anonymousReporter : c.claimantName)} ${s.copyCompareTheDetailCarefullySimilarityAloneCannotEstablishOwnership}</p>` : `<p class="privacy-note">${icon('shield', 16)} ${s.copyYourProofWasSentPrivately}</p>`}${c.reviewerNote ? `<p>${s.copyReviewNote} ${text(c.reviewerNote)}</p>` : ''}${c.status === 'PENDING' && incoming ? `<div class="toolbar">${btn(s.copyApproveOwnership, 'approve', c.id, 'primary')}${btn(s.copyNotEnoughProof, 'reject', c.id, 'ghost')}</div>` : ''}${c.status === 'PENDING' && !incoming ? `<p class="muted">${s.copyTheFinderIsCheckingYourDetailWeLlUpdate}</p>` : ''}${c.status === 'APPROVED' ? incoming ? `<form class="handover-form" data-id="${esc(c.id)}">
 <label>${s.copyAskTheOwnerForTheirSixDigitPickupCode}<input class="segmented-code" name="handoverCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9০-৯]{6}" maxlength="6" required placeholder="— — — — — —" aria-label="${s.copySixDigitHandoverCode}"></label>
 <p class="form-error" role="alert"></p>
 <button class="button primary">${s.copyConfirmHandover} ${icon('check')}</button></form>${c.handoverExpired || c.handoverLocked ? btn(s.copyRenewPickupCode, 'renew', c.id) : ''}` : c.handoverCode ? `<div class="pickup-code">

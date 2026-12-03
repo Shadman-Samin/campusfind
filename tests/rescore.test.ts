@@ -196,7 +196,7 @@ test("unknown fields stay unknown in storage and evidence; preview and dashboard
   assert.match(empty.location, /not specified|not provided|unknown/i);
   const draft = await request("POST", "/api/items/preview-matches", finder, { ...b, type: "FOUND" });
   const candidate = draft.data.candidates.find((c: any) => c.id === lost.id);
-  assert.equal(candidate.location, "Window seat");
+  assert.match(candidate.location, /not specified|not provided|unknown/i);
   const found = await publish("FOUND", finder, b);
   const published = await dashboardPair(lost.id, found.id);
   const e = published.evidence;
@@ -205,11 +205,23 @@ test("unknown fields stay unknown in storage and evidence; preview and dashboard
   assert.ok(e.shared.some((s: string) => /earbud/i.test(s)));
   const sideBySide = e.different.find((s: string) => s.includes(a.title) && s.includes(b.title));
   assert.ok(sideBySide, "quote the opposing titles rather than assigning colors to the object or case");
-  assert.ok(e.different.some((s: string) => s.includes(a.locationDetail) && s.includes(b.locationDetail)));
+  assert.deepEqual(e.fields.find((field: any) => field.key === "locationDetail"), { key: "locationDetail", state: "missing", lost: null, found: null });
   assert.doesNotMatch(e.shared.join(" "), /black|white|zone|category|time/i);
   assert.doesNotMatch(e.different.join(" "), /category|zone|occurrence|sleeve/i);
   for (const name of ["category", "zone", "time", "description"]) assert.match(e.missing.join(" "), new RegExp(name, "i"));
-  assert.doesNotMatch(JSON.stringify(e), /fixture-private|fixture-prompt|1970|no additional public/i);
+  assert.doesNotMatch(JSON.stringify({ candidate, published }), /Window seat|Rear bench|fixture-private|fixture-prompt/);
+  assert.doesNotMatch(JSON.stringify(e), /1970|no additional public/i);
+});
+
+test("private location cannot retrieve a report through public search", async () => {
+  const secret = "qzxvCabinet918734";
+  const report = await publish("LOST", owner, { title: "Purple accordion folder", zone: "Bashundhara City", publicSubplace: "North bookshop", locationDetail: secret });
+  for (const cookie of ["", observer, finder]) {
+    const result = await request("GET", `/api/items?q=${secret}`, cookie);
+    assert.equal(result.status, 200);
+    assert.ok(!result.data.items.some((item: any) => item.id === report.id));
+  }
+  assert.ok((await request("GET", "/api/items?q=North%20bookshop", observer)).data.items.some((item: any) => item.id === report.id));
 });
 
 test("42 is previewable, 41 is not, and neither is published; embeddings receive only supplied public fields", async (t) => {

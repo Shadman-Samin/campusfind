@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10191b" />
+  <title>Dhaka Medical College & Hospital — 3D Campus</title>
+  <style>
+    :root {
+      --bg: #0b1214;
+      --panel: rgba(14, 24, 26, .88);
+      --panel-2: rgba(21, 34, 36, .92);
+      --line: rgba(205, 224, 214, .13);
+      --muted: #8fa4a0;
+      --text: #eaf1ea;
+      --accent: #a9d8a5;
+      --accent-2: #e1bf7a;
+      --shadow: 0 18px 55px rgba(0,0,0,.30);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    #app { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(145deg, #172527, #0c1517 58%, #111b1d); }
+    #scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: none; }
+    #vignette { pointer-events:none; position:absolute; inset:0; z-index:1; background: radial-gradient(ellipse at 50% 47%, transparent 42%, rgba(4,9,10,.34) 100%); }
+    .topbar { position:absolute; z-index:5; top:18px; left:20px; right:20px; display:flex; align-items:center; justify-content:space-between; gap:12px; pointer-events:none; }
+    .brand, .top-actions { pointer-events:auto; }
+    .brand { display:flex; align-items:center; gap:12px; padding:10px 14px 10px 11px; border:1px solid var(--line); background:rgba(10,18,20,.74); backdrop-filter:blur(18px); border-radius:14px; box-shadow:var(--shadow); }
+    .brand-mark { width:34px; height:34px; display:grid; place-items:center; border-radius:10px; background:linear-gradient(145deg,#c4e5ae,#6fae83); color:#10221a; font-size:18px; font-weight:900; box-shadow:inset 0 1px 0 rgba(255,255,255,.55); }
+    .brand-copy { display:flex; flex-direction:column; gap:2px; }
+    .brand-copy strong { font-size:12px; letter-spacing:.13em; line-height:1.1; }
+    .brand-copy span { color:#9cafaa; font-size:10px; letter-spacing:.12em; text-transform:uppercase; }
+    .top-actions { display:flex; align-items:center; gap:7px; }
+    .top-pill, .icon-btn { border:1px solid var(--line); background:rgba(10,18,20,.76); backdrop-filter:blur(14px); border-radius:11px; height:38px; padding:0 12px; color:#c7d7d0; font-size:11px; letter-spacing:.06em; box-shadow:var(--shadow); }
+    .top-pill { display:flex; align-items:center; gap:8px; text-transform:uppercase; }
+    .live-dot { width:7px; height:7px; border-radius:50%; background:#a4d39a; box-shadow:0 0 12px #90d18d; }
+    .icon-btn { cursor:pointer; display:grid; place-items:center; width:38px; padding:0; font-size:16px; transition:.2s; }
+    .icon-btn:hover, .preset:hover, .landmark:hover { border-color:rgba(169,216,165,.45); background:rgba(35,55,52,.92); }
+    .panel { position:absolute; z-index:4; top:78px; bottom:82px; width:276px; display:flex; flex-direction:column; border:1px solid var(--line); border-radius:16px; background:var(--panel); backdrop-filter:blur(20px); box-shadow:var(--shadow); overflow:hidden; }
+    #leftPanel { left:20px; }
+    #rightPanel { right:20px; width:300px; }
+    .panel-head { padding:16px 16px 12px; border-bottom:1px solid var(--line); }
+    .eyebrow { color:#96b3a5; font-size:9px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; }
+    .panel-title { margin:7px 0 0; font-size:16px; font-weight:650; letter-spacing:-.025em; }
+    .panel-sub { margin:5px 0 0; color:var(--muted); font-size:10px; line-height:1.45; }
+    .search-wrap { padding:12px 14px 8px; }
+    .search { width:100%; height:36px; border-radius:9px; border:1px solid rgba(213,231,221,.13); outline:none; background:rgba(2,9,10,.30); color:#e8f1eb; padding:0 11px 0 34px; font-size:11px; }
+    .search:focus { border-color:rgba(169,216,165,.55); box-shadow:0 0 0 3px rgba(169,216,165,.08); }
+    .search-icon { position:absolute; margin:10px 0 0 12px; color:#7e9890; font-size:13px; }
+    .list-label { padding:8px 16px 7px; color:#738b83; font-size:9px; letter-spacing:.16em; text-transform:uppercase; font-weight:700; }
+    #landmarkList { overflow:auto; padding:0 9px 12px; scrollbar-width:thin; scrollbar-color:#405650 transparent; }
+    .landmark { width:100%; display:flex; align-items:center; gap:10px; text-align:left; border:1px solid transparent; background:transparent; padding:9px 8px; border-radius:10px; margin:2px 0; cursor:pointer; transition:.18s; }
+    .landmark.active { border-color:rgba(169,216,165,.34); background:rgba(143,190,147,.12); }
+    .lm-icon { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; flex:0 0 auto; color:#b8d4b6; background:rgba(133,171,136,.12); font-size:14px; }
+    .lm-copy { min-width:0; display:flex; flex-direction:column; gap:3px; }
+    .lm-copy b { font-size:10.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .lm-copy span { color:#80958e; font-size:9px; }
+    .lm-arrow { margin-left:auto; color:#668078; font-size:14px; }
+    .panel-scroll { overflow:auto; padding:16px; scrollbar-width:thin; scrollbar-color:#405650 transparent; }
+    .type-chip { display:inline-flex; align-items:center; gap:6px; color:#c3d9bf; background:rgba(145,192,138,.12); border:1px solid rgba(169,216,165,.2); border-radius:50px; padding:5px 8px; font-size:9px; letter-spacing:.10em; text-transform:uppercase; }
+    .info-title { margin:12px 0 0; font-size:21px; font-weight:650; line-height:1.18; letter-spacing:-.04em; }
+    .info-desc { margin:10px 0 0; color:#a9bbb3; font-size:11px; line-height:1.65; }
+    .info-divider { height:1px; background:var(--line); margin:17px 0 13px; }
+    .fact-row { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid rgba(205,224,214,.07); font-size:10px; }
+    .fact-row span { color:#789087; }
+    .fact-row b { color:#dce8df; font-weight:550; text-align:right; }
+    .detail-note { margin-top:16px; border-radius:10px; border:1px solid rgba(225,191,122,.18); background:rgba(225,191,122,.07); padding:10px 11px; color:#c8b994; font-size:9px; line-height:1.5; }
+    .panel-foot { margin-top:auto; padding:12px 15px; border-top:1px solid var(--line); color:#738980; font-size:9px; line-height:1.5; }
+    .bottom-ui { position:absolute; z-index:5; bottom:17px; left:20px; right:20px; display:flex; justify-content:center; align-items:center; pointer-events:none; }
+    .bottom-bar { pointer-events:auto; display:flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:14px; padding:6px; background:rgba(10,18,20,.83); backdrop-filter:blur(18px); box-shadow:var(--shadow); }
+    .preset { height:33px; padding:0 12px; display:flex; align-items:center; gap:7px; border:1px solid transparent; background:transparent; border-radius:9px; color:#9db0a9; cursor:pointer; font-size:10px; transition:.18s; white-space:nowrap; }
+    .preset.active { background:rgba(166,207,157,.13); border-color:rgba(169,216,165,.23); color:#dcf0d5; }
+    .preset .num { color:#728b7d; font-size:9px; }
+    .bar-sep { height:20px; width:1px; background:var(--line); margin:0 4px; }
+    .utility { width:32px; height:32px; border:1px solid transparent; background:transparent; border-radius:9px; color:#91a49d; cursor:pointer; font-size:14px; }
+    .utility.active { color:#d4edce; background:rgba(166,207,157,.12); border-color:rgba(169,216,165,.18); }
+    .hint { position:absolute; z-index:2; left:50%; top:82px; transform:translateX(-50%); padding:7px 11px; color:#839891; border:1px solid rgba(205,224,214,.09); border-radius:9px; background:rgba(10,18,20,.44); font-size:9px; letter-spacing:.04em; white-space:nowrap; pointer-events:none; }
+    .scale { position:absolute; z-index:2; bottom:90px; left:50%; transform:translateX(-50%); color:#8ba199; font-size:9px; letter-spacing:.11em; text-transform:uppercase; pointer-events:none; opacity:.75; }
+    .north { position:absolute; z-index:2; right:337px; top:91px; width:30px; height:48px; display:flex; flex-direction:column; align-items:center; gap:3px; color:#a9bdb2; font-size:9px; letter-spacing:.15em; pointer-events:none; }
+    .north-arrow { width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:18px solid #a9d8a5; filter:drop-shadow(0 1px 5px rgba(169,216,165,.4)); }
+    #toast { position:absolute; z-index:10; bottom:78px; left:50%; transform:translate(-50%,12px); opacity:0; pointer-events:none; border:1px solid rgba(169,216,165,.24); border-radius:10px; background:rgba(13,25,24,.94); padding:9px 13px; font-size:10px; color:#d8e9d6; transition:.25s; box-shadow:var(--shadow); }
+    #toast.show { opacity:1; transform:translate(-50%,0); }
+    .loading { position:absolute; inset:0; z-index:20; display:grid; place-items:center; background:#0b1415; transition:opacity .55s ease, visibility .55s ease; }
+    .loading.hidden { opacity:0; visibility:hidden; }
+    .loading-card { display:flex; align-items:center; gap:13px; color:#c9d9ce; font-size:11px; letter-spacing:.11em; text-transform:uppercase; }
+    .loader { width:25px;height:25px;border-radius:50%;border:2px solid rgba(177,213,169,.18);border-top-color:#a9d8a5;animation:spin .9s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    #error { display:none; position:absolute; z-index:30; inset:20px; padding:25px; border:1px solid #705b43; border-radius:14px; background:#171b19; color:#f1dec2; line-height:1.6; }
+    #error code { color:#fff; }
+    @media (max-width: 980px) {
+      .panel { top:72px; bottom:75px; width:240px; }
+      #rightPanel { width:260px; }
+      .north { right:278px; }
+      .preset { padding:0 9px; }
+    }
+    @media (max-width: 720px) {
+      .topbar { top:10px; left:10px; right:10px; }
+      .brand { padding:8px; }
+      .brand-copy strong { font-size:10px; }
+      .brand-copy span { font-size:8px; }
+      .top-pill { display:none; }
+      .panel { top:auto; bottom:66px; height:198px; width:auto; left:10px; right:10px; border-radius:13px; }
+      #leftPanel { display:none; }
+      #rightPanel { width:auto; }
+      #rightPanel .panel-head { padding:11px 13px 8px; }
+      #rightPanel .panel-scroll { padding:10px 13px; }
+      #rightPanel .info-title { font-size:17px; }
+      #rightPanel .info-desc { font-size:10px; margin-top:6px; }
+      #rightPanel .info-divider, #rightPanel .fact-row, #rightPanel .detail-note { display:none; }
+      #rightPanel .panel-foot { display:none; }
+      .bottom-ui { bottom:10px; left:10px; right:10px; justify-content:flex-start; overflow-x:auto; }
+      .bottom-bar { min-width:max-content; }
+      .hint { top:58px; font-size:8px; }
+      .north { top:67px; right:15px; }
+      .scale { display:none; }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene" aria-label="Interactive 3D model of Dhaka Medical College and Hospital campus"></canvas>
+  <div id="vignette"></div>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">✚</div>
+      <div class="brand-copy"><strong>DHAKA MEDICAL COLLEGE</strong><span>Hospital campus · Bakshibazar, Dhaka</span></div>
+    </div>
+    <div class="top-actions">
+      <div class="top-pill"><span class="live-dot"></span> 3D SITE MODEL <span style="opacity:.45">/</span> SCHEMATIC</div>
+      <button class="icon-btn" id="helpBtn" title="Controls and model notes">?</button>
+      <button class="icon-btn" id="resetBtn" title="Reset camera">↺</button>
+    </div>
+  </div>
+
+  <div class="hint">DRAG TO ORBIT &nbsp;·&nbsp; SCROLL TO ZOOM &nbsp;·&nbsp; RIGHT-DRAG TO PAN &nbsp;·&nbsp; SELECT A LANDMARK</div>
+  <div class="north"><span>N</span><div class="north-arrow" id="northArrow"></div></div>
+
+  <aside class="panel" id="leftPanel">
+    <div class="panel-head"><div class="eyebrow">Explore the grounds</div><div class="panel-title">Campus landmarks</div><div class="panel-sub">Select a place to move the camera and inspect its role in the campus.</div></div>
+    <div class="search-wrap"><span class="search-icon">⌕</span><input class="search" id="searchLandmarks" placeholder="Find a building or place…" autocomplete="off" /></div>
+    <div class="list-label">Places & facilities</div>
+    <div id="landmarkList"></div>
+    <div class="panel-foot">Approximate site composition based on institutional material and published campus references.</div>
+  </aside>
+
+  <aside class="panel" id="rightPanel">
+    <div class="panel-head"><div class="eyebrow">Selected location</div><div class="panel-title" id="panelHeading">Campus overview</div><div class="panel-sub" id="panelSub">A layered view of the college and teaching-hospital grounds.</div></div>
+    <div class="panel-scroll">
+      <div class="type-chip" id="infoType">◈ CAMPUS</div>
+      <h2 class="info-title" id="infoTitle">Dhaka Medical College & Hospital</h2>
+      <p class="info-desc" id="infoDesc">A teaching-hospital campus with historic institutional architecture, later academic facilities, specialist hospital blocks, residential halls and busy internal streets.</p>
+      <div class="info-divider"></div>
+      <div id="infoFacts">
+        <div class="fact-row"><span>Setting</span><b>Bakshibazar, Dhaka</b></div>
+        <div class="fact-row"><span>Established</span><b>10 July 1946</b></div>
+        <div class="fact-row"><span>Campus extent</span><b>About 25 acres*</b></div>
+        <div class="fact-row"><span>Model orientation</span><b>North ↑</b></div>
+      </div>
+      <div class="detail-note" id="infoNote">This is an interpretive 3D reconstruction, not a surveyed architectural or cadastral model. Individual footprints and relative placement are approximate.</div>
+    </div>
+    <div class="panel-foot">Click a building in the scene or use the landmark list to explore.</div>
+  </aside>
+
+  <div class="scale">INTERPRETIVE CAMPUS MODEL &nbsp;·&nbsp; NOT TO SURVEY SCALE</div>
+  <div class="bottom-ui">
+    <div class="bottom-bar">
+      <button class="preset active" data-view="overview"><span class="num">01</span> Overview</button>
+      <button class="preset" data-view="historic"><span class="num">02</span> Historic core</button>
+      <button class="preset" data-view="hospital"><span class="num">03</span> Hospital zone</button>
+      <button class="preset" data-view="academic"><span class="num">04</span> Academic & halls</button>
+      <button class="preset" data-view="bakshi"><span class="num">05</span> Bakshibazar</button>
+      <div class="bar-sep"></div>
+      <button class="utility active" id="labelsToggle" title="Toggle landmark labels">⌗</button>
+      <button class="utility active" id="treesToggle" title="Toggle trees and landscaping">♣</button>
+      <button class="utility active" id="contextToggle" title="Toggle surrounding Dhaka context">▦</button>
+      <button class="utility" id="nightToggle" title="Switch day/night">☾</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <div class="loading" id="loading"><div class="loading-card"><div class="loader"></div><span>Building the campus model</span></div></div>
+  <div id="error"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const canvas = document.getElementById('scene');
+const app = document.getElementById('app');
+const ui = {
+  list: document.getElementById('landmarkList'),
+  search: document.getElementById('searchLandmarks'),
+  heading: document.getElementById('panelHeading'), sub: document.getElementById('panelSub'),
+  type: document.getElementById('infoType'), title: document.getElementById('infoTitle'),
+  desc: document.getElementById('infoDesc'), facts: document.getElementById('infoFacts'), note: document.getElementById('infoNote'),
+  loading: document.getElementById('loading'), toast: document.getElementById('toast'), error: document.getElementById('error')
+};
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc8d3d0);
+scene.fog = new THREE.Fog(0xc8d3d0, 520, 1050);
+const camera = new THREE.PerspectiveCamera(47, innerWidth / innerHeight, 0.1, 1800);
+camera.position.set(330, 260, 345);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.8));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0xc8d3d0, 1);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.065;
+controls.minDistance = 75;
+controls.maxDistance = 780;
+controls.maxPolarAngle = Math.PI * 0.485;
+controls.target.set(0, 3, 0);
+controls.update();
+
+const hemi = new THREE.HemisphereLight(0xe4f2f2, 0x788070, 2.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d9, 3.0);
+sun.position.set(-230, 340, 210);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1536,1536);
+sun.shadow.camera.left = -300; sun.shadow.camera.right = 300; sun.shadow.camera.top = 300; sun.shadow.camera.bottom = -300;
+sun.shadow.bias = -0.00018;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xc9e2e8, 0.8); fill.position.set(240,170,-230); scene.add(fill);
+
+const mat = (color, roughness=.86, metalness=0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const M = {
+  ground: mat(0x87937d), lawn: mat(0x91a17e), lawn2: mat(0x9eaa87), asphalt: mat(0x343c3b), asphalt2: mat(0x48514e),
+  pavement: mat(0xb7b6a8), concrete: mat(0xb9b7ac), concreteDark: mat(0x777f79), white: mat(0xe2dfd1), cream: mat(0xd9d2bf),
+  hospital: mat(0xd4d4c8), academic: mat(0xc9c8bb), hostel: mat(0xd0c7b7), brick: mat(0xa76c50), red: mat(0x9e5c4a),
+  glass: new THREE.MeshStandardMaterial({ color: 0x2e494c, roughness: .3, metalness: .16, emissive: 0x071315, emissiveIntensity: .16 }),
+  glassBlue: new THREE.MeshStandardMaterial({ color: 0x73969a, roughness: .32, metalness: .25, emissive: 0x132326, emissiveIntensity: .1 }),
+  trim: mat(0xeee9da), dark: mat(0x273437), roadLine: mat(0xd9d1b4), tree: mat(0x536f4f), tree2: mat(0x718c61), trunk: mat(0x75604a),
+  metal: new THREE.MeshStandardMaterial({color:0x687875, roughness:.43, metalness:.6}), water: new THREE.MeshStandardMaterial({color:0x718f8e, roughness:.22, metalness:.12}),
+  terracotta: mat(0x9c6a53), yellow: mat(0xd0aa62), blue: mat(0x476f81),
+};
+
+const campus = new THREE.Group(); scene.add(campus);
+const contextGroup = new THREE.Group(); scene.add(contextGroup);
+const vegetationGroup = new THREE.Group(); scene.add(vegetationGroup);
+const labelGroup = new THREE.Group(); scene.add(labelGroup);
+const roadGroup = new THREE.Group(); campus.add(roadGroup);
+const landmarkGroups = [];
+const landmarkData = [];
+const collidable = [];
+const yGround = 0.2;
+
+function meshBox(w,h,d, material, x=0,y=0,z=0, parent=campus, cast=true, receive=true) {
+  const obj = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+  obj.position.set(x,y,z); obj.castShadow=cast; obj.receiveShadow=receive; parent.add(obj); return obj;
+}
+function addPlane(w,d,material,x,z,parent=campus,y=.02) {
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w,d), material); p.rotation.x=-Math.PI/2; p.position.set(x,y,z); p.receiveShadow=true; parent.add(p); return p;
+}
+function addRoad(x,z,w,d, parent=roadGroup, color=false) {
+  const r=meshBox(w,.28,d,color?M.asphalt2:M.asphalt,x,.06,z,parent,false,true); return r;
+}
+function addRoadMark(x,z,w,d,rotation=0) {
+  const m=meshBox(w,.025,d,M.roadLine,x,.215,z,roadGroup,false,false); m.rotation.y=rotation; return m;
+}
+function makeCanvasTexture(draw, width=512, height=128) {
+  const c=document.createElement('canvas'); c.width=width; c.height=height; const ctx=c.getContext('2d'); draw(ctx,width,height);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t;
+}
+function addSign(parent, text, x, y, z, width=16, color='#245d69') {
+  const texture=makeCanvasTexture((ctx,w,h)=>{
+    ctx.fillStyle=color; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle='rgba(255,255,255,.65)'; ctx.lineWidth=5; ctx.strokeRect(5,5,w-10,h-10);
+    ctx.fillStyle='#ffffff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='700 39px Arial';
+    ctx.fillText(text.toUpperCase(),w/2,h/2, w-28);
+  });
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(width,width*.25),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
+  m.position.set(x,y,z); parent.add(m); return m;
+}
+function addLabel(text, x, y, z, scale=1) {
+  const texture=makeCanvasTexture((ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h); ctx.fillStyle='rgba(10,25,24,.86)';
+    const r=16; ctx.beginPath(); ctx.moveTo(r,0); ctx.arcTo(w,0,w,h,r); ctx.arcTo(w,h,0,h,r); ctx.arcTo(0,h,0,0,r); ctx.arcTo(0,0,w,0,r); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(178,216,166,.65)'; ctx.lineWidth=3; ctx.stroke();
+    ctx.fillStyle='#e8f2e7'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='600 34px Arial'; ctx.fillText(text,w/2,h/2,w-28);
+  },512,92);
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false}));
+  sprite.position.set(x,y,z); sprite.scale.set(30*scale,5.4*scale,1); labelGroup.add(sprite); return sprite;
+}
+function addTree(x,z,scale=1) {
+  const g=new THREE.Group(); g.position.set(x,0,z); g.scale.setScalar(scale);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.45,.72,5.7,7),M.trunk); trunk.position.y=2.85; trunk.castShadow=false; g.add(trunk);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(3.2,9,7),Math.sin(x*.31+z*.17)>.0?M.tree:M.tree2); crown.position.y=7.0; crown.scale.set(1,1.15,.94); crown.castShadow=false; crown.receiveShadow=false; g.add(crown);
+  const crown2=new THREE.Mesh(new THREE.SphereGeometry(2.2,8,6),M.tree); crown2.position.set(1.6,7.6,.2); crown2.castShadow=false; g.add(crown2);
+  vegetationGroup.add(g); return g;
+}
+function addLamp(x,z) {
+  const g=new THREE.Group(); g.position.set(x,0,z);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.13,.19,6.8,7),M.metal); pole.position.y=3.4; g.add(pole);
+  const arm=meshBox(1.7,.14,.14,M.metal,.75,6.4,0,g,false,false);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.8,.25,.55),new THREE.MeshStandardMaterial({color:0xc8d7bc,emissive:0x273b29,emissiveIntensity:.3})); head.position.set(1.45,6.25,0); g.add(head); vegetationGroup.add(g);
+}
+
+function addWindowInstanced(group, positions, w=.95, h=1.45, depth=.16, material=M.glass) {
+  if (!positions.length) return;
+  const im=new THREE.InstancedMesh(new THREE.BoxGeometry(w,h,depth),material,positions.length);
+  const dummy=new THREE.Object3D();
+  positions.forEach((p,i)=>{ dummy.position.set(p.x,p.y,p.z); dummy.rotation.y=p.rot||0; dummy.updateMatrix(); im.setMatrixAt(i,dummy.matrix); });
+  im.instanceMatrix.needsUpdate=true; im.castShadow=false; im.receiveShadow=false; group.add(im); return im;
+}
+function createBlock(opts) {
+  const {name, category, description, x,z,w,d,floors=4, material=M.hospital, style='modern', height:customH, facts=[], note, icon='▦', label=true} = opts;
+  const group=new THREE.Group(); group.position.set(x,0,z); group.userData.landmark={name,category,description,facts,note,icon,x,z,w,d,floors};
+  const fh=customH ? customH/floors : (style==='colonial'?6.25:4.0);
+  const h=fh*floors;
+  // Ground plinth and main envelope
+  meshBox(w+1.6,1.5,d+1.6,M.concrete,0,.85,0,group,true,true);
+  meshBox(w,h,d,material,0,1.5+h/2,0,group,true,true);
+  // Floor plates, cornice bands and roof parapet
+  for(let f=1;f<floors;f++) meshBox(w+.75,.22,d+.75,style==='colonial'?M.trim:M.concreteDark,0,1.5+fh*f,0,group,false,true);
+  meshBox(w+.9,.7,d+.9,style==='colonial'?M.trim:M.concreteDark,0,1.5+h+.25,0,group,false,true);
+  // Window arrays on all elevations, arranged by floor
+  const front=[], back=[], left=[], right=[];
+  const cols=Math.max(3,Math.floor(w/(style==='colonial'?5.4:4.5)));
+  const rows=Math.max(2,floors- (style==='colonial'?0:0));
+  const gap=w/(cols+1);
+  for(let f=0;f<rows;f++){
+    const wy=1.8+fh*f+Math.min(1.3,fh*.24);
+    for(let c=0;c<cols;c++){
+      const wx=-w/2+gap*(c+1);
+      front.push({x:wx,y:wy,z:d/2+.105}); back.push({x:wx,y:wy,z:-d/2-.105});
+    }
+    const sideCols=Math.max(2,Math.floor(d/5.1));
+    for(let c=0;c<sideCols;c++){
+      const wz=-d/2+(d/(sideCols+1))*(c+1);
+      left.push({x:-w/2-.105,y:wy,z:wz,rot:Math.PI/2}); right.push({x:w/2+.105,y:wy,z:wz,rot:Math.PI/2});
+    }
+  }
+  const winW=style==='colonial'?1.65:1.5, winH=style==='colonial'?2.25:1.65;
+  addWindowInstanced(group,front,winW,winH,.12,style==='glass' ? M.glassBlue:M.glass);
+  addWindowInstanced(group,back,winW,winH,.12,style==='glass' ? M.glassBlue:M.glass);
+  addWindowInstanced(group,left,winW,winH,.12,M.glass);
+  addWindowInstanced(group,right,winW,winH,.12,M.glass);
+  // Vertical facade piers / fins give large blocks more scale and rhythm
+  if(style==='modern' || style==='hospital' || style==='hostel') {
+    const finMat=style==='hospital'?M.white:M.concrete;
+    for(let c=0;c<=cols;c++){
+      const fx=-w/2+(w/cols)*c;
+      meshBox(.22,h+.35,.38,finMat,fx,1.5+h/2,d/2+.13,group,false,false);
+    }
+    meshBox(w+.7,.42,d+.55,M.white,0,2.0,0,group,false,false);
+  }
+  // Main entrance porch on the south-facing elevation (positive Z)
+  const porchW=Math.min(12,w*.25);
+  meshBox(porchW,1.0,4.8,M.white,0,3.1,d/2+2.15,group,true,true);
+  for(let px of [-porchW*.42,porchW*.42]){
+    const pillar=new THREE.Mesh(new THREE.BoxGeometry(.75,3.2,.75),M.trim); pillar.position.set(px,2.6,d/2+3.6); pillar.castShadow=true; group.add(pillar);
+  }
+  const door=meshBox(Math.min(4,porchW*.42),2.7,.17,M.dark,0,1.75,d/2+.13,group,false,false);
+  if(style!=='utility') addSign(group,name,0,Math.min(h-1.5,fh*floors*.78)+1,d/2+.22,Math.min(w*.58,34),category==='Hospital'?'#245b68':'#536957');
+  // Rooftop service cores, water tanks and small equipment
+  if(floors>=4){
+    meshBox(Math.min(15,w*.28),3.2,Math.min(12,d*.65),M.concreteDark,-w*.18,1.5+h+2.3,0,group,true,true);
+    const tank=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,2.5,12),M.concreteDark); tank.position.set(w*.26,1.5+h+1.8,-d*.18); group.add(tank);
+  }
+  campus.add(group); landmarkGroups.push(group); landmarkData.push(group.userData.landmark); collidable.push(group);
+  if(label) addLabel(name,x,1.5+h+9,z,1.0);
+  return group;
+}
+
+function createHistoricBuilding() {
+  const x=48,z=-5,w=104,d=28,fh=6.25,h=fh*3;
+  const group=new THREE.Group(); group.position.set(x,0,z);
+  group.userData.landmark={name:'Historic Main Hospital Building',category:'Historic hospital',icon:'⌂',x,z,w,d,floors:3,
+    description:'The landmark pre-1905 building began as the Bengal Secretariat and later became part of Dhaka University before serving as the teaching hospital of Dhaka Medical College. Its long pale façade, tall arched openings and central domed feature distinguish it from later hospital blocks.',
+    facts:[['Origins','Built in 1904'],['Original use','Bengal Secretariat'],['DMC connection','Teaching hospital from 1946'],['Architecture','Colonial-era institutional'],['Model treatment','Long arcaded wings + central dome']],
+    note:'The historic silhouette is based on published exterior photographs. The detailed façade and footprint are reconstructed illustratively.'};
+  // stepped base, long wings and centre pavilion
+  meshBox(w+4,1.7,d+4,M.concrete,-0, .95,0,group,true,true);
+  meshBox(w,h,d,M.cream,0,1.8+h/2,0,group,true,true);
+  // Central slightly taller entrance pavilion
+  meshBox(31,h+4, d+1,M.white,0,1.8+(h+4)/2,0,group,true,true);
+  // Wing roof cornices, horizontal string courses
+  for(let y of [1.9+fh,1.9+fh*2,1.8+h]) meshBox(w+1.5,.65,d+1.4,M.trim,0,y,0,group,false,true);
+  // Repeated dark arch-shaped ground-floor openings + upper windows, front/back
+  const archShape=()=>{
+    const s=new THREE.Shape(); s.moveTo(-.95,-1.55); s.lineTo(-.95,.15); s.bezierCurveTo(-.95,1.05,-.62,1.5,0,1.5); s.bezierCurveTo(.62,1.5,.95,1.05,.95,.15); s.lineTo(.95,-1.55); s.closePath(); return s;
+  };
+  const archGeo=new THREE.ShapeGeometry(archShape(),12);
+  const archMat=new THREE.MeshStandardMaterial({color:0x263638,roughness:.5,side:THREE.DoubleSide});
+  const columns=21;
+  for(let i=0;i<columns;i++){
+    const xx=-w/2+5.0+i*4.5;
+    for(let side of [-1,1]){
+      const a=new THREE.Mesh(archGeo,archMat); a.position.set(xx,6.0,side*(d/2+.12)); a.scale.set(1,1,1); if(side<0)a.rotation.y=Math.PI; group.add(a);
+      const trim=new THREE.Mesh(new THREE.EdgesGeometry(archGeo),new THREE.LineBasicMaterial({color:0xeee5d1,transparent:true,opacity:.75})); trim.position.copy(a.position); trim.position.z+=side*.025; if(side<0)trim.rotation.y=Math.PI; group.add(trim);
+      // Upper-level rectangular windows
+      for(let f=1;f<=2;f++){
+        const win=meshBox(1.8,2.45,.16,M.glass,xx,1.9+fh*f+1.7,side*(d/2+.13),group,false,false);
+        if(side<0)win.rotation.y=0;
+        meshBox(2.3,.22,.27,M.trim,xx,win.position.y+1.35,side*(d/2+.15),group,false,false);
+      }
+    }
+  }
+  // pilasters between arches, deep lower arcade impression
+  for(let i=0;i<=columns;i++){
+    const xx=-w/2+2.7+i*4.5;
+    for(let side of [-1,1]){
+      meshBox(.72,fh*2.9,.78,M.white,xx,1.9+h/2,side*(d/2+.05),group,false,false);
+      meshBox(1.15,.42,1.12,M.trim,xx,2.1,side*(d/2+.06),group,false,false);
+      meshBox(1.15,.42,1.12,M.trim,xx,1.9+h,side*(d/2+.06),group,false,false);
+    }
+  }
+  // central portico, broad steps and pediment
+  meshBox(27,1.3,9,M.concrete,0,1.1,d/2+4.1,group,false,true);
+  for(let i=0;i<6;i++) meshBox(27,0.38,1.15,M.trim,0,.42+i*.36,d/2+7.1-i*.95,group,false,true);
+  for(let xx of [-11,11]){
+    const c=new THREE.Mesh(new THREE.CylinderGeometry(.85,.95,9.5,12),M.white); c.position.set(xx,6.5,d/2+5.8); c.castShadow=true; group.add(c);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.55,12),M.trim); cap.position.set(xx,11.35,d/2+5.8); group.add(cap);
+  }
+  const ped=meshBox(30,2.3,1.2,M.white,0,12.3,d/2+5.7,group,false,true);
+  // Dome: hemisphere with a low drum, lantern and finial
+  const drum=new THREE.Mesh(new THREE.CylinderGeometry(7.2,8.2,3,28),M.trim); drum.position.set(0,1.8+h+5,d*.03); drum.castShadow=true; group.add(drum);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(7.1,32,16,0,Math.PI*2,0,Math.PI/2),M.white); dome.position.set(0,1.8+h+6.4,d*.03); dome.castShadow=true; group.add(dome);
+  const lantern=new THREE.Mesh(new THREE.CylinderGeometry(1.6,2.1,2.4,12),M.cream); lantern.position.set(0,1.8+h+13,d*.03); group.add(lantern);
+  const finial=new THREE.Mesh(new THREE.ConeGeometry(.8,2.3,10),M.yellow); finial.position.set(0,1.8+h+15.2,d*.03); group.add(finial);
+  // Smaller end pavilions and roof parapet
+  for(let xx of [-48,48]){
+    meshBox(13,5,31,M.white,xx,1.8+h+2.5,0,group,true,true);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(4,4,.7,20),M.trim); cap.position.set(xx,1.8+h+5.3,0); group.add(cap);
+  }
+  addSign(group,'Dhaka Medical College Hospital',0,14,d/2+.25,36,'#245b68');
+  campus.add(group); landmarkGroups.push(group); landmarkData.push(group.userData.landmark); collidable.push(group);
+  addLabel('Historic Main Hospital Building',x,1.8+h+23,z,1.08);
+  return group;
+}
+
+function createAuditorium(x,z) {
+  const g=new THREE.Group();g.position.set(x,0,z);
+  g.userData.landmark={name:'Shaheed Dr. Shamsul Alam Khan Milon Auditorium',category:'Auditorium',icon:'▤',x,z,w:42,d:32,floors:2,
+    description:'A large institutional auditorium used for seminars, academic events and co-curricular programmes. It is named after Shaheed Dr. Shamsul Alam Khan Milon.',facts:[['Seating','About 1,000'],['Inaugurated','27 November 1996'],['Use','Seminars & academic events']],note:'Massing is illustrative; exact auditorium footprint is not surveyed.'};
+  meshBox(44,1.3,34,M.concrete,0,.85,0,g,true,true);meshBox(42,10,32,M.hostel,0,6.5,0,g,true,true);
+  meshBox(44,1,34,M.white,0,12,0,g,false,true);
+  meshBox(24,4,2,M.glassBlue,0,4.1,16.1,g,false,false);
+  for(let xx of [-15,-7,7,15]) meshBox(.55,7,.6,M.trim,xx,6.5,16.2,g,false,false);
+  meshBox(14,3,5,M.white,0,3,18.6,g,true,true);
+  addSign(g,'Milon Auditorium',0,9,16.35,22,'#586c56');
+  campus.add(g);landmarkGroups.push(g);landmarkData.push(g.userData.landmark);collidable.push(g);addLabel('Milon Auditorium',x,18,z,1);return g;
+}
+
+function createSportsGround(x,z) {
+  const g=new THREE.Group();g.position.set(x,0,z);
+  g.userData.landmark={name:'Student Sports Ground',category:'Open space',icon:'◉',x,z,w:76,d:53,floors:0,
+    description:'Open recreational grounds associated with the student residential zone. The institutional prospectus describes football, cricket and several indoor and outdoor sports facilities at Dr. Fazle Rabbi Hall.',facts:[['Use','Football & cricket'],['Other facilities','Tennis, squash, basketball, gym'],['Setting','Student residential zone']],note:'The field shape and markings are representative, not a match to a surveyed sports plan.'};
+  const field=addPlane(74,52,M.lawn2,0,0,g,.28);field.rotation.z=0;
+  const lineMat=new THREE.MeshBasicMaterial({color:0xd4dfc5});
+  const boundary=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-34,.4,-22),new THREE.Vector3(34,.4,-22),new THREE.Vector3(34,.4,22),new THREE.Vector3(-34,.4,22)]),lineMat);g.add(boundary);
+  const mid=new THREE.Mesh(new THREE.RingGeometry(7.4,7.8,48),lineMat);mid.rotation.x=-Math.PI/2;mid.position.y=.42;g.add(mid);
+  const goalMat=M.white;
+  for(let side of [-1,1]){
+    meshBox(.35,3,.35,goalMat,side*31,1.8,0,g,false,false);
+    meshBox(.35,3,.35,goalMat,side*31,1.8,-7,g,false,false);
+    meshBox(.3,.3,7,goalMat,side*31,3.2,-3.5,g,false,false);
+  }
+  campus.add(g);landmarkGroups.push(g);landmarkData.push(g.userData.landmark);collidable.push(g);addLabel('Student Sports Ground',x,8,z,1);return g;
+}
+
+function createPond(x,z) {
+  const g=new THREE.Group();g.position.set(x,0,z);
+  g.userData.landmark={name:'Campus Pond & Green Court',category:'Landscape',icon:'≈',x,z,w:25,d:17,floors:0,
+    description:'A small water feature and planted open space included in the interpretive site layout, reflecting the pond and playground identified in a published overall DMCH campus plan.',facts:[['Landscape','Pond + planted edge'],['Setting','Internal campus open space']],note:'Waterbody dimensions and exact location are schematic.'};
+  const basin=new THREE.Mesh(new THREE.CylinderGeometry(12.5,12.5,.8,40),M.concreteDark);basin.position.y=.25;g.add(basin);
+  const water=new THREE.Mesh(new THREE.CircleGeometry(11.6,40),M.water);water.rotation.x=-Math.PI/2;water.position.y=.73;g.add(water);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(12,.55,8,48),M.trim);rim.rotation.x=Math.PI/2;rim.position.y=.78;g.add(rim);
+  campus.add(g);landmarkGroups.push(g);landmarkData.push(g.userData.landmark);collidable.push(g);addLabel('Pond & Green Court',x,8,z,.92);return g;
+}
+
+// Campus base and perimeter
+meshBox(372,.8,270,M.ground,0,-.45,0,campus,false,true);
+addPlane(364,262,M.lawn,0,0,campus,.01);
+// Perimeter access roads and internal circulation
+addRoad(0,-143,430,16); addRoad(0,143,430,17); addRoad(-196,0,16,300); addRoad(196,0,16,300);
+addRoad(0,95,300,10); addRoad(0,-18,292,9); addRoad(-82,0,9,226); addRoad(80,8,9,218);
+addRoad(0,56,190,8); addRoad(35,-91,220,8); addRoad(-143,0,8,190);
+// Main southern approach and entrance forecourt
+addRoad(0,175,25,65); addRoad(0,125,70,24);
+addPlane(68,24,M.pavement,0,122,campus,.25);
+// Road markings / crosswalks at key junctions
+for(let i=-4;i<=4;i++) addRoadMark(i*2.2,130,.9,8,0);
+for(let i=-3;i<=3;i++) addRoadMark(-82+i*2.3,0,.8,5,0);
+// Sidewalks and small planted islands
+for(let z of [-143,143]){addRoadMark(0,z-4,370,.22,0);addRoadMark(0,z+4,370,.22,0);}
+for(let x of [-196,196]){addRoadMark(x-4,0,.22,270,0);addRoadMark(x+4,0,.22,270,0);}
+
+// Entrance gate on south side
+const gate=new THREE.Group();gate.position.set(0,0,132);
+gate.userData.landmark={name:'Main Hospital Entrance',category:'Campus gateway',icon:'⌑',x:0,z:132,w:36,d:9,floors:0,
+ description:'The principal public approach to the teaching-hospital grounds, represented with a sign gantry, boundary piers and a broad vehicle/pedestrian entry.',facts:[['Access','Public and emergency traffic'],['Approach','South-side forecourt'],['Setting','Chankharpul / campus edge']],note:'The gate design is symbolic and not a measured reproduction of the present entrance.'};
+for(let x of [-18,18]){
+ meshBox(3,11,3,M.brick,x,5.7,0,gate,true,true);meshBox(4.5,1.2,4.5,M.trim,x,11.7,0,gate,false,true);
+}
+meshBox(38,2,3,M.blue,0,12.2,0,gate,true,true);addSign(gate,'Dhaka Medical College Hospital',0,12.2,1.65,32,'#245b68');
+for(let x of [-10,10]){const b=meshBox(.38,7,.38,M.metal,x,3.8,5,gate,false,false);}
+campus.add(gate);landmarkGroups.push(gate);landmarkData.push(gate.userData.landmark);collidable.push(gate);addLabel('Main Entrance',0,23,132,.95);
+
+// Main historic hospital building and major clinical blocks
+const historic=createHistoricBuilding();
+createBlock({name:'New DMCH-2 Hospital Block',category:'Hospital',description:'A later multi-storey hospital block within the expanded clinical campus. The current institutional prospectus describes New DMCH-2 as a major part of the hospital bed capacity, distinct from the historic main building.',x:131,z:-37,w:43,d:27,floors:10,material:M.hospital,style:'hospital',icon:'✚',facts:[['Function','Inpatient hospital services'],['Form','Modern multi-storey block'],['Model','Expanded clinical zone']],note:'The model uses a generic hospital-block massing; current floor-by-floor occupancy is not asserted.'});
+createBlock({name:'Emergency & Casualty Block',category:'Hospital',description:'A high-activity clinical access point for emergency and casualty services, shown close to the internal road network for direct ambulance circulation.',x:125,z:25,w:37,d:26,floors:6,material:M.white,style:'hospital',icon:'✚',facts:[['Function','Emergency & casualty'],['Access','Internal ambulance road'],['Model','Clinical block massing']],note:'Exact department footprints and access routing are approximate.'});
+createBlock({name:'Burn & Plastic Surgery Unit',category:'Specialist hospital',description:'A specialist treatment facility represented as a separate clinical block. Official institutional material identifies a dedicated Burn and Plastic Surgery Unit within the hospital complex.',x:127,z:82,w:40,d:27,floors:7,material:M.hospital,style:'hospital',icon:'✚',facts:[['Function','Burn & plastic surgery'],['Type','Specialist treatment'],['Model','Separate clinical block']],note:'The building is shown as a standalone block for visual legibility; its precise present-day footprint may differ.'});
+createBlock({name:'Outpatient Department',category:'Hospital',description:'An outpatient-facing clinical building and patient arrival zone connected to the hospital’s internal movement network.',x:66,z:75,w:43,d:22,floors:5,material:M.white,style:'hospital',icon:'✚',facts:[['Function','Outpatient services'],['Setting','Patient-facing clinical zone'],['Access','Internal road + forecourt']],note:'This is a generalized representation of the OPD massing.'});
+createBlock({name:'Nuclear Medicine Centre',category:'Specialist facility',description:'A specialist medical facility included among the wider Dhaka Medical College campus facilities.',x:163,z:78,w:23,d:18,floors:4,material:M.academic,style:'modern',icon:'⌬',facts:[['Function','Nuclear medicine'],['Type','Specialist facility']],note:'Building placement and size are approximate.'});
+
+// Academic cluster: present academic building, new academic facility and anatomy extension
+createBlock({name:'Main Academic Building',category:'Academic',description:'The present Dhaka Medical College academic building, completed in 1956, houses administrative functions, the library and several pre-clinical and para-clinical departments. It is a different building from the older hospital structure.',x:-42,z:4,w:59,d:25,floors:4,material:M.cream,style:'modern',icon:'▤',facts:[['Completed','1955–56'],['Use','Administration & academic departments'],['Facilities','Library, reading room, departments'],['Distinct from','Historic Main Hospital Building']],note:'The broad academic façade is reconstructed as a simplified institutional block.'});
+createBlock({name:'New Academic Building',category:'Academic',description:'A later six-storey teaching facility with lecture halls, classrooms, simulation and distance-learning spaces, supporting the medical college’s academic programme.',x:10,z:-64,w:42,d:24,floors:6,material:M.hospital,style:'modern',icon:'▤',facts:[['Height','6 storeys'],['Facilities','Lecture halls & classrooms'],['Special use','Simulation lab / distance learning']],note:'The new academic block is shown as a separate later structure.'});
+createBlock({name:'Anatomy & Pathology Extension',category:'Academic',description:'An extension associated with the older academic building, including anatomy teaching, dissection facilities and departmental museums.',x:-31,z:52,w:29,d:18,floors:2,material:M.cream,style:'hostel',icon:'▤',facts:[['Use','Anatomy / pathology teaching'],['Facilities','Dissection hall & museums']],note:'The extension is generalized and not an exact architectural survey.'});
+
+// Female student residence zone opposite the college building
+createBlock({name:'Shaheed Prof. Dr. Abdul Alim Chowdhury Hall',category:'Female student hall',description:'The historic female students’ hall situated opposite the college building. The hall was built in 1952 and named in 1972 after Shaheed Professor Dr. Abdul Alim Chowdhury.',x:-70,z:-48,w:35,d:20,floors:4,material:M.hostel,style:'hostel',icon:'⌂',facts:[['Built','1952'],['Named','1972'],['Rooms','70 in the original hall'],['Accommodation','About 180 students']],note:'The older hall and adjacent newer accommodation are represented as separate volumes.'});
+createBlock({name:'Shaheed Dr. Shamsul Alam Khan Milon Hall',category:'Female student hall',description:'A female student residence adjacent to Alim Chowdhury Hall. The hall was built in 1975 and named after Shaheed Dr. Shamsul Alam Khan Milon in 1991.',x:-25,z:-48,w:33,d:21,floors:5,material:M.hospital,style:'hostel',icon:'⌂',facts:[['Built','1975'],['Named','1991'],['Accommodation','About 340 students']],note:'This is the student-hall building, not the separate intern hostel also named after Dr. Milon.'});
+createBlock({name:'New Female Hostel Block',category:'Female student hall',description:'A newer four-storey residential block associated with the female hostel area, adjacent to the older halls.',x:15,z:-48,w:29,d:19,floors:4,material:M.academic,style:'hostel',icon:'⌂',facts:[['Use','Female student accommodation'],['Form','Newer four-storey block']],note:'The block is shown generically to distinguish it from the two named halls.'});
+
+// Bakshibazar residential and sports cluster
+createBlock({name:'Shaheed Dr. Fazle Rabbi Hall',category:'Male student hall',description:'The male students’ hall in the Bakshibazar area. The original four-storey building dates to 1950–55 and was named in 1972 after Shaheed Professor Dr. Fazle Rabbi. The wider hall complex includes additional residential blocks and sports facilities.',x:-147,z:-58,w:36,d:22,floors:4,material:M.brick,style:'hostel',icon:'⌂',facts:[['Built','1950–1955'],['Named','1972'],['Original hall','134 rooms / about 400 students'],['Additional blocks','Three four-storey residential blocks']],note:'The model groups the hall and its associated residential blocks into a recognizable Bakshibazar zone.'});
+createBlock({name:'Fazle Rabbi Hall — Residential Blocks',category:'Male student residence',description:'Additional four-storey accommodation blocks associated with Shaheed Dr. Fazle Rabbi Hall, represented around the residential courtyard.',x:-111,z:-60,w:25,d:18,floors:4,material:M.hostel,style:'hostel',icon:'⌂',facts:[['Form','Three associated blocks'],['Accommodation','About 250 additional students']],note:'Multiple blocks are consolidated into a simplified cluster.'});
+createBlock({name:'Shaheed Dr. Milon Intern Hostel',category:'Intern doctors’ hostel',description:'The male intern doctors’ hostel built in 1974–75 in the Bakshibazar premises. It was named after Shaheed Dr. Shamsul Alam Khan Milon in 1991.',x:-151,z:5,w:32,d:19,floors:5,material:M.academic,style:'hostel',icon:'⌂',facts:[['Built','1974–75'],['Named','1991'],['Use','Male intern doctors’ accommodation'],['Capacity','About 200 persons']],note:'Kept distinct from the female student hall that shares Dr. Milon’s name.'});
+createSportsGround(-112,-116);
+
+// Nursing education and residential facilities
+createBlock({name:'Nursing College / Institute',category:'Nursing education',description:'The nursing education zone within the wider DMCH campus, including the nursing institute building and teaching facilities.',x:-139,z:92,w:39,d:22,floors:4,material:M.academic,style:'modern',icon:'▤',facts:[['Use','Nursing education'],['Building','Four-storey institute form']],note:'The nursing institute is represented as one main teaching block.'});
+createBlock({name:'Nursing Students’ Hostel',category:'Nursing residence',description:'Residential accommodation for nursing students, represented as a separate four-storey hall beside the nursing education zone.',x:-91,z:92,w:30,d:19,floors:4,material:M.hostel,style:'hostel',icon:'⌂',facts:[['Use','Nursing student residence'],['Form','Four-storey dormitory']],note:'Historic and present hostel footprints are not surveyed.'});
+createAuditorium(-112,-13);
+createPond(38,112);
+
+// Small service structures and campus utility buildings
+createBlock({name:'Administrative / Service Annex',category:'Support facility',description:'A small service and administration volume included to give the campus a more complete institutional grain.',x:175,z:-92,w:20,d:16,floors:3,material:M.concrete,style:'utility',icon:'▦',label:false,facts:[['Use','Administration / services']],note:'Illustrative supporting structure.'});
+createBlock({name:'Staff & Intern Service Block',category:'Support facility',description:'A low-rise ancillary facility beside the hospital circulation network.',x:85,z:-104,w:28,d:17,floors:3,material:M.concrete,style:'utility',icon:'▦',label:false,facts:[['Use','Staff / service support']],note:'Illustrative supporting structure.'});
+
+// A small language movement memorial garden at the north edge (Central Shaheed Minar shown beyond the site)
+const memorial=new THREE.Group(); memorial.position.set(6,0,-155);
+memorial.userData.landmark={name:'Central Shaheed Minar — North Edge Context',category:'Neighbouring landmark',icon:'✧',x:6,z:-155,w:34,d:20,floors:0,
+ description:'The Central Shaheed Minar borders the northern edge of the Dhaka Medical College area. It is shown as a neighbouring landmark to orient the campus in its wider civic setting, not as a building inside the current hospital plot.',facts:[['Relationship','North of the campus'],['Significance','Language Movement memorial'],['Campus role','Neighbouring civic landmark']],note:'The monument is a simplified contextual massing and is outside the modeled campus boundary.'};
+addPlane(44,30,M.pavement,0,0,memorial,.24);
+const base=meshBox(33,1.4,12,M.white,0,.95,0,memorial,true,true);
+for(let x of [-9,-3,3,9]){
+ const slab=meshBox(1.5,17,1.8,M.white,x,9.8,0,memorial,true,true); slab.rotation.z=x===-9?-.12:x===9?.12:0;
+}
+meshBox(22,.8,3,M.white,0,18.7,0,memorial,false,false);
+campus.add(memorial);landmarkGroups.push(memorial);landmarkData.push(memorial.userData.landmark);collidable.push(memorial);addLabel('Central Shaheed Minar · North',6,28,-155,1.05);
+
+// Campus walls, low boundary piers and gates
+for(let x=-182;x<=182;x+=18){
+ if(Math.abs(x)<23) continue;
+ meshBox(.8,2.5,.8,M.concreteDark,x,1.45,136,campus,false,false);
+}
+for(let z=-132;z<=132;z+=18){
+ meshBox(.8,2.5,.8,M.concreteDark,-186,1.45,z,campus,false,false);
+ meshBox(.8,2.5,.8,M.concreteDark,186,1.45,z,campus,false,false);
+}
+// Tree-lined streets, courtyards and planted medians
+const treeSpots=[
+ [-176,-121],[-164,-121],[-151,-121],[-138,-121],[-125,-121],[-25,-126],[-10,-126],[8,-126],[26,-126],[45,-126],[65,-126],[84,-126],[103,-126],[123,-126],[143,-126],[162,-126],
+ [-177,121],[-160,121],[-142,121],[-123,121],[-105,121],[-86,121],[-66,121],[-45,121],[45,121],[65,121],[85,121],[105,121],[126,121],[147,121],[169,121],
+ [-175,-95],[-175,-75],[-175,-48],[-175,-25],[-175,23],[-175,46],[-175,70],[-175,96],
+ [175,-115],[175,-80],[175,-50],[175,-20],[175,13],[175,45],[175,75],[175,103],
+ [-95,-82],[-75,-93],[-52,-94],[-17,-96],[12,-97],[47,-89],[70,-84],[95,-87],
+ [-102,28],[-93,55],[-66,78],[-38,82],[-10,88],[18,92],[48,94],[75,102],[102,103],
+ [20,-9],[6,17],[-9,35],[2,62],[47,46],[90,0],[156,45],[146,-73]
+];
+for(let i=0;i<treeSpots.length;i++) addTree(treeSpots[i][0],treeSpots[i][1],.75+(i%4)*.12);
+// palms around the ceremonial approach
+function addPalm(x,z,s=1){
+ const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.32,.52,10,8),M.trunk);stem.position.y=5;stem.castShadow=true;g.add(stem);
+ for(let i=0;i<9;i++){
+  const angle=i*Math.PI*2/9;const leaf=new THREE.Mesh(new THREE.ConeGeometry(.65,7,5),M.tree2);leaf.position.set(Math.cos(angle)*2.8,9.1+Math.sin(i*1.7)*.6,Math.sin(angle)*2.8);leaf.rotation.z=-Math.cos(angle)*.9;leaf.rotation.x=Math.sin(angle)*.8;g.add(leaf);
+ }
+ vegetationGroup.add(g);
+}
+for(let x of [-26,-18,-10,-2,6,14,22,30]) addPalm(x,113,.9);
+for(let x of [-188,188]) for(let z of [-95,-48,0,48,95]) addLamp(x,z);
+for(let z of [-117,-65,-15,42,91]) addLamp(0,z);
+
+// Surrounding Dhaka urban fabric: compact mixed-use blocks, streets, rooftops and roadside commerce
+const contextBuildings=[];
+const cityPalette=[mat(0xc3b6a3),mat(0xb8b5a7),mat(0xc9c1ad),mat(0x9fa9a5),mat(0xd0c8b8),mat(0xb69d8a),mat(0xaab7b0)];
+function cityBlock(x,z,w,d,floors,idx=0){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const h=floors*3.1;
+ meshBox(w,h,d,cityPalette[idx%cityPalette.length],0,h/2,0,g,false,true);
+ // dense horizontal window bands
+ const cols=Math.max(2,Math.floor(w/4.3)), rows=floors;
+ const front=[];const back=[];
+ for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+  const xx=-w/2+(w/(cols+1))*(c+1); const yy=2+r*3.1;
+  front.push({x:xx,y:yy,z:d/2+.08});back.push({x:xx,y:yy,z:-d/2-.08});
+ }
+ addWindowInstanced(g,front,1.15,1.05,.1,M.glass);addWindowInstanced(g,back,1.15,1.05,.1,M.glass);
+ meshBox(w+.8,.65,d+.8,M.concreteDark,0,h+.3,0,g,false,true);
+ if(floors>=6){meshBox(w*.22,2.5,d*.3, M.concreteDark,-w*.16,h+1.5,0,g,true,true);}
+ contextGroup.add(g);contextBuildings.push(g);
+}
+// Wide city roads outside the campus boundary
+const cityRoadMat=M.asphalt;
+meshBox(640,.3,22,cityRoadMat,0,-.02,166,contextGroup,false,true);
+meshBox(22,.3,600,cityRoadMat,216,-.02,0,contextGroup,false,true);
+meshBox(600,.3,22,cityRoadMat,0,-.02,-168,contextGroup,false,true);
+meshBox(22,.3,600,cityRoadMat,-216,-.02,0,contextGroup,false,true);
+// North-west / west / east / south perimeter buildings in irregular Dhaka clusters
+let seed=31;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+for(let side=0;side<4;side++){
+ for(let i=0;i<18;i++){
+  let x,z;
+  if(side===0){x=-286+i*34+(rand()-.5)*9;z=-225-rand()*50;}
+  if(side===1){x=-286+i*34+(rand()-.5)*10;z=220+rand()*55;}
+  if(side===2){x=225+rand()*55;z=-180+i*22+(rand()-.5)*8;}
+  if(side===3){x=-225-rand()*55;z=-180+i*22+(rand()-.5)*8;}
+  const w=12+rand()*10,d=11+rand()*12,f=2+Math.floor(rand()*7);
+  cityBlock(x,z,w,d,f,Math.floor(rand()*cityPalette.length));
+ }
+}
+// Street-side small shops, kiosks and parked vehicles
+const shopMat=mat(0xb77e59);
+for(let i=0;i<12;i++){
+ const x=-172+i*30; const z=154;
+ const sh=meshBox(11,4,7,shopMat,x,2.1,z,contextGroup,true,true);
+ meshBox(10,1.2,.24,M.blue,x,2.4,z+3.65,contextGroup,false,false);
+}
+const vehicleMats=[mat(0xd0d2c7),mat(0x476d78),mat(0xc18c58),mat(0x555b5a),mat(0xb5b1a4)];
+function addVehicle(x,z,rot=0,type='car'){
+ const g=new THREE.Group();g.position.set(x,.1,z);g.rotation.y=rot;
+ const isBus=type==='bus';const L=isBus?11:5.5,W=isBus?2.7:2.35,H=isBus?3.3:1.8;
+ meshBox(L,H,W,vehicleMats[Math.floor(rand()*vehicleMats.length)],0,H/2,0,g,true,true);
+ meshBox(L*.72,H*.42,.07,M.glass,0,H*.72,W/2+.04,g,false,false);
+ if(!isBus){for(let side of [-1,1])for(let xx of [-1.7,1.7]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,.25,12),M.dark);wh.rotation.z=Math.PI/2;wh.position.set(xx,.4,side*W*.45);g.add(wh);}}
+ contextGroup.add(g);
+}
+for(let i=0;i<11;i++) addVehicle(-100+i*19,158,0,i%5===0?'bus':'car');
+for(let i=0;i<5;i++) addVehicle(210,-95+i*39,Math.PI/2,'car');
+for(let i=0;i<6;i++) addVehicle(-210,-95+i*35,Math.PI/2,'car');
+
+// Selected-object ground ring
+const selectionRing=new THREE.Mesh(new THREE.RingGeometry(7.5,8.15,64),new THREE.MeshBasicMaterial({color:0xb8e3a7,transparent:true,opacity:.9,side:THREE.DoubleSide}));
+selectionRing.rotation.x=-Math.PI/2;selectionRing.position.y=.55;selectionRing.visible=false;scene.add(selectionRing);
+
+// Camera locations / transitions
+const views={
+ overview:{position:new THREE.Vector3(330,270,355),target:new THREE.Vector3(0,8,0)},
+ historic:{position:new THREE.Vector3(175,112,155),target:new THREE.Vector3(47,15,-5)},
+ hospital:{position:new THREE.Vector3(280,165,100),target:new THREE.Vector3(112,20,20)},
+ academic:{position:new THREE.Vector3(-205,145,170),target:new THREE.Vector3(-40,12,-10)},
+ bakshi:{position:new THREE.Vector3(-285,150,-100),target:new THREE.Vector3(-130,10,-55)}
+};
+let cameraTween=null;
+function transitionCamera(position,target,duration=1150){
+ cameraTween={start:performance.now(),duration,fromPos:camera.position.clone(),toPos:position.clone(),fromTarget:controls.target.clone(),toTarget:target.clone()};
+}
+function focusLandmark(group){
+ const data=group.userData.landmark;
+ const center=new THREE.Vector3(data.x,6,data.z);
+ const radius=Math.max(data.w||18,data.d||18);
+ const direction=new THREE.Vector3().subVectors(camera.position,controls.target).normalize();
+ if(direction.y<.16) direction.y=.32; direction.normalize();
+ const distance=Math.min(240,Math.max(76,radius*2.7));
+ const dest=center.clone().add(direction.multiplyScalar(distance));
+ transitionCamera(dest,center,950);
+ selectionRing.position.set(data.x,.58,data.z);selectionRing.scale.set(Math.max(1,(data.w||18)/18),Math.max(1,(data.d||18)/18),1);selectionRing.visible=true;
+ selectInfo(group);
+ document.querySelectorAll('.landmark').forEach(b=>b.classList.toggle('active',b.dataset.key===data.name));
+ document.querySelectorAll('.preset').forEach(b=>b.classList.remove('active'));
+}
+function selectInfo(group){
+ const d=group.userData.landmark;
+ ui.heading.textContent=d.category;ui.sub.textContent=`Landmark · ${Math.round(d.x)}, ${Math.round(d.z)} model units`;
+ ui.type.textContent=`◈ ${d.category.toUpperCase()}`;ui.title.textContent=d.name;ui.desc.textContent=d.description;
+ ui.facts.innerHTML=(d.facts||[]).map(([k,v])=>`<div class="fact-row"><span>${escapeHtml(k)}</span><b>${escapeHtml(v)}</b></div>`).join('');
+ ui.note.textContent=d.note||'Interpretive geometry; not a surveyed building model.';
+}
+function escapeHtml(str){return String(str).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));}
+function showOverviewInfo(){
+ ui.heading.textContent='Campus overview';ui.sub.textContent='A layered view of the college and teaching-hospital grounds.';
+ ui.type.textContent='◈ CAMPUS';ui.title.textContent='Dhaka Medical College & Hospital';
+ ui.desc.textContent='A teaching-hospital campus with historic institutional architecture, later academic facilities, specialist hospital blocks, residential halls and busy internal streets.';
+ ui.facts.innerHTML='<div class="fact-row"><span>Setting</span><b>Bakshibazar, Dhaka</b></div><div class="fact-row"><span>Established</span><b>10 July 1946</b></div><div class="fact-row"><span>Campus extent</span><b>About 25 acres*</b></div><div class="fact-row"><span>Model orientation</span><b>North ↑</b></div>';
+ ui.note.textContent='*Campus area is reported by the institution. The displayed massing and individual building locations are interpretive, not surveyed.';
+ document.querySelectorAll('.landmark').forEach(b=>b.classList.remove('active'));
+}
+function buildLandmarkList(){
+ const sorted=landmarkGroups.slice().sort((a,b)=>{
+  const priority=['Historic Main Hospital Building','Main Academic Building','New DMCH-2 Hospital Block','Shaheed Dr. Fazle Rabbi Hall','Shaheed Prof. Dr. Abdul Alim Chowdhury Hall'];
+  const ai=priority.indexOf(a.userData.landmark.name),bi=priority.indexOf(b.userData.landmark.name);
+  if(ai!==-1||bi!==-1)return (ai===-1?99:ai)-(bi===-1?99:bi);
+  return a.userData.landmark.name.localeCompare(b.userData.landmark.name);
+ });
+ ui.list.innerHTML='';
+ for(const g of sorted){
+  const d=g.userData.landmark;const b=document.createElement('button');b.className='landmark';b.dataset.key=d.name;
+  b.innerHTML=`<span class="lm-icon">${escapeHtml(d.icon||'▦')}</span><span class="lm-copy"><b>${escapeHtml(d.name)}</b><span>${escapeHtml(d.category)}</span></span><span class="lm-arrow">›</span>`;
+  b.addEventListener('click',()=>focusLandmark(g));ui.list.appendChild(b);
+ }
+}
+buildLandmarkList();
+ui.search.addEventListener('input',()=>{
+ const q=ui.search.value.toLowerCase();
+ document.querySelectorAll('.landmark').forEach(b=>{b.style.display=b.textContent.toLowerCase().includes(q)?'flex':'none';});
+});
+
+// Click picking
+const raycaster=new THREE.Raycaster();const pointer=new THREE.Vector2();let pointerDown=null;
+renderer.domElement.addEventListener('pointerdown',e=>{pointerDown={x:e.clientX,y:e.clientY};});
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(!pointerDown)return;const moved=Math.hypot(e.clientX-pointerDown.x,e.clientY-pointerDown.y);pointerDown=null;if(moved>5)return;
+ const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects(landmarkGroups,true);
+ if(hits.length){let o=hits[0].object;while(o&&!o.userData.landmark)o=o.parent;if(o?.userData.landmark){const g=o;focusLandmark(g);}}
+});
+
+// Preset camera buttons
+function setView(name){
+ const v=views[name];if(!v)return;transitionCamera(v.position,v.target,1200);selectionRing.visible=false;showOverviewInfo();
+ document.querySelectorAll('.landmark').forEach(b=>b.classList.remove('active'));
+ document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
+}
+document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+document.getElementById('resetBtn').addEventListener('click',()=>{setView('overview');showToast('Camera reset to campus overview');});
+
+// Layer controls
+const layerToggles={
+ labels:{button:document.getElementById('labelsToggle'),group:labelGroup,visible:true},
+ trees:{button:document.getElementById('treesToggle'),group:vegetationGroup,visible:true},
+ context:{button:document.getElementById('contextToggle'),group:contextGroup,visible:true}
+};
+for(const [key,obj] of Object.entries(layerToggles)) obj.button.addEventListener('click',()=>{
+ obj.visible=!obj.visible;obj.group.visible=obj.visible;obj.button.classList.toggle('active',obj.visible);showToast(`${key[0].toUpperCase()+key.slice(1)} ${obj.visible?'shown':'hidden'}`);
+});
+let isNight=false;
+document.getElementById('nightToggle').addEventListener('click',e=>{
+ isNight=!isNight;const btn=e.currentTarget;btn.classList.toggle('active',isNight);btn.textContent=isNight?'☀':'☾';
+ const dayBg=0xc8d3d0,nightBg=0x101d25;
+ scene.background.setHex(isNight?nightBg:dayBg);scene.fog.color.setHex(isNight?nightBg:dayBg);
+ hemi.intensity=isNight?.45:2.1;sun.intensity=isNight?.24:3.0;fill.intensity=isNight?.18:.8;renderer.toneMappingExposure=isNight?.72:1.08;
+ M.glass.emissive.setHex(isNight?0x688c7c:0x071315);M.glass.emissiveIntensity=isNight?.65:.16;
+ M.glassBlue.emissive.setHex(isNight?0x527b89:0x132326);M.glassBlue.emissiveIntensity=isNight?.45:.1;
+ showToast(isNight?'Night lighting enabled':'Day lighting enabled');
+});
+
+// Help note
+let toastTimer;
+function showToast(text){ui.toast.textContent=text;ui.toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>ui.toast.classList.remove('show'),2100);}
+document.getElementById('helpBtn').addEventListener('click',()=>{
+ showToast('Drag: orbit · Wheel: zoom · Right-drag: pan · Click: inspect · 1–5: camera presets');
+});
+window.addEventListener('keydown',e=>{
+ if(e.target.matches('input'))return;
+ const keys={'1':'overview','2':'historic','3':'hospital','4':'academic','5':'bakshi'};
+ if(keys[e.key])setView(keys[e.key]);if(e.key==='Escape'){setView('overview');}
+});
+
+// Camera target tween and render loop
+function animate(now){
+ requestAnimationFrame(animate);
+ if(cameraTween){
+  const t=Math.min(1,(now-cameraTween.start)/cameraTween.duration);const eased=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+  camera.position.lerpVectors(cameraTween.fromPos,cameraTween.toPos,eased);
+  controls.target.lerpVectors(cameraTween.fromTarget,cameraTween.toTarget,eased);
+  if(t>=1)cameraTween=null;
+ }
+ controls.update();
+ const northVector=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion.clone().invert());
+ const northArrow=document.getElementById('northArrow');
+ if(northArrow) northArrow.style.transform=`rotate(${Math.atan2(northVector.x,-northVector.y)}rad)`;
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.8));
+});
+
+// Initial composition
+setView('overview');
+showOverviewInfo();
+setTimeout(()=>ui.loading.classList.add('hidden'),650);
+
+// Explicit model caveat in the browser console for anyone extending the file
+console.info('DMCH campus model loaded. This is an interpretive visualization; verify footprints and current construction against authoritative site drawings before using for navigation or planning.');
+</script>
+</body>
+</html>

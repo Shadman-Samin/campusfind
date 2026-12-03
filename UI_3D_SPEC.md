@@ -35,7 +35,7 @@ Create one tokens file (`tokens.css` with CSS custom properties, or the repo's e
 ### 2.2 Color (*starting point*; verify contrast, adjust, record)
 Semantic roles are fixed; hex values may be tuned.
 
-| Token | Dark ("Night Platform") | Light ("Warm Paper") |
+| Token | Dark ("After Hours") | Light ("Claim Check") |
 |---|---|---|
 | `--bg` | #0B0F14 | #F6F3EE |
 | `--surface` | #121820 | #FFFFFF |

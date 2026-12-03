@@ -1,0 +1,10 @@
+[
+  {
+    "file": "E:\\campusfind\\public\\js\\pages.js",
+    "block": "\n<svg class=\"hero-signal\" viewBox=\"0 0 320 52\" width=\"320\" height=\"52\" aria-hidden=\"true\" focusable=\"false\">\n<path class=\"hero-signal__route\" d=\"M48 26H275\"/>\n<g transform=\"translate(14 14)\" fill=\"none\" stroke=\"var(--art-detail)\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 7h14l1 13H4L5 7Z\"/><path d=\"M8 7V5a4 4 0 0 1 8 0v2\"/></g>\n<g transform=\"translate(282 15)\" fill=\"none\" stroke=\"var(--found)\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></g>\n<circle class=\"hero-signal__traveler\" cx=\"48\" cy=\"26\" r=\"4\"/>\n</svg>"
+  },
+  {
+    "file": "E:\\campusfind\\public\\pages.css",
+    "block": ".hero-signal{display:block;width:min(100%,320px);height:auto;margin-top:var(--s-3);overflow:visible}\n.hero-signal__route{fill:none;stroke:var(--map-line);stroke-width:2;stroke-dasharray:2 6;stroke-linecap:round}\n.hero-signal__traveler{fill:var(--accent);animation:hero-signal-travel 1.8s var(--ease-out) 1 both}\n@keyframes hero-signal-travel{to{transform:translateX(227px);opacity:.8}}\n@media(prefers-reduced-motion:reduce){.hero-signal__traveler{animation:none;opacity:.65}}\n"
+  }
+]

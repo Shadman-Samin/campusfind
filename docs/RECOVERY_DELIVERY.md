@@ -4,7 +4,7 @@ Implemented on `development` from the preserved recovery baseline. The applicati
 
 ## Delivered
 
-- Beacon design system with Warm Paper/Night Platform themes, local display/UI/data/Bengali fonts, SVG icons and distinct compositions for discovery, places, feed/detail, guided reporting, match evidence, simulation, operations and inbox/protected threads.
+- Beacon design system with Claim Check/After Hours themes, local display/UI/data/Bengali fonts, SVG icons and distinct compositions for discovery, places, feed/detail, guided reporting, match evidence, simulation, operations and inbox/protected threads.
 - Real search and spatial context, filtered image-first reports, public item inspection/timelines, four-step public/private reporting with safe draft restoration, stored evidence and synchronized image inspection, authorized custody/claim/handover actions and entity-specific notifications.
 - Eight persistent Farmgate zones with additive migrations, optional report/sighting references and namespace-safe public zone-activity APIs. Historical unknowns remain unknown.
 - One local procedural Three.js venue with real report markers, mouse/touch controls, zone framing, level separation, selection/filter parity, accessible companion list, public report links and equivalent SVG fallback. Rendering is lazy, on demand, theme-aware and disposable; reduced motion/low resources choose 2D.

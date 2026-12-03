@@ -1,0 +1,20 @@
+[
+  {
+    "file": "public/js/strings.js",
+    "baseline": "E:\\campusfind\\.backups\\home-motion-work\\copy\\before\\strings.js",
+    "edited": "E:\\campusfind\\.backups\\home-motion-work\\copy\\after\\strings.js",
+    "baselineSha256": "67d3b1305ef4345e87565fd8e40668dac0abfdb41a6dfd37e92d8c2d013c796f"
+  },
+  {
+    "file": "public/js/strings-bn-rest.js",
+    "baseline": "E:\\campusfind\\.backups\\home-motion-work\\copy\\before\\strings-bn-rest.js",
+    "edited": "E:\\campusfind\\.backups\\home-motion-work\\copy\\after\\strings-bn-rest.js",
+    "baselineSha256": "200d020c5d5e515e9b4060e7f6481b01ecd0f2370e2ba47e5a4ab0620bf64e69"
+  },
+  {
+    "file": "public/js/places.js",
+    "baseline": "E:\\campusfind\\.backups\\home-motion-work\\copy\\before\\places.js",
+    "edited": "E:\\campusfind\\.backups\\home-motion-work\\copy\\after\\places.js",
+    "baselineSha256": "a9dc02f977680492aad503f126c6b9811b9403e393e2feecee733a95b9136eaa"
+  }
+]

@@ -37,7 +37,7 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     <p class="venue-status" data-venue="status" role="status">${s.copyLoadingZonesAndRealReportActivity}</p>
     <div class="venue-layout"><div class="venue-spatial-column">
       <div class="venue-stage" data-venue="stage" aria-busy="true"><div class="venue-skeleton" role="status"><span></span><p>${s.copyPreparingTheLocalVenueModel}</p></div></div>
-      <div class="venue-scene-controls"><button type="button" data-venue-command="reset">${s.copyResetView}</button><button type="button" data-venue-command="levels" aria-pressed="false" data-venue="levels-control">${s.copySeparateLevels}</button><button type="button" data-venue-command="dusk" aria-pressed="false">${s.copyDaylight}</button><span class="small muted" data-venue="help">${s.copyChooseAZoneToSeeItsActivity}</span></div>
+      <div class="venue-scene-controls"><button type="button" data-venue-command="zoom-in" aria-label="${s.mapZoomIn}" title="${s.mapZoomIn}">+</button><button type="button" data-venue-command="zoom-out" aria-label="${s.mapZoomOut}" title="${s.mapZoomOut}">&#8722;</button><button type="button" data-venue-command="reset">${s.copyResetView}</button><button type="button" data-venue-command="levels" aria-pressed="false" data-venue="levels-control">${s.copySeparateLevels}</button><button type="button" data-venue-command="dusk" aria-pressed="false">${s.copyDaylight}</button><span class="small muted" data-venue="help">${s.mapNavigationHelp}</span></div>
       <div class="venue-legend" aria-label="${s.copySceneSignals}"><span class="venue-type lost">${icon('lost',16)} ${s.lost}</span><span class="venue-type found">${icon('found',16)} ${s.found}</span><span class="venue-type sighting">${icon('sighting',16)} ${s.sighting}</span><span class="venue-type match">${icon('match',16)} ${s.possible}</span><span class="small muted" data-venue="scene-note">${s.copy3DScenePositionsAreIllustrative}</span></div>
       <section class="venue-report-panel" data-venue="panel" aria-label="${s.copySelectedReport}"><h3>${s.copyAPlaceForEveryLead}</h3><p class="muted">${s.copySelectAZoneOrAReportOnlyPublicDetails}</p></section>
       <button type="button" data-venue-command="new-report">${s.copyReportAtThisPlace}</button>
@@ -56,7 +56,7 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     const all = [...sourceData.zones, sourceData.unspecified];
     const filtered = all.map(group => ({ ...group, items: group.items.filter(item => {
       const stamp = Number(item.occurred_at || item.created_at || 0);
-      const haystack = `${item.title || ''} ${item.description || ''} ${item.category || ''} ${group.name}`.toLocaleLowerCase();
+      const haystack = `${item.title || ''} ${item.description || ''} ${item.category || ''} ${group.name} ${group.canonical_name || ''}`.toLocaleLowerCase();
       const related = sourceData.matches.some(m => [m.lost_id, m.found_id].includes(item.report_id || item.id));
       return (!type || (type === 'matches' ? related : typeOf(item) === type))
         && (!category || item.category === category)
@@ -89,7 +89,6 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     });
     container.querySelectorAll('[data-venue-item]').forEach(button => {
       const selected = button.dataset.venueItem === selectedItem;
-      button.setAttribute('aria-pressed', String(selected));
       button.classList.toggle('selected', selected);
     });
   }
@@ -100,12 +99,12 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     el('total').textContent = `${groups().reduce((n, z) => n + count(z), 0)} ${s.copyReports}${data.matches.length ? ` · ${data.matches.length} ${s.copyPossibleMatchesFragment}` : ''}`;
     const matches = data.matches.length ? `<section class="venue-zone-group venue-match-group"><p class="eyebrow">${s.copyPOSSIBLEMATCHES}</p>${data.matches.map(m => `<button class="venue-match-row" type="button" data-venue-match="${escape(m.id)}"><span class="venue-type match">${icon('match',16)} ${s.possible}</span><strong>${escape(m.lost_title || s.copyLostReport)} ${s.and} ${escape(m.found_title || s.copyFoundReport)}</strong><span class="small muted">${s.copyCompareThePublicDetails}</span></button>`).join('')}</section>` : '';
     const needle=search.trim().toLocaleLowerCase();
-    const visibleGroups=groups().filter(z=>(z.id||'unspecified')===selectedZone||!needle||z.name.toLocaleLowerCase().includes(needle)||z.items.length).sort((a,b)=>Number(!a.id)-Number(!b.id)||count(b)-count(a));
+    const visibleGroups=groups().filter(z=>(z.id||'unspecified')===selectedZone||!needle||`${z.name} ${z.canonical_name || ''}`.toLocaleLowerCase().includes(needle)||z.items.length).sort((a,b)=>Number(!a.id)-Number(!b.id)||count(b)-count(a));
     const prioritized = visibleGroups.find(z => z.id && z.id === selectedZone);
     const hasRecords=groups().some(z=>z.items.length);
     const emptyState=!hasRecords?`<div class="venue-zone-empty">${illustration('bag')}<p>${s.copyNothingReportedHereYetYourReportCouldHelpSomeone}</p><button type="button" data-venue-command="new-report">${s.copyReportAtThisPlace}</button></div>`:'';
     const matchAccess=data.beacon_matches_locked?`<p class="small muted">${s.copySignInToSeePossibleMatchesForYourReports}</p>`:'';
-    const renderGroup = z => `<section class="venue-zone-group"><button type="button" class="venue-zone-heading" data-venue-zone="${escape(z.id || 'unspecified')}" aria-pressed="false"><span>${icon('pin',16)} ${data.zones.indexOf(z) >= 0 ? `${data.zones.indexOf(z) + 1}. ` : ''}${escape(localizeValue(z.name))}</span><span class="venue-zone-count">${count(z)}</span></button><p class="venue-zone-meta">${z.id ? `${count(z)} ${s.copyReportsInThisArea}` : s.copyAMorePreciseAreaHasNotBeenShared}</p>${z.items.map(item => `<button type="button" class="venue-report-row ${typeOf(item)}" data-venue-item="${escape(itemKey(item))}" aria-pressed="false"><span class="venue-type">${icon(typeOf(item),16)} ${({lost:s.lost,found:s.found,sighting:s.sighting})[typeOf(item)]}</span><strong>${escape(itemTitle(item))}</strong><span class="small muted">${escape(localizeValue(item.source_zone || z.name))}${item.state === 'returned' ? s.returnedSuffix : ''}${item.demo || item.space && item.space !== 'live' ? s.demoDataSuffix : ''}</span></button>`).join('') || `<p class="venue-zone-empty">${s.copyNoActivityInThisFilter}</p>`}</section>`;
+    const renderGroup = z => `<section class="venue-zone-group"><button type="button" class="venue-zone-heading" data-venue-zone="${escape(z.id || 'unspecified')}" aria-pressed="false"><span>${icon('pin',16)} ${data.zones.indexOf(z) >= 0 ? `${data.zones.indexOf(z) + 1}. ` : ''}${escape(localizeValue(z.name))}</span><span class="venue-zone-count">${count(z)}</span></button><p class="venue-zone-meta">${z.id ? `${count(z)} ${s.copyReportsInThisArea}` : s.copyAMorePreciseAreaHasNotBeenShared}</p>${z.items.map(item => `<button type="button" class="venue-report-row ${typeOf(item)}" data-venue-item="${escape(itemKey(item))}" data-venue-report="${escape(item.report_id || item.id)}" data-source="${escape(item.source || 'network')}"><span class="venue-type">${icon(typeOf(item),16)} ${({lost:s.lost,found:s.found,sighting:s.sighting})[typeOf(item)]}</span><strong>${escape(itemTitle(item))}</strong><span class="small muted">${escape(localizeValue(item.source_zone || z.name))}${item.public_subplace ? ' · ' + escape(item.public_subplace) : ''}${item.state === 'returned' ? s.returnedSuffix : ''}${item.demo || item.space && item.space !== 'live' ? s.demoDataSuffix : ''}</span></button>`).join('') || `<p class="venue-zone-empty">${s.copyNoActivityInThisFilter}</p>`}</section>`;
     el('list').innerHTML = (prioritized ? renderGroup(prioritized) : '') + emptyState + matchAccess + matches + (visibleGroups.filter(z => z !== prioritized).map(renderGroup).join('') || (!prioritized ? `<p class="venue-zone-empty">${s.copyNoMatchingReportsClearAFilterToSeeAll}</p>` : ''));
     selection();
     if (focusKey) [...el('list').querySelectorAll('[data-venue-zone],[data-venue-item]')].find(button => (button.dataset.venueZone || button.dataset.venueItem) === focusKey)?.focus({ preventScroll: true });
@@ -117,7 +116,7 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     if (item) {
       const reportId = item.report_id || item.id;
       const precision = zone?.id ? s.copyApproximateArea : s.copyAMorePreciseAreaHasNotBeenShared;
-      el('panel').innerHTML = `<div class="venue-panel-heading"><span class="venue-type ${typeOf(item)}">${icon(typeOf(item))} ${({lost:s.lost,found:s.found,sighting:s.sighting})[typeOf(item)]}</span>${item.demo || item.space && item.space !== 'live' ? `<span class="pill demo">${s.copyDEMODATA}</span>` : ''}</div><div class="venue-report-detail">${item.photo_url ? `<img src="${escape(item.photo_url)}" alt="${escape(itemTitle(item))}" width="160" height="120" loading="lazy">` : `<div class="venue-no-photo">${illustration(item.category || 'bag')}</div>`}<div><h3>${escape(itemTitle(item))}</h3><p>${escape(item.description || item.text || '')}</p><p class="small muted">${escape(localizeValue(zone?.name || (item.source_zone ? `${item.source_zone} ${s.copyNotPlacedInScene}` : s.copyUnspecifiedArea)))} · ${escape(item.state === 'returned' ? s.returned : item.type === 'found' ? s.copyHeldSafely : s.copyLookingForALead)}${item.occurred_at || item.created_at ? ` · ${escape(date(item.occurred_at || item.created_at))} ${s.copyDhaka}` : ''}</p><p class="venue-precision">${s.copyLocationPrecision} ${escape(precision)}${s.markerSpacingNote}</p><button type="button" data-venue-report="${escape(reportId)}" data-source="${escape(item.source || 'network')}">${s.copyOpenFullReport} ${icon('chevron',16)}</button></div></div><p class="small muted">${s.copyAMarkerIsAPublicLeadPeopleVerifyOwnership}</p>`;
+      el('panel').innerHTML = `<div class="venue-panel-heading"><span class="venue-type ${typeOf(item)}">${icon(typeOf(item))} ${({lost:s.lost,found:s.found,sighting:s.sighting})[typeOf(item)]}</span>${item.demo || item.space && item.space !== 'live' ? `<span class="pill demo">${s.copyDEMODATA}</span>` : ''}</div><div class="venue-report-detail">${item.photo_url ? `<img src="${escape(item.photo_url)}" alt="${escape(itemTitle(item))}" width="160" height="120" loading="lazy">` : `<div class="venue-no-photo">${illustration(item.category || 'bag')}</div>`}<div><h3>${escape(itemTitle(item))}</h3><p>${escape(item.description || item.text || '')}</p><p class="small muted">${escape(localizeValue(zone?.name || (item.source_zone ? `${item.source_zone} ${s.copyNotPlacedInScene}` : s.copyUnspecifiedArea)))} · ${item.public_subplace ? escape(item.public_subplace) + ' · ' : ''}${escape(item.state === 'returned' ? s.returned : item.type === 'found' ? s.copyHeldSafely : s.copyLookingForALead)}${item.occurred_at || item.created_at ? ` · ${escape(date(item.occurred_at || item.created_at))} ${s.copyDhaka}` : ''}</p><p class="venue-precision">${s.copyLocationPrecision} ${escape(precision)}${s.markerSpacingNote}</p><button type="button" data-venue-report="${escape(reportId)}" data-source="${escape(item.source || 'network')}">${s.copyOpenFullReport} ${icon('chevron',16)}</button></div></div><p class="small muted">${s.copyAMarkerIsAPublicLeadPeopleVerifyOwnership}</p>`;
     } else if (zone) {
       el('panel').innerHTML = `<p class="eyebrow">${zone.id ? `${escape(s.copyApproximateArea)} · ${escape(s.location)}` : s.copyAREANOTSHARED}</p><h3>${escape(zone.name)}</h3><p>${count(zone)} ${count(zone) === 1 ? s.record : s.records} ${s.copyInTheSelectedFilters}</p><p class="muted">${zone.id ? (count(zone) ? s.copyMarkersShowAreaOnly : s.copyNoReportsOrSightingsInThisAreaYet) : s.copyRecordsWithoutSupportedArea}</p>${zone.id ? `<button type="button" data-venue-command="new-report" data-venue-zone-id="${escape(zone.id)}">${s.copyReportIn} ${escape(zone.name)}</button>` : ''}`;
     } else {
@@ -193,7 +192,7 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
       const reportById = new Map(reportItems.map(r => [r.id, r]));
       const connections = matchResponse.matches.filter(m => !['dismissed','rejected'].includes(m.state)
         && reportById.get(m.lost_id)?.zone_id && reportById.get(m.found_id)?.zone_id);
-      sourceData = { ...activity, zones:definitions.zones.map(z => { const live = activity.zones.find(a=>a.id === z.id); return {...z,...live,name:localizeValue(live?.name || z.name),items:live?.items || []}; }), unspecified:activity.unspecified ? {...activity.unspecified,name:s.copyUnspecifiedArea} : {id:null,name:s.copyUnspecifiedArea,items:[]}, matches:[...connections,...(activity.beacon_matches || [])] };
+      sourceData = { ...activity, zones:definitions.zones.map(z => { const live = activity.zones.find(a=>a.id === z.id); return {...z,...live,canonical_name:live?.name || z.name,name:localizeValue(live?.model_label || live?.name || z.model_label || z.name),items:live?.items || []}; }), unspecified:activity.unspecified ? {...activity.unspecified,name:s.copyUnspecifiedArea} : {id:null,name:s.copyUnspecifiedArea,items:[]}, matches:[...connections,...(activity.beacon_matches || [])] };
       applyFilters(); updateFilterOptions();
       lastError = '';
       if (selectedItem && !findItem(selectedItem)) selectedItem = null;
@@ -214,7 +213,6 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
   const onClick = event => {
     const command = event.target.closest('[data-venue-command]')?.dataset.venueCommand;
     const zone = event.target.closest('[data-venue-zone]')?.dataset.venueZone;
-    const item = event.target.closest('[data-venue-item]')?.dataset.venueItem;
     const report = event.target.closest('[data-venue-report]')?.dataset.venueReport;
     const cluster = event.target.closest('[data-venue-cluster]')?.dataset.venueCluster;
     const matchId = event.target.closest('[data-venue-match]')?.dataset.venueMatch;
@@ -223,11 +221,11 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     else if (command === 'refresh') refresh();
     else if (command === 'new-report') onNewReport?.(placeId, event.target.closest('[data-venue-zone-id]')?.dataset.venueZoneId || selectedZone);
     else if (command === 'dusk') { dusk=!dusk;event.target.closest('button').setAttribute('aria-pressed',String(dusk));event.target.closest('button').textContent=dusk?s.dusk:s.copyDaylight;scene?.setDusk(dusk);announce(dusk?s.copyDuskLightingSelected:s.copyDaylightSelected); }
+    else if (command === 'zoom-in' || command === 'zoom-out') scene?.zoom(command === 'zoom-in' ? -1 : 1);
     else if (command === 'reset') { expanded=null; chooseZone(null, false); scene?.reset(); }
     else if (command === 'levels') { separated=!separated; event.target.closest('button').setAttribute('aria-pressed',String(separated)); scene?.setSeparated(separated); announce(separated?s.copyPlatformLevelSeparated:s.copyPlatformLevelRestored); }
     else if (match) onMatch?.(match.match_id || match.id, match.source || 'network');
     else if (zone) chooseZone(zone);
-    else if (item) chooseItem(item);
     else if (report) onReport(report, event.target.closest('[data-venue-report]')?.dataset.source || 'network');
     else if (cluster) { expanded=cluster; chooseZone(cluster); scene?.setActivity(data.zones,expanded); }
   };

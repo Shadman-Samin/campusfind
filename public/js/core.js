@@ -3,7 +3,6 @@
 // No private answer or pickup code is stored in browser storage.
 import { icon, illustration } from './art.js';
 import { strings as s, englishStrings, getLanguage, localizeValue } from './strings.js';
-import { photoCredit } from './credits.js';
 export { icon, illustration, s, englishStrings, localizeValue };
 export const $ = id => document.getElementById(id);
 export const state = { user: null, demo: false, items: [], places: [], view: 'home', id: '', reportType: 'LOST', returnTo: '', generation: 0 };
@@ -34,7 +33,13 @@ export const heading = (over, title, copy = '') => `<header class="page-heading"
 export const empty = (title, copy, action = link(s.copyBrowseReports, 'reports')) => `<div class="empty">${illustration('other')}<h2>${title}</h2><p>${copy}</p>${action}</div>`;
 export function chip(item) { const status = item.status === 'RETURNED' ? 'returned' : item.type?.toLowerCase() || 'match'; return `<span class="chip ${status}">${icon(status === 'returned' ? 'check' : status, 16)} ${status === 'returned' ? s.returned : status === 'lost' ? s.lost : s.found}</span>`; }
 export function art(item, eager = false) { return item.publicImageUrl ? `<img src="${esc(item.publicImageUrl)}" alt="${esc(item.title)}" width="640" height="480" loading="${eager ? 'eager' : 'lazy'}">` : illustration(item.category || item.visualType || 'other'); }
-export function card(item) { return `<article class="report-card"><a class="report-art" href="#detail/${encodeURIComponent(item.id)}" aria-label="${s.copyOpen} ${esc(item.title)}">${art(item)}</a>${item.publicImageUrl && photoCredit(item.id) ? `<p class="photo-credit">${photoCredit(item.id)}</p>` : ""}<div class="card-body"><div class="section-head">${chip(item)}${state.demo && item.id.includes('DEMO') ? `<span class="small muted">${s.copyDemoData}</span>` : ''}</div><h3><a href="#detail/${encodeURIComponent(item.id)}">${text(item.title)}</a></h3><p class="muted small">${icon('pin', 16)} ${esc(localizeValue(item.zone || s.copyCampusCommunity))}</p><time class="small muted">${date(item.occurredAt || item.createdAt)}</time></div></article>`; }
+export function reporterLabel(item, details = false) {
+    const name = item.reporter?.name ? text(item.reporter.name) : esc(item.anonymous ? s.anonymousReporter : s.campusMember);
+    const note = item.anonymous && item.reporter ? ' · ' + s.postedAnonymously : '';
+    const contact = details && item.reporter?.email ? '<br>' + text(item.reporter.email) + (item.reporter.studentId ? '<br>' + esc(s.reporterStudentId) + ': ' + text(item.reporter.studentId) : '') : '';
+    return name + note + contact;
+}
+export function card(item) { return `<article class="report-card"><a class="report-art" href="#detail/${encodeURIComponent(item.id)}" aria-label="${s.copyOpen} ${esc(item.title)}">${art(item)}</a><div class="card-body"><div class="section-head">${chip(item)}${state.demo && item.id.includes('DEMO') ? `<span class="small muted">${s.copyDemoData}</span>` : ''}</div><h3><a href="#detail/${encodeURIComponent(item.id)}">${text(item.title)}</a></h3><p class="muted small">${icon('pin', 16)} ${esc(localizeValue(item.zone || s.copyCampusCommunity))}${item.publicSubplace ? ' · ' + esc(item.publicSubplace) : ''}</p><p class="small muted">${icon('user', 16)} ${reporterLabel(item)}</p><time class="small muted">${date(item.occurredAt || item.createdAt)}</time></div></article>`; }
 export function timeline(step = 1) { return `<ol class="timeline">${s.steps.map((label, i) => `<li class="${i < step ? 'complete' : ''}"${i === step - 1 ? " aria-current=\"step\"" : ''}><span>${i < step ? icon('check', 16) : i + 1}</span><strong>${label}</strong></li>`).join('')}</ol>`; }
 let toastTimer;
 export function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 5000); }

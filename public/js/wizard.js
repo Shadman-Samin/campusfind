@@ -2,7 +2,7 @@
 // Only public draft fields survive refresh; photos and private proof never do.
 // Native validation runs per step and the server validates the final submission.
 import { state, $, api, esc, icon, illustration, s, englishStrings, localizeValue, btn, heading, card, date, toast, refresh } from './core.js';
-let step = 0, previewTimer, previewVersion = 0, photoUrl, previewFile;
+let step = 0, previewTimer, previewVersion = 0, photoUrl, previewFile, subplaceVersion = 0;
 const key = () => `campusfind-draft-${state.user?.id || 'guest'}`;
 const field = (label, name, extra = '', type = 'input') => `<label class="field">${label}<${type} name="${name}" ${extra}>${type === 'textarea' ? '</textarea>' : ''}</label>`;
 export async function wizard(editId, context = '') {
@@ -15,6 +15,7 @@ export async function wizard(editId, context = '') {
     if (!editId && context) {
         const [placeId, zoneId] = context.split('~');
         const place = state.places.find(p => p.id === placeId);
+        draft.publicSubplace = '';
         draft.zone = ({'metro-farmgate': englishStrings.zones[0], 'metro-agargaon': englishStrings.zones[1], 'metro-uttara-center': place?.name, diu: englishStrings.zones[2]})[placeId] || place?.name || draft.zone;
         if (zoneId) {
             const {zones} = await api('/api/ui/places/' + encodeURIComponent(placeId) + '/zones');
@@ -44,7 +45,9 @@ export async function wizard(editId, context = '') {
 <label>${s.copyCategory}<select name="category">${s.categories.map((c, i) => `<option value="${esc(englishStrings.categories[i])}">${c}</option>`).join('')}</select></label></div>${field(s.copyGiveItAShortTitle, 'title', `required minlength="2" maxlength="160" placeholder="${s.copyLightGreyCanvasBackpack}"`)}${field(s.copyPublicDescription, 'description', `required maxlength="1000" rows="4" placeholder="${s.copyColourMaterialShapeKeepHiddenMarksPrivate}"`, 'textarea')}</fieldset>
 <fieldset data-step="1" hidden>
 <legend>${s.copyAPlaceToStartLooking}</legend>
-<label>${s.copyPlace}<select name="zone">${[...new Set([...englishStrings.zones, draft.zone])].filter(Boolean).map(z => `<option value="${esc(z)}">${esc(localizeValue(z))}</option>`).join('')}</select></label>${field(s.copyWhereExactlyPrivate, 'locationDetail', `maxlength="200" placeholder="${s.copyNearTheTicketCounterOrARoomNumber}"`)}${field(s.copyWhenDidItHappenDhakaTime, 'occurredAt', 'type="datetime-local" required')}<p id="formatted-date" class="small muted"></p></fieldset>
+<label>${s.copyPlace}<select name="zone">${[...new Set([...state.places.map(p => p.name), ...englishStrings.zones, draft.zone])].filter(Boolean).map(z => `<option value="${esc(z)}">${esc(localizeValue(z))}</option>`).join('')}</select></label>
+<label class="field">${s.copyPublicSubplace}<input name="publicSubplace" list="report-subplaces" maxlength="120" placeholder="${s.copyPublicSubplaceExample}" aria-describedby="subplace-hint"><datalist id="report-subplaces"></datalist></label>
+<p id="subplace-hint" class="small muted">${s.copyPublicSubplaceHint}</p>${field(s.copyWhereExactlyPrivate, 'locationDetail', `maxlength="200" placeholder="${s.copyNearTheTicketCounterOrARoomNumber}"`)}${field(s.copyWhenDidItHappenDhakaTime, 'occurredAt', 'type="datetime-local" required')}<p id="formatted-date" class="small muted"></p></fieldset>
 <fieldset data-step="2" hidden>
 <legend>${s.copyAPictureCanHelp}</legend>
 <p>${s.copyForAFoundItemAddAPhotoSoThe}</p>
@@ -58,6 +61,7 @@ export async function wizard(editId, context = '') {
 <small>${s.copyBlurThePublicPhotoOfCardsIDsAndWallets}</small></span></label></fieldset>
 <fieldset data-step="3" hidden>
 <legend>${s.copyTheDetailThatProvesIt}</legend>
+<label class="privacy-switch"><input name="anonymous" type="checkbox"><span><strong>${s.postAnonymously}</strong><small>${s.anonymousReportHint}</small></span></label>
 <div class="banner">${icon('shield')} ${s.copyNeverShownOnYourPublicReport}</div>${field(s.copyPrivateIdentifyingDetail, 'privateVerificationDetail', `required minlength="3" maxlength="1000" rows="4" placeholder="${s.copyAConcealedMarkANoteInsideAUniqueRepair}"`, 'textarea')}<span id="proof-count" class="small muted">0 / 1000</span>
 <p class="small">
 <strong>${s.copyGood}</strong> ${s.copyAHiddenMarkOrTheWordsInsideANotebook}<br>
@@ -81,17 +85,38 @@ export function mountWizard() {
     const f = $('report-form');
     for (const [k, v] of Object.entries(state.draft)) {
         const el = f.elements.namedItem(k);
-        if (el && el.type !== 'file' && v != null)
+        if (el?.type === 'checkbox') el.checked = Boolean(v);
+        else if (el && el.type !== 'file' && v != null)
             el.value = k === 'occurredAt' && typeof v === 'number' && v ? new Date(v + 21600000).toISOString().slice(0, 16) : v;
     }
     if (!f.elements.occurredAt.value)
         f.elements.occurredAt.value = new Date(Date.now() + 21600000).toISOString().slice(0, 16);
     f.addEventListener('input', update);
     f.addEventListener('change', update);
+    f.elements.zone.addEventListener('change', () => {
+        f.elements.publicSubplace.value = '';
+        populateSubplaces(f);
+        update();
+    });
+    populateSubplaces(f);
     setStep(0, false);
     update();
 }
+async function populateSubplaces(form) {
+    const version = ++subplaceVersion;
+    const parent = form.elements.zone.value.split('·')[0].trim().toLowerCase();
+    const place = state.places.find(p => p.name.toLowerCase() === parent)
+        || state.places.find(p => p.id === (/farmgate/.test(parent) ? 'metro-farmgate' : /agargaon/.test(parent) ? 'metro-agargaon' : /uttara/.test(parent) ? 'metro-uttara-center' : /bashundhara|panthapath/.test(parent) ? 'bashundhara' : /medical|hospital/.test(parent) ? 'hospital' : 'diu'));
+    $('report-subplaces').replaceChildren();
+    if (!place) return;
+    try {
+        const { zones } = await api('/api/ui/places/' + encodeURIComponent(place.id) + '/zones');
+        if (version === subplaceVersion && form.isConnected)
+            $('report-subplaces').innerHTML = zones.map(zone => `<option value="${esc(zone.name)}">${esc(localizeValue(zone.name))}</option>`).join('');
+    } catch {}
+}
 export function dispose() {
+    subplaceVersion++;
     clearTimeout(previewTimer);
     previewVersion++;
     if (photoUrl)
@@ -139,8 +164,9 @@ function update() {
     if (!f)
         return;
     const d = Object.fromEntries(new FormData(f));
+    d.anonymous = f.elements.anonymous.checked;
     const safe = {};
-    for (const k of ['title', 'description', 'type', 'category', 'zone', 'occurredAt'])
+    for (const k of ['title', 'description', 'type', 'category', 'zone', 'publicSubplace', 'occurredAt', 'anonymous'])
         safe[k] = d[k];
     sessionStorage.setItem(key(), JSON.stringify(safe));
     $('proof-count').textContent = `${String(d.privateVerificationDetail || '').length} / 1000`;
@@ -154,7 +180,7 @@ function update() {
         previewFile = file;
         photoUrl = file ? URL.createObjectURL(file) : null;
     }
-    $('public-preview').innerHTML = card({ title: d.title || s.copyYourItemInAFewWords, description: d.description, type: d.type, category: d.category, zone: d.zone, createdAt: Date.now(), id: 'preview', publicImageUrl: photoUrl });
+    $('public-preview').innerHTML = card({ title: d.title || s.copyYourItemInAFewWords, description: d.description, type: d.type, category: d.category, zone: d.zone, publicSubplace: d.publicSubplace, anonymous: d.anonymous, reporter: d.anonymous ? null : { name: state.user?.name }, createdAt: Date.now(), id: 'preview', publicImageUrl: photoUrl });
     $('public-preview').querySelectorAll('a').forEach(a => {
         a.removeAttribute('href');
         a.removeAttribute('aria-label');
@@ -194,7 +220,9 @@ export async function publish(form) {
     if (!form.elements.photo.files[0]?.size)
         body.delete('photo');
     body.set('sensitive', String(form.elements.sensitive.checked));
+    body.set('anonymous', String(form.elements.anonymous.checked));
     const id = state.editId;
+    if (id) body.set('expectedUpdatedAt', String(state.draft.editedAt || 0));
     const result = await api('/api/items' + (id ? '/' + encodeURIComponent(id) : ''), body, id ? 'PATCH' : 'POST');
     sessionStorage.removeItem(key());
     await refresh();

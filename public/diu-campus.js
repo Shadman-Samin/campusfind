@@ -1,25 +1,12 @@
 // Campus architecture, materials and grounds ported from the supplied diuCampus.html.
 import * as THREE from 'three';
+import sceneAreas from './scene-areas.json';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Display positions keep existing public report zone IDs on the supplied landmarks.
-// These are illustrative model coordinates; database location/provenance is unchanged.
+// Every supplied landmark shares its report-area ID with the catalogue.
 export const campusZoneLayout = {
   'diu-campus-grounds': { x: 0, y: .4, z: 0, width: 420, depth: 290 },
-  'ab4-knowledge-tower': { x: -111, y: 36, z: 8, width: 60, depth: 41 },
-  'ab1-inspiration': { x: 116, y: 28, z: 72, width: 51, depth: 34 },
-  'diu-cafeteria': { x: 153, y: 5, z: 129, width: 27, depth: 20 },
-  'basketball-ground': { x: 130, y: .5, z: 140, width: 45, depth: 29 },
-  'engineering-complex': { x: -4, y: 21, z: -102, width: 77, depth: 40 },
-  'central-field': { x: 8, y: .5, z: 55, width: 142, depth: 88 },
-  'central-mosque': { x: 91, y: 17, z: 113, width: 32, depth: 22 },
-  'residential-areas': { x: 145, y: 33, z: -70, width: 48, depth: 35 },
-  'bonomaya-lake': { x: 111, y: 5, z: 7, width: 24, depth: 16 },
-  'lake-side-facilities': { x: 112, y: .5, z: -119, width: 75, depth: 65 },
-  'gate-4': { x: -193, y: 7, z: 8, width: 8, depth: 20 },
-  'gate-3': { x: -76, y: 7, z: 141, width: 20, depth: 8 },
-  'gate-2-3': { x: 42, y: 7, z: 143, width: 20, depth: 8 },
-  'gate-1': { x: 194, y: 7, z: 141, width: 20, depth: 8 },
+  ...Object.fromEntries(sceneAreas.diu.map(({ id, x, y, z, width, depth }) => [id, { x, y, z, width, depth }])),
 };
 
 export function buildDiuCampus(world, renderer, { mobile = false, weak = false } = {}) {
@@ -499,14 +486,8 @@ for(const [i,crown] of ruralCrowns.entries()) {
 }
 
 // Tag architecture before batching, retaining ray picking on its actual surfaces.
-const poiZones = {
-  knowledge:'ab4-knowledge-tower',inspiration:'ab1-inspiration',engineering:'engineering-complex',
-  greenGarden:'diu-cafeteria',mosque:'central-mosque',bonomaya:'bonomaya-lake',bonomaya2:'bonomaya-lake',
-  scholar:'residential-areas',yksg:'residential-areas',rasg1:'residential-areas',rasg2:'residential-areas',rasgExtension:'residential-areas',
-  gate01:'gate-1',gate02:'gate-2-3',gate03:'gate-3',gate04:'gate-4',
-};
-field.userData.zone='central-field';basketball.userData.zone='basketball-ground';
-lakeGroup.userData.zone='lake-side-facilities';
+const poiZones = Object.fromEntries(sceneAreas.diu.map(zone => [zone.model_id, zone.id]));
+for (const [id, group] of Object.entries({ field, pool, golf, basketball, lake: lakeGroup })) group.userData.zone = poiZones[id];
 const pickables=[];
 campus.traverse(object => {
   if(!object.isMesh&&!object.isSprite)return;

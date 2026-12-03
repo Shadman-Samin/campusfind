@@ -1,0 +1,43 @@
+--- public/js/strings.js before
++++ public/js/strings.js after
+@@ -4,6 +4,13 @@
+ import { bnForms } from './strings-bn-forms.js';
+ import { bnStringsRest } from './strings-bn-rest.js';
+ export const strings = {
++  homeMotion: {
++    headline: "Where did you lose something?", lead: "Where did you", verb: "lose",
++    words: ["something?", "your ID card?", "your earbuds?", "your umbrella?"],
++    recentActivity: "Recent activity", pause: "Pause motion", resume: "Resume motion",
++    reportedFoundAt: "Reported found at {place}", posted: "Posted {time}", justPosted: "Just posted",
++    empty: "No found reports yet.", foundReportSingular: "{count} found report", foundReportPlural: "{count} found reports"
++  },
+   postedBy: "Posted by", anonymousReporter: "Anonymous", campusMember: "Campus member",
+   postedAnonymously: "posted anonymously", reporterStudentId: "Student ID",
+   postAnonymously: "Post anonymously",
+--- public/js/strings-bn-rest.js before
++++ public/js/strings-bn-rest.js after
+@@ -1,5 +1,12 @@
+ // Bengali translations for the venue explorer, design guide, and shared activity copy.
+ export const bnStringsRest = {
++  homeMotion: {
++    headline: "কোথায় হারিয়েছেন আপনার জিনিস?", lead: "কোথায় হারিয়েছেন", verb: "",
++    words: ["আপনার জিনিস?", "আপনার পরিচয়পত্র?", "আপনার ইয়ারবাড?", "আপনার ছাতা?"],
++    recentActivity: "সাম্প্রতিক কার্যকলাপ", pause: "অ্যানিমেশন থামান", resume: "অ্যানিমেশন চালু করুন",
++    reportedFoundAt: "পাওয়া জিনিসের রিপোর্ট · {place}", posted: "পোস্ট করা হয়েছে {time}", justPosted: "এইমাত্র পোস্ট করা হয়েছে",
++    empty: "পাওয়া জিনিসের কোনো রিপোর্ট এখনও নেই।", foundReportSingular: "পাওয়া জিনিসের {count}টি রিপোর্ট", foundReportPlural: "পাওয়া জিনিসের {count}টি রিপোর্ট"
++  },
+   copyActiveVenue: "সক্রিয় স্থান",
+   copyBackToPlace: "স্থানে ফিরুন",
+   copy3DExplorer: "৩ডি এক্সপ্লোরার",
+--- public/js/places.js before
++++ public/js/places.js after
+@@ -11,7 +11,8 @@
+ 
+ export function explorerHighlights() {
+     const places = [...state.places].sort((a, b) => b.reportCount - a.reportCount).slice(0, 4);
+-    return `<div class="hero-map"><div class="section-head"><div><p class="eyebrow">${s.copyExplorePlaces}</p><h2>${s.copyFindThePlaceBehindTheDetail}</h2></div>${link(s.copyAllPlaces, 'places', 'ghost')}</div><div class="hero-place-links">${places.map(p => `<a href="#explorer/${encodeURIComponent(p.id)}">${placeArtwork(p)}<span><strong>${esc(localizeValue(p.name))}</strong><small>${esc(localizeValue(p.category))} · ${esc(localizeValue(p.area))}</small></span>${icon('arrow')}</a>`).join('')}</div><p class="map-note">${s.copy3DExplorer}</p></div>`;
++    const numbers = new Intl.NumberFormat(document.documentElement.lang);
++    return `<div class="hero-map"><div class="section-head"><div><p class="eyebrow">${s.copyExplorePlaces}</p><h2>${s.copyFindThePlaceBehindTheDetail}</h2></div>${link(s.copyAllPlaces, 'places', 'ghost')}</div><div class="hero-place-links">${places.map(p => `<a href="#explorer/${encodeURIComponent(p.id)}">${placeArtwork(p)}<span><strong>${esc(localizeValue(p.name))}</strong><small>${esc(localizeValue(p.category))} · ${esc(localizeValue(p.area))}</small>${p.counts?.found > 0 ? `<span class="home-found-count">${esc((p.counts.found === 1 ? s.homeMotion.foundReportSingular : s.homeMotion.foundReportPlural).replace('{count}', numbers.format(p.counts.found)))}</span>` : ''}</span>${icon('arrow')}</a>`).join('')}</div><p class="map-note">${s.copy3DExplorer}</p></div>`;
+ }
+ 
+ export function places() {

@@ -2,15 +2,16 @@
  * Campus reports and recovery remain the only source of truth for this UI.
  * No reports are copied, and a return is visible immediately in every view.
  */
-import { desc, eq, gte } from "drizzle-orm";
+import { desc, eq, gte, getTableColumns } from "drizzle-orm";
 import { Hono } from "hono";
 import { db, client } from "../db";
-import { items, matches, matchDismissals } from "../db/schema";
+import { items, matches, matchDismissals, users } from "../db/schema";
 import { places } from "../network/places";
 import { beaconZoneFor, zonesForPlace, zoneSpatialMetadata } from "../network/zones";
 import { getSessionUser } from "../services/auth";
 import { PUBLISHED_MATCH_SCORE } from "../ai/matcher";
 import { sanitizePublicItem } from "./items";
+import { reporterFields, reporterIdentity } from "../services/report-identity";
 import { uiCaseRoutes } from "./ui-cases";
 import { ensureNetwork } from "../network/store";
 
@@ -19,7 +20,7 @@ uiRoutes.use("*", async (_c, next) => { await ensureNetwork(); await next(); });
 uiRoutes.route("/", uiCaseRoutes);
 
 export function campusPlaceFor(zone: string) {
-  const name = zone.trim().toLowerCase();
+  const name = zone.split("·", 1)[0].trim().toLowerCase();
   if (/farmgate/.test(name)) return "metro-farmgate";
   if (/agargaon/.test(name)) return "metro-agargaon";
   if (/uttara/.test(name)) return "metro-uttara-center";
@@ -29,10 +30,14 @@ export function campusPlaceFor(zone: string) {
   return "diu";
 }
 
-function venueZone(zone: string, placeId: string) {
+function venueZone(zone: string, placeId: string, publicSubplace = "") {
   const selectedName = zone.split("·").at(-1)!.trim().toLocaleLowerCase();
   const supported = zonesForPlace(placeId);
-  const selected = supported.find(entry => entry.name.toLocaleLowerCase() === selectedName || entry.id === selectedName);
+  const subplace = publicSubplace.trim().toLocaleLowerCase();
+  const knownSubplace = supported.find(entry => [entry.name.toLocaleLowerCase(), entry.id].includes(subplace));
+  if (knownSubplace) return knownSubplace.id;
+  const normalized = zone.trim().toLocaleLowerCase();
+  const selected = supported.find(entry => [entry.name.toLocaleLowerCase(), entry.id].some(name => normalized === name || normalized.endsWith(` · ${name}`)));
   if (selected) return selected.id;
   if (placeId === "diu") return beaconZoneFor(zone) || beaconZoneFor(selectedName) || (/gate\s*(?:0?([1-4]))/i.exec(zone)?.[1] ? `gate-${/gate\s*0?([1-4])/i.exec(zone)![1]}` : null);
   if (placeId.startsWith("metro-")) {
@@ -43,7 +48,7 @@ function venueZone(zone: string, placeId: string) {
 }
 
 async function reportsAt(placeId?: string) {
-  const rows = await db.select().from(items).orderBy(desc(items.createdAt));
+  const rows = await db.select({ ...getTableColumns(items), ...reporterFields }).from(items).leftJoin(users, eq(users.id, items.userId)).orderBy(desc(items.createdAt));
   return rows.filter(item => item.status !== "WITHDRAWN" && (!placeId || campusPlaceFor(item.zone) === placeId));
 }
 
@@ -62,16 +67,17 @@ uiRoutes.get("/places", async (c) => {
 uiRoutes.get("/places/:id/activity", async (c) => {
   const place = places.find(p => p.id === c.req.param("id"));
   if (!place) return c.json({ error: "This place could not be found." }, 404);
+  const user = await getSessionUser(c);
   const reports = await reportsAt(place.id), ids = new Set(reports.map(row => row.id));
   const sightings = (await client.execute("SELECT id,item_id AS itemId,text,created_at AS createdAt FROM ui_case_notes WHERE kind='sighting' ORDER BY created_at DESC,id")).rows.filter(row => ids.has(String(row.itemId)));
-  return c.json({ place: { ...place, has_zones: Boolean(place.scene) }, reports: reports.map(row => ({ ...sanitizePublicItem(row), place_id: campusPlaceFor(row.zone), zone_id: venueZone(row.zone, place.id) })), sightings });
+  return c.json({ place: { ...place, has_zones: Boolean(place.scene) }, reports: reports.map(row => ({ ...sanitizePublicItem(row), ...reporterIdentity(row, user?.id, user?.role), place_id: campusPlaceFor(row.zone), zone_id: venueZone(row.zone, place.id, row.publicSubplace) })), sightings });
 });
 
 uiRoutes.get("/places/:id/zones", async (c) => {
   const placeId = c.req.param("id");
   if (!places.some(p => p.id === placeId)) return c.json({ error: "This place could not be found." }, 404);
   const zones = (await client.execute({ sql: "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", args: [placeId] })).rows;
-  return c.json({ place_id: placeId, zones: zones.map(zone => ({ ...zone, ...(zoneSpatialMetadata(String(zone.id)) || {}) })) });
+  return c.json({ place_id: placeId, zones: zones.map(zone => ({ ...zone, ...(zoneSpatialMetadata(String(zone.id), placeId) || {}) })) });
 });
 
 uiRoutes.get("/places/:id/zone-activity", async (c) => {
@@ -79,10 +85,11 @@ uiRoutes.get("/places/:id/zone-activity", async (c) => {
   if (!places.some(p => p.id === placeId)) return c.json({ error: "This place could not be found." }, 404);
   const zones = (await client.execute({ sql: "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", args: [placeId] })).rows;
   const reports = await reportsAt(placeId);
+  const user = await getSessionUser(c);
   const activity = reports.map(row => {
     const publicRow = sanitizePublicItem(row);
-    return { id: row.id, report_id: row.id, source: "campus", type: row.type.toLowerCase(), state: row.status.toLowerCase(), title: row.title,
-      description: row.description, category: row.category, place_id: placeId, zone_id: venueZone(row.zone, placeId), source_zone: row.zone,
+    return { ...reporterIdentity(row, user?.id, user?.role), id: row.id, report_id: row.id, source: "campus", type: row.type.toLowerCase(), state: row.status.toLowerCase(), title: row.title,
+      description: row.description, category: row.category, place_id: placeId, zone_id: venueZone(row.zone, placeId, row.publicSubplace), source_zone: row.zone, public_subplace: row.publicSubplace,
       created_at: row.createdAt, occurred_at: row.occurredAt || row.createdAt, photo_url: publicRow.publicImageUrl, has_photo: Boolean(publicRow.publicImageUrl) };
   });
   const sightings = (await client.execute("SELECT id,item_id,text,created_at FROM ui_case_notes WHERE kind='sighting' ORDER BY created_at DESC,id")).rows;
@@ -94,7 +101,6 @@ uiRoutes.get("/places/:id/zone-activity", async (c) => {
     const grouped = activity.filter(item => item.zone_id === zoneId || zoneId === null && !zones.some(zone => zone.id === item.zone_id));
     return { items: grouped, counts: { lost: grouped.filter(i => i.type === "lost").length, found: grouped.filter(i => i.type === "found").length, sighting: grouped.filter(i => i.type === "sighting").length } };
   };
-  const user = await getSessionUser(c);
   let leads: unknown[] = [];
   if (user) {
     const own = new Set(reports.filter(row => user.role === "staff" || row.userId === user.id).map(row => row.id));
@@ -105,6 +111,6 @@ uiRoutes.get("/places/:id/zone-activity", async (c) => {
       .map(row => ({ id: row.id, match_id: row.id, source: "campus", lost_id: row.lostItemId, found_id: row.foundItemId,
         lost_title: reports.find(r => r.id === row.lostItemId)!.title, found_title: reports.find(r => r.id === row.foundItemId)!.title, evidence: { score: row.score } }));
   }
-  return c.json({ place_id: placeId, zones: zones.map(zone => ({ ...zone, ...(zoneSpatialMetadata(String(zone.id)) || {}), ...group(String(zone.id)) })),
+  return c.json({ place_id: placeId, zones: zones.map(zone => ({ ...zone, ...(zoneSpatialMetadata(String(zone.id), placeId) || {}), ...group(String(zone.id)) })),
     unspecified: { id: null, name: "Around this place", ...group(null) }, matches: leads, beacon_matches: leads, beacon_matches_locked: !user, clock: Date.now() });
 });

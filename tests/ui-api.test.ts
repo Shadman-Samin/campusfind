@@ -152,6 +152,32 @@ test("explorer area names project back to supported venue markers without leakin
   }
 });
 
+test("every explorer area survives reporting through its full venue and area name", async () => {
+  const places = (await request("GET", "/api/ui/places")).data.places;
+  let id = "";
+  try {
+    for (const place of places) {
+      const zones = (await request("GET", `/api/ui/places/${place.id}/zones`)).data.zones;
+      for (const area of zones) {
+        const zone = `${place.name} · ${area.name}`;
+        const saved = id
+          ? await request("PATCH", `/api/items/${id}`, owner, { zone })
+          : await request("POST", "/api/items", owner, { type: "LOST", title: "Small orange stationery pouch", category: "Other", zone,
+              privateVerificationDetail: "A concealed violet stitch" });
+        assert.equal(saved.status, id ? 200 : 201, `${place.id}: ${area.name} can be reported`);
+        id ||= saved.data.item.id;
+        const { data } = await request("GET", `/api/ui/places/${place.id}/zone-activity`);
+        const group = data.zones.find((entry: any) => entry.id === area.id);
+        assert.ok(group?.items.some((entry: any) => entry.id === id && entry.zone_id === area.id), `${zone} maps back to its own area`);
+        assert.ok(!data.unspecified.items.some((entry: any) => entry.id === id), `${zone} does not fall back to unspecified`);
+        assert.doesNotMatch(JSON.stringify(data), /concealed violet stitch|privateVerificationDetail|privateLocationDetail/);
+      }
+    }
+  } finally {
+    if (id) assert.equal((await request("POST", `/api/ui/items/${id}/withdraw`, owner, {})).status, 200);
+  }
+});
+
 test("sightings protect contact details and notify the report owner", async () => {
   assert.equal((await request("POST", `/api/ui/items/${lostId}/sightings`, "", { text: "Near the ticket counter" })).status, 401);
   const sent = await request("POST", `/api/ui/items/${lostId}/sightings`, stranger, { text: "Near the ticket counter. Call ০১৭১২৩৪৫৬৭৮ or person@example.test" });
@@ -242,4 +268,61 @@ test("both inbox paths replace historical private bodies with public report upda
     assert.doesNotMatch(JSON.stringify(note), /654321|hidden proof marker/);
     assert.match(note.title, /Pickup update/);
   }
+});
+
+test("public subplaces support free text, search, saved searches and edits without exposing private locations", async () => {
+  assert.equal((await request("POST", "/api/watchlists/searches", stranger, { q: "library courtyard 7", zone: "Bashundhara City" })).status, 201);
+  const fields = { type: "LOST", title: "Turquoise insulated bottle with a copper cap", description: "Turquoise insulated bottle with a copper cap and a crescent decal",
+    category: "Bottle", zone: "Bashundhara City", publicSubplace: "  Library courtyard 7  ", locationDetail: "Private cabinet 9283" };
+  const created = await request("POST", "/api/items", owner, fields);
+  assert.equal(created.status, 201);
+  const id = created.data.item.id;
+  for (const cookie of ["", stranger]) {
+    const detail = (await request("GET", `/api/items/${id}`, cookie)).data.item;
+    assert.equal(detail.publicSubplace, "Library courtyard 7");
+    assert.equal(detail.location, "Bashundhara City · Library courtyard 7");
+    assert.equal(detail.locationDetail, undefined);
+  }
+  assert.ok((await request("GET", "/api/items?q=library%20courtyard%207")).data.items.some((row: any) => row.id === id));
+  assert.ok((await request("GET", "/api/notifications", stranger)).data.notifications.some((row: any) => row.itemId === id));
+  const atMall = (await request("GET", "/api/ui/places/bashundhara/activity")).data.reports.find((row: any) => row.id === id);
+  assert.equal(atMall.place_id, "bashundhara");
+  assert.equal(atMall.publicSubplace, "Library courtyard 7");
+  assert.equal(atMall.zone_id, null, "custom text is not mistaken for a mapped area");
+  const around = (await request("GET", "/api/ui/places/bashundhara/zone-activity")).data.unspecified.items.find((row: any) => row.id === id);
+  assert.equal(around.public_subplace, "Library courtyard 7");
+  assert.doesNotMatch(JSON.stringify(around), /Private cabinet/);
+
+  const preview = await request("POST", "/api/items/preview-matches", finder, { ...fields, type: "FOUND" });
+  const candidate = preview.data.candidates.find((row: any) => row.id === id);
+  assert.ok(candidate);
+  assert.equal(candidate.publicSubplace, "Library courtyard 7");
+  assert.equal(candidate.location, "Bashundhara City · Library courtyard 7");
+
+  const edit = new FormData();
+  edit.set("publicSubplace", "Bookshop beside the east escalator");
+  assert.equal((await request("PATCH", `/api/items/${id}`, owner, edit)).status, 200);
+  assert.equal((await request("GET", `/api/items/${id}`)).data.item.publicSubplace, "Bookshop beside the east escalator");
+  assert.equal((await request("PATCH", `/api/items/${id}`, owner, { description: fields.description })).data.item.publicSubplace, "Bookshop beside the east escalator", "omitted subplace is retained");
+  assert.equal((await request("PATCH", `/api/items/${id}`, owner, { publicSubplace: "x".repeat(121) })).status, 400);
+  assert.equal((await request("POST", "/api/items", owner, { ...fields, publicSubplace: "x".repeat(121) })).status, 400);
+  assert.equal((await request("PATCH", `/api/items/${id}`, owner, { publicSubplace: "" })).data.item.publicSubplace, "");
+});
+
+test("venue grouping uses the parent place even when an area names another venue", async () => {
+  const { campusPlaceFor } = await import("../src/routes/ui");
+  assert.equal(campusPlaceFor("Daffodil International University · Hospital Gate"), "diu");
+  assert.equal(campusPlaceFor("Bashundhara City · Library"), "bashundhara");
+  for (const [zone, publicSubplace, place] of [["Daffodil International University", "Hospital Gate", "diu"], ["Bashundhara City", "Library", "bashundhara"]]) {
+    const created = await request("POST", "/api/items", owner, { type: "LOST", title: "Orange sketchbook", category: "Book / notebook", zone, publicSubplace });
+    assert.equal(created.status, 201);
+    const reports = (await request("GET", `/api/ui/places/${place}/activity`)).data.reports;
+    assert.ok(reports.some((row: any) => row.id === created.data.item.id));
+  }
+  const known = await request("POST", "/api/items", owner, { type: "LOST", title: "Small brass compass", zone: "Bashundhara City", publicSubplace: "Shopping floors" });
+  const activity = (await request("GET", "/api/ui/places/bashundhara/zone-activity")).data;
+  assert.ok(activity.zones.find((zone: any) => zone.id === "shopping-floors").items.some((row: any) => row.id === known.data.item.id));
+  const custom = await request("POST", "/api/items", owner, { type: "LOST", title: "Green travel journal", zone: "Farmgate Metro Station", publicSubplace: "North entrance bookshop" });
+  const metro = (await request("GET", "/api/ui/places/metro-farmgate/zone-activity")).data;
+  assert.ok(metro.unspecified.items.some((row: any) => row.id === custom.data.item.id), "custom names require an exact listed name before receiving a scene marker");
 });

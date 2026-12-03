@@ -29,7 +29,7 @@ Inspected the first 360px light-theme frames for home, feed, detail, report form
 
 ## Pass 2 — responsive and theme review
 
-Inspected the regenerated 360px light/dark frames and representative 768/1280px frames for each composition. The second-pass mobile inbox showed a stable icon/title/date block and two readable action buttons. Match signals used the intended lime in Night Platform. The feed's first image appeared immediately after the compact control row. Detail and report-form labels remained readable, and the public/private boundary was visible.
+Inspected the regenerated 360px light/dark frames and representative 768/1280px frames for each composition. The second-pass mobile inbox showed a stable icon/title/date block and two readable action buttons. Match signals use the dedicated violet hue in After Hours. The feed's first image appeared immediately after the compact control row. Detail and report-form labels remained readable, and the public/private boundary was visible.
 
 Additional concrete findings and fixes:
 

@@ -6,6 +6,7 @@ import { items, matches, notifications, users } from "./schema";
 import { buildItemText, computeMatch, getEmbedding } from "../ai/matcher";
 import { config, IS_PRODUCTION } from "../config";
 import { fixturePhoto } from "./fixture-photo";
+import { refreshBundledDemoPhotos } from "./demo-media";
 import { ensureSchemaVersion } from "./migrations";
 
 let schemaPromise: Promise<void> | null = null;
@@ -229,6 +230,12 @@ async function createTables() {
     }
 
      const itemColumns = new Set((await tx.execute("PRAGMA table_info(items)")).rows.map((row) => String(row.name)));
+     if (!itemColumns.has("public_subplace")) {
+       await tx.execute("ALTER TABLE items ADD COLUMN public_subplace TEXT NOT NULL DEFAULT ''");
+     }
+     if (!itemColumns.has("anonymous")) {
+       await tx.execute("ALTER TABLE items ADD COLUMN anonymous INTEGER NOT NULL DEFAULT 0");
+     }
      if (!itemColumns.has("updated_at")) {
        await tx.execute("ALTER TABLE items ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
      }
@@ -308,6 +315,7 @@ async function createTables() {
     )`);
     await tx.execute("CREATE TABLE IF NOT EXISTS auth_limits (bucket TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL)");
     await tx.execute("CREATE INDEX IF NOT EXISTS auth_limits_expiry ON auth_limits(expires_at)");
+    if (!IS_PRODUCTION) await refreshBundledDemoPhotos(tx);
     await tx.commit();
   } catch (error) {
     await tx.rollback();

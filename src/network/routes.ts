@@ -126,7 +126,7 @@ networkRoutes.get('/places/:id/zones', async (c) => {
     const place = c.req.param('id');
     assert(places.some(p => p.id === place), 404, 'Place not found.');
     const zones = await rows(client, 'SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id', [place]);
-    return c.json({ place_id: place, zones: zones.map(zone => ({ ...zone, ...(zoneSpatialMetadata(zone.id) || {}) })) });
+    return c.json({ place_id: place, zones: zones.map(zone => ({ ...zone, ...(zoneSpatialMetadata(zone.id, place) || {}) })) });
 });
 networkRoutes.get('/places/:id/zone-activity', async (c) => {
     const place = c.req.param('id'), space = await scope(c);

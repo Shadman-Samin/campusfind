@@ -132,6 +132,7 @@ export interface MatchableItem {
   description: string;
   category: string;
   zone: string;
+  publicSubplace?: string;
   locationDetail?: string;
   occurredAt?: number;
   embedding?: number[] | null;
@@ -408,14 +409,14 @@ export function computeMatch(a: MatchableItem, b: MatchableItem): MatchResult {
 
 export async function scoreSearchQuery(query: string, item: MatchableItem, queryEmbedding: () => Promise<number[] | null>): Promise<{ score: number; reason: string | null }> {
   const qLower = query.trim().toLowerCase();
-  const haystack = `${item.title} ${item.description} ${item.zone} ${item.locationDetail || ""} ${item.category}`.toLowerCase();
+  const haystack = `${item.title} ${item.description} ${item.zone} ${item.publicSubplace || ""} ${item.locationDetail || ""} ${item.category}`.toLowerCase();
 
   // Direct substring match gets top priority
   if (haystack.includes(qLower)) {
     return { score: 1.0, reason: null };
   }
 
-  const lex = lexicalSimilarity(query, `${item.title} ${item.description} ${item.zone} ${item.category}`);
+  const lex = lexicalSimilarity(query, `${item.title} ${item.description} ${item.zone} ${item.publicSubplace || ""} ${item.category}`);
   const crossLingual = hasBanglaScript(query) !== hasBanglaScript(`${item.title} ${item.description}`);
 
   const itemEmb = parseEmbedding(item);

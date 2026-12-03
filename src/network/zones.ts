@@ -1,5 +1,6 @@
 import type { Client } from '@libsql/client';
 import { HTTPException } from 'hono/http-exception';
+import sceneAreas from '../../public/scene-areas.json';
 
 // Scene metres, deliberately illustrative rather than a surveyed station layout.
 export const metroZones = [
@@ -28,6 +29,7 @@ export const venueZonesByPlace = {
         { id: 'information-desk', name: 'Information desk', type: 'service', level: 0, x: 13, z: -5, width: 7, depth: 5 },
         { id: 'public-pickup', name: 'Public pickup area', type: 'pickup', level: 0, x: 14, z: 10, width: 8, depth: 6 },
         { id: 'outside-walkway', name: 'Outside walkway', type: 'outdoor', level: 0, x: -13, z: -10, width: 12, depth: 5 },
+        ...sceneAreas.hospital.filter(zone => !['public-entry', 'outpatient-area'].includes(zone.id)),
     ],
 } as const;
 
@@ -51,7 +53,7 @@ function mappedDiuPoint(latitude: number, longitude: number) {
 // Relative campus positions are schematic scene coordinates (not latitude/
 // longitude). Sizes describe clickable display areas, not building footprints.
 // Keep provenance beside the data instead of embedding it in the renderer.
-export const diuZones = [
+const legacyDiuZones = [
     { id: 'diu-campus-grounds', name: 'DIU Permanent Campus', type: 'campus', level: 0, x: 0, z: 0, width: 60, depth: 48, spatial_confidence: 'illustrative', geometry_confidence: 'illustrative', floor_verified: false, spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Illustrative extent only; no site boundary is established. Schematic scene units, not GPS coordinates.' },
     { id: 'ab4-knowledge-tower', name: 'Knowledge Tower / AB-4', type: 'academic-building', level: 0, x: -12, z: 0, width: 10, depth: 8, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024 aerial; OSM feature way 587826212 mapped point https://mapcarta.com/W587826212', spatial_basis: 'Western side of the central academic area; scene position is schematic and separate from the mapped source point.' },
     { id: 'ab1-inspiration', name: 'Inspiration Building / AB-1', type: 'academic-building', level: 0, x: 13, z: 0, width: 10, depth: 8, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Eastern side of the central academic area; schematic position only.' },
@@ -69,7 +71,18 @@ export const diuZones = [
     { id: 'gate-1', name: 'Gate 01', type: 'gate', level: 0, x: 18, z: 28, width: 5, depth: 4, spatial_confidence: 'aerial-interpreted', geometry_confidence: 'illustrative', spatial_source: 'DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf', spatial_basis: 'Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed.' },
 ] as const;
 
+export const diuZones = [
+    ...legacyDiuZones,
+    ...sceneAreas.diu.filter(zone => !legacyDiuZones.some(existing => existing.id === zone.id)).map(zone => ({
+        ...zone, spatial_confidence: 'illustrative', geometry_confidence: 'illustrative',
+        spatial_source: 'Supplied diuCampus.html campus orientation model.',
+        spatial_basis: 'Schematic model coordinates only; no surveyed building position or interior is asserted.',
+    })),
+];
+
 const beaconZoneAliases = new Map([
+    ...diuZones.map(zone => [zone.name.toLocaleLowerCase(), zone.id] as const),
+    ...sceneAreas.diu.flatMap(zone => zone.label ? [[zone.label.toLocaleLowerCase(), zone.id] as const] : []),
     ['ab4', 'ab4-knowledge-tower'],
     ['knowledge tower', 'ab4-knowledge-tower'],
     ['central library', 'diu-campus-grounds'],
@@ -87,8 +100,11 @@ const spatialMetadata = new Map<string, { spatial_confidence: string; geometry_c
     ...Object.values(venueZonesByPlace).flat().map(({ id }) => [id, { spatial_confidence: 'illustrative', geometry_confidence: 'illustrative', floor_verified: false, level_semantics: 'schematic-display-layer', spatial_source: 'Community orientation scene; no surveyed venue plan is asserted.', spatial_basis: 'Schematic scene coordinates only.' }] as const),
 ]);
 
-export function zoneSpatialMetadata(id: string) {
-    return spatialMetadata.get(id) ?? null;
+export function zoneSpatialMetadata(id: string, placeId?: string) {
+    const metadata = spatialMetadata.get(id);
+    const modelAreas = placeId === 'diu' ? sceneAreas.diu : placeId === 'hospital' ? sceneAreas.hospital : [];
+    const label = modelAreas.find(zone => zone.id === id)?.label;
+    return metadata ? { ...metadata, ...(label ? { model_label: label } : {}) } : null;
 }
 
 export async function initializeZones(client: Client) {

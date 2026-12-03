@@ -48,13 +48,13 @@ function queryHash(query: CanonicalSavedSearch) {
   return crypto.createHash("sha256").update(JSON.stringify({ q: query.q, type: query.type, category: query.category, zone: query.zone, sort: query.sort, timeWindowDays: query.timeWindowDays })).digest("hex");
 }
 
-export function matchesSavedSearch(item: { type: string; title: string; description: string; category: string; zone: string; occurredAt: number }, query: CanonicalSavedSearch, now = Date.now()) {
+export function matchesSavedSearch(item: { type: string; title: string; description: string; category: string; zone: string; publicSubplace?: string; occurredAt: number }, query: CanonicalSavedSearch, now = Date.now()) {
   if (query.type !== "ALL" && item.type !== query.type) return false;
   if (query.category && item.category !== query.category) return false;
   if (query.zone && item.zone !== query.zone) return false;
   if (query.timeWindowDays && item.occurredAt > 0 && item.occurredAt < now - query.timeWindowDays * 86400000) return false;
   if (!query.q) return true;
-  const haystack = `${item.title} ${item.description} ${item.category} ${item.zone}`.toLowerCase();
+  const haystack = `${item.title} ${item.description} ${item.category} ${item.zone} ${item.publicSubplace || ""}`.toLowerCase();
   return query.q.split(/\s+/).every((token) => haystack.includes(token));
 }
 
@@ -89,7 +89,7 @@ export async function addWatchlistEntry(userId: string, itemId: string) {
 }
 
 export async function evaluateWatchersForReport(reportId: string) {
-  const [item] = await db.select({ id: items.id, userId: items.userId, title: items.title, type: items.type, category: items.category, zone: items.zone, description: items.description, occurredAt: items.occurredAt, updatedAt: items.updatedAt, createdAt: items.createdAt }).from(items).where(eq(items.id, reportId));
+  const [item] = await db.select({ id: items.id, userId: items.userId, title: items.title, type: items.type, category: items.category, zone: items.zone, publicSubplace: items.publicSubplace, description: items.description, occurredAt: items.occurredAt, updatedAt: items.updatedAt, createdAt: items.createdAt }).from(items).where(eq(items.id, reportId));
   if (!item) return { notified: 0 };
   const searches = await db.select().from(savedSearches).where(eq(savedSearches.active, true));
   let notified = 0;

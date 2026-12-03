@@ -10,6 +10,8 @@ import { sendAlertEmail } from "../services/email";
 import { issuePickupCode, matchesPickupCode, openPickupCode } from "../services/pickup-code";
 import { config } from "../config";
 
+import { reporterIdentity } from "../services/report-identity";
+
 export const claimRoutes = new Hono();
 
 const createClaimSchema = z.object({
@@ -107,7 +109,7 @@ claimRoutes.get("/my-activity", async (c) => {
   const user = await getSessionUser(c);
   if (!user) return c.json({ error: "Unauthorized" }, 401);
 
-   const allItems = await db.select({ id: items.id, userId: items.userId, title: items.title, type: items.type,
+   const allItems = await db.select({ id: items.id, userId: items.userId, anonymous: items.anonymous, title: items.title, type: items.type,
      status: items.status, step: items.step, zone: items.zone, category: items.category,
     custody: items.custody, privateVerificationDetail: items.privateVerificationDetail, createdAt: items.createdAt }).from(items).orderBy(desc(items.createdAt));
   const allClaims = await db.select().from(claims).orderBy(desc(claims.createdAt));
@@ -119,6 +121,7 @@ claimRoutes.get("/my-activity", async (c) => {
   const myReports = allItems
     .filter((i) => i.userId === user.id || user.role === "staff")
     .map((i) => ({
+      ...reporterIdentity({ ...i, reporterName: userMap.get(i.userId)?.name, reporterEmail: userMap.get(i.userId)?.email, reporterStudentId: userMap.get(i.userId)?.studentId }, user.id, user.role),
       id: i.id,
       title: i.title,
       type: i.type,
@@ -144,6 +147,7 @@ claimRoutes.get("/my-activity", async (c) => {
         itemId: cl.itemId,
         lostItemId: cl.lostItemId,
         lostItemTitle: cl.lostItemId ? itemMap.get(cl.lostItemId)?.title : null,
+        ...(item ? reporterIdentity({ ...item, reporterName: poster?.name, reporterEmail: poster?.email, reporterStudentId: poster?.studentId }, user.id, user.role) : {}),
         itemTitle: item?.title || "Unknown Item",
         itemZone: item?.zone || "",
         custody: item?.custody || "FINDER",
@@ -155,7 +159,7 @@ claimRoutes.get("/my-activity", async (c) => {
         handoverAttempts: cl.handoverAttempts,
         handoverExpired: cl.status === "APPROVED" && expired,
         handoverLocked: cl.status === "APPROVED" && locked,
-        contactEmail: cl.status === "APPROVED" ? poster?.email : null,
+        contactEmail: cl.status === "APPROVED" && (!item?.anonymous || user.role === "staff") ? poster?.email : null,
         reviewerNote: cl.reviewerNote,
         createdAt: cl.createdAt,
       };
@@ -170,20 +174,22 @@ claimRoutes.get("/my-activity", async (c) => {
     .map((cl) => {
       const item = itemMap.get(cl.itemId)!;
       const claimant = userMap.get(cl.claimantId);
+      const anonymousClaimant = Boolean(cl.lostItemId && itemMap.get(cl.lostItemId)?.anonymous && user.role !== "staff");
       return {
         id: cl.id,
         itemId: cl.itemId,
         itemStatus: item.status,
         lostItemId: cl.lostItemId,
         lostItemTitle: cl.lostItemId ? itemMap.get(cl.lostItemId)?.title : null,
-        claimantId: cl.claimantId,
+        claimantAnonymous: anonymousClaimant,
+        claimantId: anonymousClaimant ? undefined : cl.claimantId,
         eligibleLostReports: cl.lostItemId ? [] : allItems.filter((report) => report.type === "LOST" && report.userId === cl.claimantId && !["RETURNED", "WITHDRAWN"].includes(report.status)).map((report) => ({ id: report.id, title: report.title })),
         itemTitle: item.title,
         itemType: item.type,
         privateVerificationDetail: item.privateVerificationDetail || "(None provided)",
-        claimantName: claimant?.name || "Student",
-        claimantEmail: claimant?.email || "",
-        claimantStudentId: claimant?.studentId || "",
+        claimantName: anonymousClaimant ? "Anonymous" : claimant?.name || "Student",
+        claimantEmail: anonymousClaimant ? "" : claimant?.email || "",
+        claimantStudentId: anonymousClaimant ? "" : claimant?.studentId || "",
         proofText: cl.proofText,
         status: cl.status,
         handoverCodeExpiresAt: cl.handoverCodeExpiresAt,

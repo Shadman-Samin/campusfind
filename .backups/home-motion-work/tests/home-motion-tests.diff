@@ -1,0 +1,184 @@
+--- tests/unified-browser.cjs
++++ tests/unified-browser.cjs
+@@ -26,6 +26,7 @@
+ const areasOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='areas';
+ const navigationOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='navigation';
+ const reportsOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='reports';
++const homeOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='home';
+ const sceneAreas = JSON.parse(fs.readFileSync(path.join(root, 'public/scene-areas.json'), 'utf8'));
+ let navigation=0;
+ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+@@ -363,6 +364,158 @@
+   metrics.accessibility.push({ name, width, theme, violations });
+   metrics.screens.push({ name, width, theme, file, overflow, height: size.height, tiled: size.height > 7000 });
+   fs.writeFileSync(metricsFile,JSON.stringify(metrics,null,2)+'\n');
++}
++async function homeMotionProbe(browser, engineName) {
++  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
++  const page = await context.newPage();
++  monitor(page);
++  let fixtureItems = null;
++  await context.route('**/*', intercepted => {
++    const request = intercepted.request(), url = new URL(request.url());
++    if (url.origin !== new URL(base).origin && !['data:', 'blob:'].includes(url.protocol)) {
++      metrics.external.push(url.href); return intercepted.abort();
++    }
++    if (fixtureItems !== null && request.method() === 'GET' && url.pathname === '/api/items') return intercepted.fulfill({ json: { items: fixtureItems } });
++    return intercepted.continue();
++  });
++  const motionState = () => page.evaluate(() => ({
++    word: document.querySelector('.home-headline__word.is-current')?.textContent,
++    href: document.querySelector('.home-activity__link')?.getAttribute('href')
++  }));
++  const clearTickerFocus = async () => { await page.locator('#home-q').focus(); await page.mouse.move(0, 0); };
++  try {
++    await route(page, 'home', 'light');
++    const { items: originalItems } = await json(context, '/api/items');
++    const { places } = await json(context, '/api/ui/places');
++    const ranked = places.slice().sort((a, b) => b.reportCount - a.reportCount).slice(0, 4);
++    for (const language of ['en', 'bn']) for (const width of [360, 768, 1280]) for (const theme of ['light', 'dark']) {
++      await page.evaluate(language => localStorage.setItem('campusfind-language', language), language);
++      await page.setViewportSize({ width, height: 900 });
++      await route(page, 'home', theme);
++      await page.locator('.home-motion-toggle').click();
++      assert.equal(await page.locator('.home-motion-toggle').getAttribute('aria-pressed'), 'true');
++      await page.evaluate(() => document.fonts.ready);
++      assert.equal(await page.locator('.home-headline').getAttribute('aria-hidden'), 'true');
++      assert.equal(await page.locator('.hero h1 .sr-only').count(), 1, 'The heading has one stable screen-reader sentence');
++      assert.equal(await page.locator('.home-headline__word').count(), 4);
++      assert.equal(await page.locator('.hero-place-links a').count(), 4);
++      assert.equal(await page.locator('.hero-map a[href="#places"]').count(), 1);
++      assert.ok((await page.locator('.hero-map .map-note').innerText()).trim().length > 0, 'The 3D Explorer note remains visible');
++      for (const place of ranked) {
++        const card = page.locator(`.hero-place-links a[href="#explorer/${encodeURIComponent(place.id)}"]`);
++        assert.equal(await card.count(), 1, 'The existing ranked place link remains');
++        const badge = card.locator('.home-found-count');
++        assert.equal(await badge.count(), place.counts?.found > 0 ? 1 : 0);
++        if (place.counts?.found > 0) assert.ok((await badge.innerText()).includes(new Intl.NumberFormat(language).format(place.counts.found)), 'Badge shows the real localized found-report count');
++      }
++      const layout = await page.evaluate(() => {
++        const h1 = document.querySelector('.hero h1'), search = document.querySelector('#home-search');
++        const words = [...document.querySelectorAll('.home-headline__word')];
++        const initial = search.getBoundingClientRect().y;
++        const states = words.map(word => {
++          for (const candidate of words) candidate.classList.toggle('is-current', candidate === word);
++          const range = document.createRange(); range.selectNodeContents(word);
++          const text = range.getBoundingClientRect(), rect = word.getBoundingClientRect();
++          return { searchY: search.getBoundingClientRect().y, fits: text.width <= rect.width + 1 && text.height <= rect.height + 1 };
++        });
++        for (const [index, word] of words.entries()) word.classList.toggle('is-current', index === 0);
++        return { initial, states, gap: document.querySelector('.home-welcome').getBoundingClientRect().top - document.querySelector('.hero-copy .toolbar').getBoundingClientRect().bottom,
++          titleHeight: h1.getBoundingClientRect().height, leadHeight: document.querySelector('.home-headline__lead').getBoundingClientRect().height,
++          lineHeight: document.querySelector('.home-headline__line').getBoundingClientRect().height };
++      });
++      assert.ok(layout.states.every(state => state.fits && Math.abs(state.searchY - layout.initial) < 1), `${language} ${width}: every headline phrase fits without moving search`);
++      assert.ok(layout.titleHeight <= layout.leadHeight + layout.lineHeight + 2, `${language} ${width}: headline stays two visual lines`);
++      assert.ok(Math.abs(layout.gap - 16) < 1, 'The Bengali welcome has 16px above it');
++      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
++      if (engineName === 'Chromium') await capture(page, `home-motion-${language}`, width, theme);
++    }
++
++    await page.evaluate(() => localStorage.setItem('campusfind-language', 'en'));
++    await page.setViewportSize({ width: 1280, height: 900 });
++    const now = Date.now(), prototype = originalItems.find(item => item.type === 'FOUND') || originalItems[0];
++    fixtureItems = [
++      { ...prototype, id: 'home-found-first', title: 'Blue water bottle', type: 'FOUND', status: 'OPEN', zone: 'Farmgate Metro Station', createdAt: now - 120000, publicImageUrl: null, privateVerificationDetail: 'HOME_PRIVATE_PROOF', locationDetail: 'HOME_PRIVATE_LOCATION' },
++      { ...prototype, id: 'home-found-second', title: 'Small umbrella', type: 'FOUND', status: 'CLAIMED', zone: 'AB4', createdAt: now - 240000, publicImageUrl: null },
++      { ...prototype, id: 'home-returned', title: 'Excluded returned report', type: 'FOUND', status: 'RETURNED', createdAt: now, publicImageUrl: null },
++      { ...prototype, id: 'home-withdrawn', title: 'Excluded withdrawn report', type: 'FOUND', status: 'WITHDRAWN', createdAt: now, publicImageUrl: null }
++    ];
++    await route(page, 'home', 'light');
++    await clearTickerFocus();
++    const first = await motionState();
++    assert.equal(first.word, 'something?');
++    assert.equal(first.href, '#detail/home-found-first');
++    assert.match(await page.locator('.home-activity').innerText(), /reported found/i);
++    assert.match(await page.locator('.home-activity').innerText(), /posted/i);
++    assert.doesNotMatch(await page.locator('.home-activity').innerText(), /HOME_PRIVATE_|Excluded returned|Excluded withdrawn/);
++    await page.waitForFunction(first => document.querySelector('.home-headline__word.is-current')?.textContent !== first, first.word, { timeout: 4500 });
++    await page.waitForFunction(first => document.querySelector('.home-activity__link')?.getAttribute('href') !== first, first.href, { timeout: 7000 });
++    assert.equal((await motionState()).href, '#detail/home-found-second');
++
++    await page.locator('.home-motion-toggle').click();
++    await page.mouse.move(0, 0);
++    const paused = await motionState();
++    await pause(6500);
++    assert.deepEqual(await motionState(), paused, 'Pause motion freezes both animations');
++    assert.match(await page.locator('.home-motion-toggle').getAttribute('aria-label'), /resume/i);
++    await page.locator('.home-motion-toggle').click();
++    await clearTickerFocus();
++    await page.waitForFunction(previous => document.querySelector('.home-headline__word.is-current')?.textContent !== previous, paused.word, { timeout: 4500 });
++    await page.locator('.home-activity__link').focus();
++    const focused = await motionState();
++    await pause(6500);
++    assert.equal((await motionState()).href, focused.href, 'Keyboard focus holds the current ticker target');
++    await clearTickerFocus();
++
++    await page.emulateMedia({ reducedMotion: 'reduce' });
++    assert.equal(await page.locator('.home-motion-toggle').isVisible(), false);
++    const reduced = await motionState();
++    assert.equal(reduced.word, 'something?');
++    assert.equal(reduced.href, first.href);
++    await pause(6500);
++    assert.deepEqual(await motionState(), reduced, 'Reduced motion keeps both pieces static');
++    await page.emulateMedia({ reducedMotion: 'no-preference' });
++    await clearTickerFocus();
++    const detached = await page.locator('.hero').elementHandle();
++    await page.locator('.primary-nav a[href="#reports"]').click();
++    await ready(page);
++    const oldMarkup = await detached.evaluate(element => element.innerHTML);
++    await pause(6500);
++    assert.equal(await detached.evaluate(element => element.innerHTML), oldMarkup, 'Navigation disposes homepage timers');
++    await detached.dispose();
++
++    fixtureItems = [];
++    await route(page, 'home', 'light');
++    assert.equal(await page.locator('.home-activity__empty').count(), 1);
++    assert.equal(await page.locator('.home-activity__link').count(), 0);
++    fixtureItems = [{ ...prototype, id: 'single-home-report', type: 'FOUND', status: 'OPEN', title: 'Long <img src=x onerror="window.HOME_XSS=true"> bottle '.repeat(6), zone: 'Farmgate Metro Station', createdAt: now - 120000, publicImageUrl: null, privateVerificationDetail: 'HOME_PRIVATE_PROOF', locationDetail: 'HOME_PRIVATE_LOCATION' }];
++    await route(page, 'home', 'light');
++    await clearTickerFocus();
++    const single = await motionState();
++    assert.equal(await page.locator('.home-activity__link img').count(), 0, 'Public titles remain escaped text');
++    assert.ok((await page.locator('.home-activity__link').innerText()).includes('<img'));
++    assert.equal(await page.evaluate(() => Boolean(window.HOME_XSS)), false);
++    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Long report titles do not widen the hero');
++    await pause(6500);
++    assert.equal((await motionState()).href, single.href, 'A single found report remains static');
++    assert.doesNotMatch(await page.locator('.home-activity').innerText(), /HOME_PRIVATE_/);
++    fixtureItems = null;
++    await route(page, 'home', 'light');
++    const detailLink = await page.locator('.home-activity__link').getAttribute('href');
++    await page.locator('.home-activity__link').click();
++    assert.equal(new URL(page.url()).hash, detailLink, 'The ticker opens the corresponding public report');
++    await route(page, 'home', 'light');
++    const placeLink = await page.locator('.hero-place-links a').first().getAttribute('href');
++    await page.locator('.hero-place-links a').first().click();
++    assert.equal(new URL(page.url()).hash, placeLink, 'Explore places retains its destination');
++    await route(page, 'home', 'light');
++    await page.locator('#home-q').fill('wallet');
++    await page.locator('#home-search button').click();
++    await page.locator('#feed-q').waitFor();
++    assert.equal(await page.locator('#feed-q').inputValue(), 'wallet', 'Home search remains functional');
++    metrics.homeMotion ||= [];
++    metrics.homeMotion.push({ browser: engineName, locales: ['en', 'bn'], widths: [360, 768, 1280], rotation: true, reducedMotion: true, pause: true, focus: true, cleanup: true, empty: true, single: true, publicOnly: true });
++    console.log(`PASS ${engineName} home: localized stable layout, public ticker/counts, motion controls, reduced motion, cleanup and navigation`);
++  } finally { await context.close(); }
+ }
+ async function gallery(browser) {
+   const context = await browser.newContext();
+@@ -1606,6 +1759,7 @@
+     const installed = name === 'Chromium' ? path.join(localBrowsers,'chromium-1254/chrome-win64/chrome.exe') : path.join(localBrowsers,'firefox-1572/firefox/firefox.exe');
+     const browser = await engine.launch({ headless: true, ...(fs.existsSync(installed)?{executablePath:installed}:{}), ...(name === 'Chromium' ? { args: ['--use-angle=swiftshader', '--enable-webgl'] } : {}) });
+     try {
++      if (homeOnly) { await homeMotionProbe(browser, name); metrics.browsers.push(name); continue; }
+       if (performanceOnly) { await performanceProbe(browser); metrics.browsers.push(name); continue; }
+       if (artifactOnly) { await artifactProbe(browser); metrics.browsers.push(name); continue; }
+       if (metroOnly) { await metroStations(browser); metrics.browsers.push(name); continue; }
+@@ -1647,5 +1801,5 @@
+   assert.deepEqual(metrics.errors, [], 'No uncaught browser errors');
+   assert.deepEqual(metrics.warnings, [], 'No browser console warnings');
+   assert.equal(metrics.accessibility.flatMap(a => a.violations).length, 0, 'Zero serious or critical axe violations');
+-  console.log(trafficOnly ? `PASS traffic: ${metrics.traffic.length} viewport checks` : navigationOnly ? `PASS navigation: ${metrics.navigation.length} place/input checks` : areasOnly ? `PASS clickable areas: ${metrics.clickableAreas.length} place/viewport checks` : bashundharaOnly ? `PASS Bashundhara: ${metrics.bashundhara.length} viewport/theme checks` : dmcOnly ? `PASS DMC: ${metrics.dmc.length} viewport/theme checks` : campusOnly ? `PASS campus: ${metrics.campus.length} viewport/theme checks` : metroOnly ? `PASS metro stations: ${metrics.metroStations.length} station/viewport checks` : performanceOnly ? `PASS performance: CLS ${metrics.feedPerformance.cls}, ${metrics.feedPerformance.feedRequests} initial report request` : artifactOnly ? `PASS artifacts: ${metrics.screens.length} theme-checked screenshots and axe scans` : `PASS unified app: ${metrics.flows.length} full flows, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`);
++  console.log(homeOnly ? `PASS home: ${metrics.homeMotion.length} browser engines, ${metrics.screens.length} screenshots and axe scans` : trafficOnly ? `PASS traffic: ${metrics.traffic.length} viewport checks` : navigationOnly ? `PASS navigation: ${metrics.navigation.length} place/input checks` : areasOnly ? `PASS clickable areas: ${metrics.clickableAreas.length} place/viewport checks` : bashundharaOnly ? `PASS Bashundhara: ${metrics.bashundhara.length} viewport/theme checks` : dmcOnly ? `PASS DMC: ${metrics.dmc.length} viewport/theme checks` : campusOnly ? `PASS campus: ${metrics.campus.length} viewport/theme checks` : metroOnly ? `PASS metro stations: ${metrics.metroStations.length} station/viewport checks` : performanceOnly ? `PASS performance: CLS ${metrics.feedPerformance.cls}, ${metrics.feedPerformance.feedRequests} initial report request` : artifactOnly ? `PASS artifacts: ${metrics.screens.length} theme-checked screenshots and axe scans` : `PASS unified app: ${metrics.flows.length} full flows, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`);
+ })().catch(error => { fs.writeFileSync(metricsFile, JSON.stringify({ ...metrics, failure: {name:error.name,operator:error.operator,location:error.stack?.split('\n').find(line=>line.includes('unified-browser.cjs:'))?.trim()} }, null, 2) + '\n'); console.error(error); process.exitCode = 1; });

@@ -1,6 +1,6 @@
 # CampusFind design system
 
-CampusFind is a campus noticeboard with the care of a helpful person. Warm paper, a forest-green action colour and a small daffodil-yellow signal keep it local and recognisable. The theme has its own dark forest surfaces, rather than inverted daytime colours.
+CampusFind is a campus noticeboard with the care of a helpful person. Claim Check pairs cool chalk-white surfaces with a forest-green action colour and a small vermilion tag accent. The theme has its own dark forest surfaces, rather than inverted daytime colours.
 
 ## Loading order and tokens
 

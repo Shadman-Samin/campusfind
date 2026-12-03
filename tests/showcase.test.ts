@@ -343,7 +343,7 @@ function runSeed(url: string, ...args: string[]) {
   });
 }
 
-test("ordinary demo seeds all eight processed photographs, even with disk upload storage", async () => {
+test("ordinary demo seeds all eight original illustrations, even with disk upload storage", async () => {
   const url = fixtureUrl(path.join(root, "ordinary photos.db"));
   const seeded = runSeed(url);
   assert.equal(seeded.status, 0, seeded.stderr);
@@ -358,6 +358,22 @@ test("ordinary demo seeds all eight processed photographs, even with disk upload
       assert.ok(imageBytes(row.public_image_url as string).equals(expected), `wrong public variant for ${row.id}`);
     }
     assert.equal(fs.existsSync(path.join(root, "uploads")), false);
+  } finally { fixture.close(); }
+});
+
+test("startup media refresh preserves custom uploads, partial pairs, current artwork and report history", async () => {
+  const url = fixtureUrl(path.join(root, "preserve demo media.db"));
+  assert.equal(runSeed(url).status, 0);
+  const fixture = createClient({ url });
+  try {
+    await fixture.execute("UPDATE items SET public_image_url='custom-public-upload',private_image_url='custom-private-upload',updated_at=1 WHERE id='CF-1041'");
+    await fixture.execute("UPDATE items SET public_image_url=NULL WHERE id='CF-1042'");
+    await fixture.execute("UPDATE items SET status='RETURNED',step=4 WHERE id='CF-1040'");
+    const before = digest((await fixture.execute("SELECT * FROM items ORDER BY id")).rows);
+    await fixture.execute("CREATE TRIGGER protect_demo_media BEFORE UPDATE ON items BEGIN SELECT RAISE(ABORT,'unexpected media replacement'); END");
+    const restarted = runSeed(url);
+    assert.equal(restarted.status, 0, restarted.stderr);
+    assert.equal(digest((await fixture.execute("SELECT * FROM items ORDER BY id")).rows), before);
   } finally { fixture.close(); }
 });
 

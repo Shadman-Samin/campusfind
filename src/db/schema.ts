@@ -16,10 +16,12 @@ export const items = sqliteTable("items", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id),
+  anonymous: integer("anonymous", { mode: "boolean" }).notNull().default(false),
   title: text("title").notNull(),
   type: text("type").notNull(), // "LOST" | "FOUND"
   category: text("category").notNull(),
   zone: text("zone").notNull(),
+  publicSubplace: text("public_subplace").notNull().default(""),
   // Legacy storage retained only for additive migration/backfill compatibility.
   locationDetail: text("location_detail").notNull().default(""),
   privateLocationDetail: text("private_location_detail").notNull().default(""),
@@ -42,7 +44,7 @@ export const items = sqliteTable("items", {
 // Match scans do not need either JPEG, the verification prompt, or a private answer.
 export const matchColumns = {
   id: items.id, userId: items.userId, type: items.type, title: items.title, description: items.description,
-  category: items.category, zone: items.zone, locationDetail: items.locationDetail, occurredAt: items.occurredAt,
+  category: items.category, zone: items.zone, publicSubplace: items.publicSubplace, locationDetail: items.locationDetail, occurredAt: items.occurredAt,
   embeddingJson: items.embeddingJson, status: items.status, step: items.step, createdAt: items.createdAt,
 };
 

@@ -1,5 +1,9 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  postedBy: "রিপোর্ট করেছেন", anonymousReporter: "নাম প্রকাশে অনিচ্ছুক", campusMember: "ক্যাম্পাসের সদস্য",
+  postedAnonymously: "নাম গোপন রেখে পোস্ট করেছেন", reporterStudentId: "শিক্ষার্থী আইডি",
+  postAnonymously: "নাম গোপন রেখে পোস্ট করুন",
+  anonymousReportHint: "অন্য ব্যবহারকারীদের কাছে আপনার পরিচয় গোপন রাখুন। ক্যাম্পাস কর্মীরা সবসময় আপনার অ্যাকাউন্টের তথ্য দেখতে পারবেন।",
   copyACampusThatCares: "যে ক্যাম্পাস আপনার পাশে থাকে।",
   copyExplorePlaces: "স্থানগুলো ঘুরে দেখুন",
   copyYourCommunitySUpdatesWillAppearHere: "আপনার কমিউনিটির আপডেট এখানে দেখা যাবে।",
@@ -12,6 +16,9 @@ export const bnForms = {
   copyCategory: "বিষয়শ্রেণি",
   copyAllCategories: "সব বিষয়শ্রেণি",
   copyPlace: "স্থান",
+  copyPublicSubplace: "এলাকা বা উপস্থান (সবার জন্য দৃশ্যমান, ঐচ্ছিক)",
+  copyPublicSubplaceExample: "যেমন: ৫ম তলা, পূর্ব পাশের বইয়ের দোকান",
+  copyPublicSubplaceHint: "সাজেস্ট করা এলাকা বেছে নিন অথবা তালিকায় নেই এমন স্থানের নাম লিখুন। এটি নির্বাচিত স্থানের অধীনে সবার জন্য দৃশ্যমান হবে। গোপন সূত্র নিচের ঘরে রাখুন।",
   copyColour: "রং",
   copySince: "শুরু থেকে",
   copySort: "সাজান",
@@ -222,7 +229,7 @@ export const bnForms = {
   illustrationNames: { card: "পরিচয়পত্র", bag: "ব্যাকপ্যাক", wallet: "মানিব্যাগ", phone: "ফোন", earbuds: "ইয়ারবাড", keys: "চাবি", watch: "ঘড়ি", bottle: "বোতল", umbrella: "ছাতা", laptop: "ল্যাপটপ", book: "বই", glasses: "চশমা", other: "অন্যান্য জিনিস" },
   illustrationWord: "চিত্র",
   componentReady: "এই উপাদানটি সাহায্য করার জন্য প্রস্তুত।",
-  copyDIUPermanentCampus: "ডিআইইউ স্থায়ী ক্যাম্পাস",
+  copyDIUPermanentCampus: "ড্যাফোডিল ইন্টারন্যাশনাল ইউনিভার্সিটি",
   copyTHEPLACEBEHINDTHEREPORT: "রিপোর্টের পেছনের স্থান",
   copyLoadingLocationProvenance: "অবস্থানের উৎসের তথ্য লোড হচ্ছে…"
 };

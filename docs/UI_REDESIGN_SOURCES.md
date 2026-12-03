@@ -7,7 +7,7 @@ Generated 3 December 2026 from the verified unified interface. These are complet
 Source SHA-256: `f5d93f2348393836ba52f9e64ad8c4d968aeab0f33be1e185801cb2f78336ce6`
 
 ```css
-/* CampusFind — warm paper in daylight, a quiet forest after dark. */
+/* CampusFind: Claim Check by day, After Hours by night. */
 @font-face{font-family:'Bricolage Grotesque';font-style:normal;font-weight:200 800;font-display:swap;src:url('/fonts/bricolage-grotesque-latin.woff2') format('woff2')}
 @font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('/fonts/instrument-sans-latin.woff2') format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 600;font-display:swap;src:url('/fonts/jetbrains-mono-latin.woff2') format('woff2')}

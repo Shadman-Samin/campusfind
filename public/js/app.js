@@ -10,12 +10,15 @@ import * as account from './account.js';
 import { installEvents } from './events.js';
 import { presenter } from './presenter.js';
 import { applyStrings, getLanguage } from './strings.js';
+import { mountHome } from './home.js';
 window.beaconIcon = icon;
-let disposeVenue;
+let disposeVenue, disposeHome;
 export async function render() {
     const generation = ++state.generation;
     disposeVenue?.();
     disposeVenue = null;
+    disposeHome?.();
+    disposeHome = null;
     let [name, id = ''] = location.hash.slice(1).split('/');
     name = ({ activity: 'recovery', architecture: 'how', 'report-form': 'report', feed: 'reports' })[name] || name || 'home';
     id = decodeURIComponent(id);
@@ -98,6 +101,7 @@ export async function render() {
             return;
         screen.innerHTML = html;
         screen.setAttribute('aria-busy', 'false');
+        if (name === 'home') disposeHome = mountHome();
         if (name === 'reports') {
             pages.resetFeed();
             if (state.pendingSearch) {

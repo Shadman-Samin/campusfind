@@ -134,10 +134,10 @@ export async function seedShowcase() {
         const id = `CF-DEMO-${pair.family}-${type === "LOST" ? "L" : "F"}`;
         const occurredAt = now - (pair.ageHours - (type === "FOUND" ? 0.5 : 0)) * HOUR;
         reports.push({
-          id, userId: type === "LOST" ? STUDENT : pair.foundOwner, type,
+          id, anonymous: false, userId: type === "LOST" ? STUDENT : pair.foundOwner, type,
           title: type === "LOST" ? pair.lostTitle : pair.foundTitle,
           description: type === "LOST" ? pair.lostDescription : pair.foundDescription,
-           category: pair.category, zone: pair.zone, locationDetail: pair.locationDetail, privateLocationDetail: pair.locationDetail,
+           category: pair.category, zone: pair.zone, publicSubplace: "", locationDetail: pair.locationDetail, privateLocationDetail: pair.locationDetail,
           privateVerificationDetail: pair.privateDetail, verifyPrompt: pair.verifyPrompt,
           custody: type === "FOUND" ? pair.custody : "FINDER", sensitive: pair.family === "ID",
           visualType: pair.visualType,
@@ -149,7 +149,7 @@ export async function seedShowcase() {
       }
     }
     for (const { photo, ageHours, ...distractor } of distractors) {
-       reports.push({ ...distractor, privateLocationDetail: distractor.locationDetail, userId: FINDER, type: "FOUND", custody: "FINDER", sensitive: false,
+       reports.push({ ...distractor, publicSubplace: "", anonymous: false, privateLocationDetail: distractor.locationDetail, userId: FINDER, type: "FOUND", custody: "FINDER", sensitive: false,
         verifyPrompt: "Describe a concealed identifying detail privately.", status: "OPEN", step: 1,
         ...await fixturePhoto(photo, false), embeddingJson: null,
         occurredAt: now - ageHours * HOUR, createdAt: now - ageHours * HOUR, updatedAt: 0 });

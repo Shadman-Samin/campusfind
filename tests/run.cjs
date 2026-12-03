@@ -16,7 +16,7 @@ const { pathToFileURL } = require('node:url');
   try {
     const result = spawnSync(process.execPath, [
       '--expose-gc', '--import', 'tsx', '--test', '--test-concurrency=2', ...flags,
-      ...(zones ? ['tests/recovery-zones.test.ts'] : network ? ['tests/network.test.ts'] : local ? ['tests/local-inference.test.ts', 'tests/matcher.test.ts'] : ['tests/domain-policy.test.ts', 'tests/media.test.ts', 'tests/migration.test.ts', 'tests/workflow.test.ts', 'tests/showcase.test.ts', 'tests/matcher.test.ts', 'tests/eval-metrics.test.ts', 'tests/rescore.test.ts', 'tests/pickup-code.test.ts', 'tests/production.test.ts', 'tests/item-edit.test.ts', 'tests/email.test.ts', 'tests/network.test.ts', 'tests/recovery-zones.test.ts', 'tests/ui-api.test.ts']),
+      ...(zones ? ['tests/recovery-zones.test.ts'] : network ? ['tests/network.test.ts'] : local ? ['tests/local-inference.test.ts', 'tests/matcher.test.ts'] : ['tests/domain-policy.test.ts', 'tests/media.test.ts', 'tests/migration.test.ts', 'tests/workflow.test.ts', 'tests/showcase.test.ts', 'tests/matcher.test.ts', 'tests/eval-metrics.test.ts', 'tests/rescore.test.ts', 'tests/pickup-code.test.ts', 'tests/production.test.ts', 'tests/item-edit.test.ts', 'tests/email.test.ts', 'tests/network.test.ts', 'tests/recovery-zones.test.ts', 'tests/ui-api.test.ts', 'tests/privacy-location.test.ts', 'tests/report-identity.test.ts']),
     ], { stdio: 'inherit', env: { ...process.env, CAMPUSFIND_TEST_TMP: root, NODE_ENV: 'test', DEMO_MODE: 'true', RENDER: '', VERCEL: '',
       DATABASE_URL: pathToFileURL(path.join(root, 'disposable.db')).href, DOTENV_CONFIG_PATH: path.join(root, 'missing-dotenv'),
       JWT_SECRET: randomBytes(32).toString('hex'), HANDOVER_KEY: randomBytes(32).toString('hex'), DATABASE_AUTH_TOKEN: '',

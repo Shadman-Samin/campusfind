@@ -14,13 +14,14 @@ import { config } from "../config";
 import { can } from "../domain/authorization";
 import { privateLocation } from "../services/location";
 import { evaluateWatchersForReport } from "../services/watchlists";
+import { reporterFields, reporterIdentity } from "../services/report-identity";
 
 export const itemRoutes = new Hono();
 
 const jpegPrefix = "data:image/jpeg;base64,";
 // Don't pull the private original or an inline JPEG for each listing into the application.
 const { privateImageUrl: _original, privateLocationDetail: _exactLocation, ...columns } = getTableColumns(items);
-const reportColumns = { ...columns, publicImageUrl: sql<string | null>`CASE WHEN ${items.publicImageUrl} LIKE 'data:image/jpeg;base64,%' THEN ${jpegPrefix} ELSE ${items.publicImageUrl} END` };
+const reportColumns = { ...columns, ...reporterFields, publicImageUrl: sql<string | null>`CASE WHEN ${items.publicImageUrl} LIKE 'data:image/jpeg;base64,%' THEN ${jpegPrefix} ELSE ${items.publicImageUrl} END` };
 const CAMPUS_UTC_OFFSET = "+06:00";
 const visualMap: Record<string, string> = {
   "ID Card": "id-card",
@@ -34,6 +35,8 @@ const textField = z.string().trim().default("");
 const publicFields = z.object({
   type: textField, title: textField, description: textField, locationDetail: textField,
   category: textField, zone: textField,
+  publicSubplace: z.string().trim().max(120).default(""),
+  anonymous: z.union([z.boolean(), z.enum(["true", "false"])]).transform(value => value === true || value === "true").default(false),
 });
 
 // Campus times are entered in Asia/Dhaka (UTC+06:00). Date-only and zone-less
@@ -66,13 +69,17 @@ async function readReport(c: Context, previous?: typeof items.$inferSelect) {
   if (occurredAt === null) throw new HTTPException(400, { message: "Enter a valid occurrence date and time." });
   const parsed = publicFields.safeParse(previous ? {
      type: previous.type, title: previous.title, description: previous.description, category: previous.category,
-     zone: previous.zone, locationDetail: previous.privateLocationDetail || previous.locationDetail, ...body,
+     anonymous: previous.anonymous, zone: previous.zone, publicSubplace: previous.publicSubplace, locationDetail: previous.privateLocationDetail || previous.locationDetail, ...body,
    } : body);
   return { body, multipart, occurredAt, fields: parsed.success ? parsed.data : null };
 }
 
-function publicLocation(item: { zone: string; locationDetail?: string }): string {
-  return [item.zone.trim(), item.locationDetail?.trim() || ""].filter(Boolean).join(" · ") || "Location not specified";
+function publicLocation(item: { zone: string; publicSubplace?: string; locationDetail?: string }): string {
+  return [item.zone.trim(), item.publicSubplace?.trim(), item.locationDetail?.trim()].filter(Boolean).join(" · ") || "Location not specified";
+}
+
+function describePublicMatch(lost: Parameters<typeof describeMatch>[0], found: Parameters<typeof describeMatch>[1], reasons: string[]) {
+  return describeMatch({ ...lost, locationDetail: "" }, { ...found, locationDetail: "" }, reasons);
 }
 
 function publicThumbnail(item: Pick<typeof items.$inferSelect, "id" | "publicImageUrl" | "updatedAt">) {
@@ -82,21 +89,21 @@ function publicThumbnail(item: Pick<typeof items.$inferSelect, "id" | "publicIma
 }
 
 type PublicItemRow = Omit<typeof items.$inferSelect, "privateImageUrl" | "locationDetail" | "privateLocationDetail">
-  & Partial<Pick<typeof items.$inferSelect, "locationDetail" | "privateLocationDetail">>;
+  & Partial<Pick<typeof items.$inferSelect, "locationDetail" | "privateLocationDetail">>
+  & { reporterName?: string | null; reporterEmail?: string | null; reporterStudentId?: string | null };
 
 export function sanitizePublicItem(item: PublicItemRow, viewerId?: string | null, viewerRole?: string) {
   const canSeePrivate = Boolean(viewerId && (viewerId === item.userId || viewerRole === "staff"));
   const exact = canSeePrivate ? (item.locationDetail || item.privateLocationDetail || "").trim() : "";
-  const visibleLocation: { zone: string; locationDetail?: string } = canSeePrivate
-    ? { zone: item.zone, locationDetail: exact }
-    : { zone: item.zone };
+  const visibleLocation = { zone: item.zone, publicSubplace: item.publicSubplace, ...(canSeePrivate ? { locationDetail: exact } : {}) };
   return {
     id: item.id,
-    userId: item.userId,
+    ...reporterIdentity(item, viewerId, viewerRole),
     title: item.title,
     type: item.type,
     category: item.category,
     zone: item.zone,
+    publicSubplace: item.publicSubplace,
     location: publicLocation(visibleLocation),
     description: item.description,
     custody: item.custody,
@@ -137,7 +144,7 @@ itemRoutes.get("/", async (c) => {
   const sort = c.req.query("sort") === "oldest" ? "oldest" : "newest";
   const user = await getSessionUser(c);
 
-  const filtered = await db.select(reportColumns).from(items).where(and(
+  const filtered = await db.select(reportColumns).from(items).leftJoin(users, eq(users.id, items.userId)).where(and(
     ne(items.status, "WITHDRAWN"),
     type === "ALL" ? undefined : eq(items.type, type),
     category === "ALL" ? undefined : eq(items.category, category),
@@ -149,7 +156,7 @@ itemRoutes.get("/", async (c) => {
     const queryEmbedding = () => embedding ??= getEmbedding(q);
     const scored = await Promise.all(
       filtered.map(async (item) => {
-        const res = await scoreSearchQuery(q, item, queryEmbedding);
+        const res = await scoreSearchQuery(q, { ...item, locationDetail: "" }, queryEmbedding);
         return { item, searchScore: res.score, searchReason: res.reason };
       })
     );
@@ -173,14 +180,15 @@ itemRoutes.get("/", async (c) => {
 
 // POST /api/items/preview-matches (Live AI Match Preview while typing)
 itemRoutes.post("/preview-matches", async (c) => {
-  if (!await getSessionUser(c)) return c.json({ error: "Sign in to preview matches." }, 401);
+  const user = await getSessionUser(c);
+  if (!user) return c.json({ error: "Sign in to preview matches." }, 401);
   const { fields, occurredAt } = await readReport(c);
   if (!fields) return c.json({ candidates: [] });
   const { type, title, description, category, zone, locationDetail } = fields;
   if ((type !== "LOST" && type !== "FOUND") || (!title && !description)) return c.json({ candidates: [] });
   const oppositeType = type === "LOST" ? "FOUND" : "LOST";
-  const candidates = await db.select({ ...matchColumns, publicImageUrl: reportColumns.publicImageUrl, updatedAt: items.updatedAt, sensitive: items.sensitive })
-    .from(items).where(and(eq(items.type, oppositeType), ne(items.status, "RETURNED"), ne(items.status, "WITHDRAWN")));
+  const candidates = await db.select({ ...matchColumns, anonymous: items.anonymous, ...reporterFields, publicImageUrl: reportColumns.publicImageUrl, updatedAt: items.updatedAt, sensitive: items.sensitive })
+    .from(items).leftJoin(users, eq(users.id, items.userId)).where(and(eq(items.type, oppositeType), ne(items.status, "RETURNED"), ne(items.status, "WITHDRAWN")));
 
   const draftEmbedding = candidates.some((i) => i.embeddingJson) ? await getEmbedding(buildItemText(fields)) : null;
   const draftItem = {
@@ -199,10 +207,12 @@ itemRoutes.post("/preview-matches", async (c) => {
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map(({ candidate, score, reasons }) => ({
+      ...reporterIdentity(candidate, user.id, user.role),
       id: candidate.id, title: candidate.title, type: candidate.type, category: candidate.category, zone: candidate.zone,
-      location: publicLocation(candidate), createdAt: candidate.createdAt, score,
+      publicSubplace: candidate.publicSubplace,
+      location: publicLocation({ zone: candidate.zone, publicSubplace: candidate.publicSubplace }), createdAt: candidate.createdAt, score,
       publicImageUrl: publicThumbnail(candidate), sensitive: candidate.sensitive,
-      ...describeMatch(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, reasons),
+      ...describePublicMatch(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, reasons),
       ...matchPresentation(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, score),
     }));
 
@@ -214,7 +224,7 @@ itemRoutes.get("/matches", async (c) => {
   const user = await getSessionUser(c);
   if (!user) return c.json({ error: "Sign in to view matches." }, 401);
   const allMatches = await db.select().from(matches).where(gte(matches.score, PUBLISHED_MATCH_SCORE)).orderBy(desc(matches.score));
-  const allItems = await db.select(reportColumns).from(items);
+  const allItems = await db.select(reportColumns).from(items).leftJoin(users, eq(users.id, items.userId));
   const itemMap = new Map(allItems.map((i) => [i.id, i]));
   const personalDismissals = await db.select().from(matchDismissals).where(eq(matchDismissals.userId, user.id));
   const dismissedIds = new Set(personalDismissals.map((dismissal) => dismissal.matchId));
@@ -229,10 +239,10 @@ itemRoutes.get("/matches", async (c) => {
       return {
         id: m.id,
         score: m.score,
-        ...describeMatch(lost, found, JSON.parse(m.reasonsJson) as string[]),
+        ...describePublicMatch(lost, found, JSON.parse(m.reasonsJson) as string[]),
         ...matchPresentation(lost, found, m.score),
-        lostReport: sanitizePublicItem(lost),
-        foundCandidate: sanitizePublicItem(found),
+        lostReport: { ...sanitizePublicItem(lost), ...reporterIdentity(lost, user.id, user.role) },
+        foundCandidate: { ...sanitizePublicItem(found), ...reporterIdentity(found, user.id, user.role) },
       };
     })
     .filter(Boolean);
@@ -334,7 +344,7 @@ itemRoutes.patch("/:id", async (c) => {
     return c.json({ error: conflict }, 409);
   }
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
-  const { title, description, category, zone, locationDetail } = fields;
+  const { title, description, category, zone, publicSubplace, locationDetail } = fields;
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
   if (multipart && body.photo instanceof File && body.photo.size > config.maxPhotoBytes) {
     return c.json({ error: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB.` }, 400);
@@ -351,8 +361,8 @@ itemRoutes.patch("/:id", async (c) => {
       const result = await db.transaction(async (tx) => {
       const now = Date.now();
       const write = await tx.update(items).set({
-        title, description, category, zone, locationDetail, privateLocationDetail: locationDetail, custody,
-        privateVerificationDetail, sensitive, occurredAt, visualType: visualMap[category] || "generic",
+        title, description, category, zone, publicSubplace, locationDetail, privateLocationDetail: locationDetail, custody,
+        privateVerificationDetail, sensitive, anonymous: fields.anonymous, occurredAt, visualType: visualMap[category] || "generic",
         embeddingJson: embedding ? JSON.stringify(embedding) : null, updatedAt: Math.max(now, item.updatedAt + 1),
         ...media,
       }).where(and(eq(items.id, id), eq(items.updatedAt, item.updatedAt)));
@@ -365,7 +375,7 @@ itemRoutes.patch("/:id", async (c) => {
       const step = matchesUpdated > 0 ? 2 : 1;
       await tx.update(items).set({ step }).where(eq(items.id, id));
       return {
-        item: { ...sanitizePublicItem({ ...afterWrite, step }, user.id, user.role), editedAt: afterWrite.updatedAt },
+        item: { ...sanitizePublicItem({ ...afterWrite, step, reporterName: user.name, reporterEmail: user.email, reporterStudentId: user.studentId }, user.id, user.role), editedAt: afterWrite.updatedAt },
         matchesUpdated,
       };
     });
@@ -382,7 +392,7 @@ itemRoutes.patch("/:id", async (c) => {
 itemRoutes.get("/:id", async (c) => {
   const id = c.req.param("id");
   const user = await getSessionUser(c);
-  const [item] = await db.select().from(items).where(eq(items.id, id));
+  const [item] = await db.select({ ...getTableColumns(items), ...reporterFields }).from(items).leftJoin(users, eq(users.id, items.userId)).where(eq(items.id, id));
   if (!item) return c.json({ error: "Item not found" }, 404);
   const [[claim]] = await Promise.all([
     db.select({ id: claims.id }).from(claims)
@@ -405,7 +415,7 @@ itemRoutes.post("/", async (c) => {
 
   const { body, multipart, occurredAt, fields } = await readReport(c);
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
-  const { title, description, category, zone, locationDetail } = fields;
+  const { title, description, category, zone, publicSubplace, locationDetail } = fields;
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
   const type = fields.type.toUpperCase() === "FOUND" ? "FOUND" : "LOST";
   const privateVerificationDetail = String(body.privateVerificationDetail || "").trim();
@@ -428,10 +438,12 @@ itemRoutes.post("/", async (c) => {
   const newItem = {
     id,
     userId: user.id,
+    anonymous: fields.anonymous,
     title,
     type,
     category,
      zone,
+     publicSubplace,
      locationDetail,
      privateLocationDetail: locationDetail,
      description: description || "No additional public details provided.",
@@ -495,7 +507,7 @@ itemRoutes.post("/", async (c) => {
 
   return c.json(
     {
-      item: sanitizePublicItem(newItem, user.id, user.role),
+      item: sanitizePublicItem({ ...newItem, reporterName: user.name, reporterEmail: user.email, reporterStudentId: user.studentId }, user.id, user.role),
       matchesCreated: result.bestMatchScore >= PUBLISHED_MATCH_SCORE,
       bestMatchScore: result.bestMatchScore,
     },

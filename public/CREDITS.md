@@ -29,7 +29,16 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 
 The local Three.js venue renderer is MIT licensed; its license is retained at `vendor/THREE-LICENSE.txt`. It loads when a visitor opens a place's 3D explorer.
 
-User photographs belong to their respective uploaders. Demonstration-photo provenance is documented in `src/db/photos/ATTRIBUTION.md`. The new category illustrations are used when no public photo is attached; an absent photo is never represented by an empty colour block.
+## Place directory images
+
+These images appear as locally bundled thumbnails in the place directory. Both are resized derivatives; the mall photo is cropped with CSS to fit its frame. No endorsement is implied.
+
+| Bundled file | Place | Source | Creator | License | Changes |
+| --- | --- | --- | --- | --- | --- |
+| `places/bashundhara.jpg` | Bashundhara City | [Panthapath](https://commons.wikimedia.org/wiki/File:Panthapath.jpg) | Ahnaf Saber | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | Resized; cropped to the directory thumbnail. |
+| `places/hospital.jpg` | Dhaka Medical College Hospital | [DMC1.jpg](https://commons.wikimedia.org/wiki/File:DMC1.jpg) | Jashem Farhan | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | Resized. |
+
+User photographs belong to their respective uploaders. Bundled demonstration images are original CampusFind object illustrations dedicated to the public domain under CC0, with no attribution required. Their generator and release record are documented in `src/db/photos/ATTRIBUTION.md`; the source record for photographs in older demo copies is preserved in `src/db/photos/LEGACY-PHOTOS.md`. Category illustrations are used when no public photo is attached; an absent photo is never represented by an empty colour block.
 
 # CampusFind demo photographs
 

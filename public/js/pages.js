@@ -1,21 +1,22 @@
 // Public home, searchable feed, report details and personal match comparisons.
 // Every report card reads the same campus records, including place views.
 // Private claim questions are requested only after the user starts a claim.
-import { state, $, api, esc, text, icon, s, englishStrings, localizeValue, btn, link, heading, empty, card, art, chip, date, timeline, gated, modal, toast } from './core.js';
-import { photoCredit } from './credits.js';
+import { state, $, api, esc, text, icon, s, englishStrings, localizeValue, btn, link, heading, empty, card, art, chip, date, reporterLabel, timeline, gated, modal, toast } from './core.js';
 import { explorerHighlights } from './places.js';
+import { homeHeadline, homeActivity } from './home.js';
 export function home() {
     return `<section class="hero">
 <div class="hero-copy">
 <p class="eyebrow">
 <span class="signal-dot"></span> ${s.copyTheCampusLooksOutForYou}</p>
-<h1>${s.copyWhereDidYou}<br>${s.copyLose} <em>${s.copySomething}</em></h1>
+${homeHeadline()}
 <p>${s.copyAFamiliarPlaceASmallDetailSomeoneWhoCares}<br>${s.copyLetSFindAWayBackToWhatS}</p>
 <form id="home-search" class="hero-search">
 <label class="sr-only" for="home-q">${s.copySearchPlacesAndPublicDetails}</label>${icon('pin')}<input id="home-q" name="q" placeholder="${s.copyStartWithAPlaceOrAnItem}" autocomplete="off">
 <button class="icon-button" aria-label="${s.copySearch}">${icon('search')}</button></form>
 <div class="toolbar">${btn(s.copyILostSomething + ' ' + icon('arrow'), 'report-lost', '', 'primary')}${btn(s.copyIFoundSomething, 'report-found')}</div>
-<p class="small muted" lang="bn">${s.homeBanglaWelcome}</p></div>
+<p class="small muted home-welcome" lang="bn">${s.homeBanglaWelcome}</p>
+${homeActivity()}</div>
 ${explorerHighlights()}</section>
 <section>
 <div class="section-head">
@@ -89,19 +90,21 @@ export async function detail(id) {
     state.detail = r;
     return heading(s.copyASmallSignal, text(r.title)) + `<div class="detail-layout">
 <figure class="detail-media">
-<div class="detail-art report-art">${art(r, true)}</div>${photoCredit(r.id) ? `<p class="photo-credit">${photoCredit(r.id)}</p>` : ""}</figure>
+<div class="detail-art report-art">${art(r, true)}</div></figure>
 <section class="card detail-facts">${chip(r)}<h2>${text(r.title)}</h2>
 <p>${text(r.description)}</p>
 <dl>
+<dt>${s.postedBy}</dt>
+<dd>${reporterLabel(r, true)}</dd>
 <dt>${s.copyPlace}</dt>
-<dd>${esc(localizeValue(r.zone || s.copyCampusCommunity))}</dd>
+<dd>${esc(localizeValue(r.zone || s.copyCampusCommunity))}${r.publicSubplace ? ' · ' + esc(r.publicSubplace) : ''}</dd>
 <dt>${s.copyWhen}</dt>
 <dd>${date(r.occurredAt || r.createdAt)}</dd>
 <dt>${s.copyCategory}</dt>
 <dd>${esc(localizeValue(r.category || s.copyOther))}</dd>
 <dt>${s.copySafeKeeping}</dt>
 <dd>${r.custody === 'DESK' ? s.copyHeldAtTheDesk : s.copyHeldByFinder}</dd></dl>
-<div class="toolbar">${r.type === 'FOUND' && r.status === 'OPEN' && r.userId !== state.user?.id ? btn(s.copyThisMightBeMine, 'claim', r.id, 'primary') : ''}${r.type === 'LOST' && r.status === 'OPEN' ? btn(s.copyAddASighting, 'sighting', r.id) : ''}${state.user ? btn(s.copyWatchThisReport, 'watch', r.id) : btn(s.copySignInForUpdates, 'auth')}${r.canEdit ? link(s.copyEditReport, 'edit/' + encodeURIComponent(id), 'ghost') : ''}${r.userId === state.user?.id && r.status === 'OPEN' ? btn(s.copyWithdrawReport, 'withdraw', r.id, 'ghost') : ''}</div>
+<div class="toolbar">${r.type === 'FOUND' && r.status === 'OPEN' && !r.isOwn ? btn(s.copyThisMightBeMine, 'claim', r.id, 'primary') : ''}${r.type === 'LOST' && r.status === 'OPEN' ? btn(s.copyAddASighting, 'sighting', r.id) : ''}${state.user ? btn(s.copyWatchThisReport, 'watch', r.id) : btn(s.copySignInForUpdates, 'auth')}${r.canEdit ? link(s.copyEditReport, 'edit/' + encodeURIComponent(id), 'ghost') : ''}${r.isOwn && r.status === 'OPEN' ? btn(s.copyWithdrawReport, 'withdraw', r.id, 'ghost') : ''}</div>
 <p class="privacy-note">${icon('shield')} ${s.copyOwnershipProofIsAlwaysSharedPrivately}</p></section></div>
 <section>
 <h2>${s.copyEveryStepBringsItCloser}</h2>${timeline(r.step)}<p class="muted">${s.statuses[r.status] || s.copyACommunityLead}</p></section><section id="report-sightings"><h2>${s.pages.sightingsTitle}</h2><p class="small muted">${s.pages.sightingsHint}</p>${sightings.map(n => `<article class="card"><p>${text(n.text)}</p><time class="small muted">${date(Number(n.createdAt))}</time></article>`).join('') || `<p class="muted">${s.pages.sightingsEmpty}</p>`}</section>`;
@@ -125,7 +128,7 @@ export async function matches() {
 <summary>${s.copyHowThisWasRanked}</summary>
 <p>${s.rankNote}</p>
 <p>${s.copySimilarity} ${Math.min(m.score, 99)}. ${s.copyRankingExplanation}</p></details>
-<div class="toolbar">${m.foundCandidate.userId !== state.user.id ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div></article>`).join('') || empty(s.copyNoLeadsJustYet, s.copyWeLlKeepYourReportsConnectedToNewPossibilities));
+<div class="toolbar">${!m.foundCandidate.isOwn ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div></article>`).join('') || empty(s.copyNoLeadsJustYet, s.copyWeLlKeepYourReportsConnectedToNewPossibilities));
 }
 export async function claim(id) {
     if (!state.user) {
@@ -133,7 +136,7 @@ export async function claim(id) {
         return;
     }
     const [question] = await Promise.all([api('/api/items/' + encodeURIComponent(id) + '/claim-question')]);
-    const lost = state.items.filter(r => r.type === 'LOST' && r.userId === state.user.id && r.status !== 'RETURNED');
+    const lost = state.items.filter(r => r.type === 'LOST' && r.isOwn && r.status !== 'RETURNED');
     modal(s.copyADetailOnlyYouWouldKnow, lost.length ? `<p class="privacy-note">${icon('shield')} ${s.privacy}</p>
 <form id="claim-form">
 <input type="hidden" name="itemId" value="${esc(id)}">
