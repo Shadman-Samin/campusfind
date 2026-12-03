@@ -51,7 +51,7 @@ export const strings = {
 
   homeMotion: {
     headline: "Where did you lose something?", lead: "Where did you", verb: "lose",
-    words: ["something?", "your ID card?", "your earbuds?", "your umbrella?"],
+    words: ["something", "your ID card", "your earbuds", "your umbrella"],
     recentActivity: "Recent activity", pause: "Pause motion", resume: "Resume motion",
     reportedFoundAt: "Reported found at {place}", posted: "Posted {time}", justPosted: "Just posted",
     empty: "No found reports yet.", foundReportSingular: "{count} found report", foundReportPlural: "{count} found reports"

@@ -1,8 +1,8 @@
 // Bengali translations for the venue explorer, design guide, and shared activity copy.
 export const bnStringsRest = {
   homeMotion: {
-    headline: "কোথায় হারিয়েছেন আপনার জিনিস?", lead: "কোথায় হারিয়েছেন", verb: "",
-    words: ["আপনার জিনিস?", "আপনার পরিচয়পত্র?", "আপনার ইয়ারবাড?", "আপনার ছাতা?"],
+    headline: "কোথায় হারিয়েছেন আপনার জিনিস?", lead: "কোথায় হারিয়েছেন", verb: "আপনার",
+    words: ["জিনিস", "পরিচয়পত্র", "ইয়ারবাড", "ছাতা"],
     recentActivity: "সাম্প্রতিক কার্যকলাপ", pause: "অ্যানিমেশন থামান", resume: "অ্যানিমেশন চালু করুন",
     reportedFoundAt: "পাওয়া জিনিসের রিপোর্ট · {place}", posted: "পোস্ট করা হয়েছে {time}", justPosted: "এইমাত্র পোস্ট করা হয়েছে",
     empty: "পাওয়া জিনিসের কোনো রিপোর্ট এখনও নেই।", foundReportSingular: "পাওয়া জিনিসের {count}টি রিপোর্ট", foundReportPlural: "পাওয়া জিনিসের {count}টি রিপোর্ট"

@@ -27,6 +27,7 @@ const areasOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='areas';
 const navigationOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='navigation';
 const reportsOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='reports';
 const matchesOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='matches';
+const homeOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='home';
 const sceneAreas = JSON.parse(fs.readFileSync(path.join(root, 'public/scene-areas.json'), 'utf8'));
 let navigation=0;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -1608,6 +1609,12 @@ async function pdf(browser) {
     const installed = name === 'Chromium' ? path.join(localBrowsers,'chromium-1254/chrome-win64/chrome.exe') : path.join(localBrowsers,'firefox-1572/firefox/firefox.exe');
     const browser = await engine.launch({ headless: true, ...(fs.existsSync(installed)?{executablePath:installed}:{}), ...(name === 'Chromium' ? { args: ['--use-angle=swiftshader', '--enable-webgl'] } : {}) });
     try {
+      if (homeOnly) {
+        const result = await require('./home-motion-browser.cjs')(browser, base, shots);
+        for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
+        metrics.browsers.push(name);
+        continue;
+      }
       if (matchesOnly) {
         const result = await require('./matches-polish-browser.cjs')(browser, base, shots, Number(process.env.CAMPUSFIND_MATCHES_PHASE ?? 12), name);
         for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
@@ -1655,5 +1662,6 @@ async function pdf(browser) {
   assert.deepEqual(metrics.errors, [], 'No uncaught browser errors');
   assert.deepEqual(metrics.warnings, [], 'No browser console warnings');
   assert.equal(metrics.accessibility.flatMap(a => a.violations).length, 0, 'Zero serious or critical axe violations');
+  if (homeOnly) { console.log(`PASS homepage: ${metrics.states.length} motion/data checks, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`); return; }
   console.log(matchesOnly ? `PASS Matches: ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans (${metrics.browsers.join(', ')})` : trafficOnly ? `PASS traffic: ${metrics.traffic.length} viewport checks` : navigationOnly ? `PASS navigation: ${metrics.navigation.length} place/input checks` : areasOnly ? `PASS clickable areas: ${metrics.clickableAreas.length} place/viewport checks` : bashundharaOnly ? `PASS Bashundhara: ${metrics.bashundhara.length} viewport/theme checks` : dmcOnly ? `PASS DMC: ${metrics.dmc.length} viewport/theme checks` : campusOnly ? `PASS campus: ${metrics.campus.length} viewport/theme checks` : metroOnly ? `PASS metro stations: ${metrics.metroStations.length} station/viewport checks` : performanceOnly ? `PASS performance: CLS ${metrics.feedPerformance.cls}, ${metrics.feedPerformance.feedRequests} initial report request` : artifactOnly ? `PASS artifacts: ${metrics.screens.length} theme-checked screenshots and axe scans` : `PASS unified app: ${metrics.flows.length} full flows, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`);
 })().catch(error => { fs.writeFileSync(metricsFile, JSON.stringify({ ...metrics, failure: {name:error.name,operator:error.operator,location:error.stack?.split('\n').find(line=>line.includes('unified-browser.cjs:'))?.trim()} }, null, 2) + '\n'); console.error(error); process.exitCode = 1; });

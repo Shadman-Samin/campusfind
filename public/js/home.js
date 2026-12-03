@@ -9,7 +9,7 @@ function recentFoundReports() {
 
 export function homeHeadline() {
     const copy = s.homeMotion;
-    return `<h1 class="home-title"><span class="sr-only">${esc(copy.headline)}</span><span class="home-headline" lang="${getLanguage()}" aria-hidden="true"><span class="home-headline__lead">${esc(copy.lead)}</span><span class="home-headline__line">${copy.verb ? `<span>${esc(copy.verb)}</span>` : ''}<span class="home-headline__words">${copy.words.map((word, i) => `<em class="home-headline__word${i === 0 ? ' is-current' : ''}">${esc(word)}</em>`).join('')}</span></span></span></h1>`;
+    return `<h1 class="home-title"><span class="sr-only">${esc(copy.headline)}</span><span class="home-headline" lang="${getLanguage()}" aria-hidden="true"><span class="home-headline__lead">${esc(copy.lead)}</span><span class="home-headline__line"><span class="home-headline__prefix">${esc(copy.verb)}</span><span class="home-headline__words">${copy.words.map((word, i) => `<span class="home-headline__choice"><em class="home-headline__word${i === 0 ? ' is-current' : ''}">${esc(word)}</em><span class="home-headline__suffix">?</span></span>`).join('')}</span></span></span></h1>`;
 }
 
 function postedTime(timestamp) {
@@ -51,49 +51,79 @@ export function mountHome() {
     const reports = recentFoundReports();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const events = new AbortController();
-    let wordIndex = 0, reportIndex = 0, paused = false, visible = true;
-    let wordTimer, activityTimer;
+    let wordIndex = 0, reportIndex = 0, paused = false, visible = true, running = false;
+    let wordTimer, activityTimer, activityAnimation;
+    let wordAnimations = [];
 
+    function stopWordAnimations() {
+        wordAnimations.forEach(animation => animation.cancel());
+        words.forEach(word => word.classList.remove('is-leaving'));
+    }
     function showWord(index, animate = false) {
-        words[wordIndex].classList.remove('is-current');
+        stopWordAnimations();
+        const previous = words[wordIndex];
+        previous.classList.remove('is-current');
         wordIndex = index;
-        words[wordIndex].classList.add('is-current');
-        if (animate) words[wordIndex].animate([{ opacity: 0, transform: 'translateY(.25em)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 200, easing: 'ease-out' });
+        const current = words[wordIndex];
+        current.classList.add('is-current');
+        if (animate) {
+            previous.classList.add('is-leaving');
+            const timing = { duration: 360, easing: 'cubic-bezier(.22,1,.36,1)' };
+            wordAnimations = [
+                previous.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-.35em)' }], timing),
+                current.animate([{ opacity: 0, transform: 'translateY(.35em)' }, { opacity: 1, transform: 'translateY(0)' }], timing)
+            ];
+            wordAnimations[0].onfinish = () => previous.classList.remove('is-leaving');
+        }
     }
     function showReport(index, animate = false) {
         if (!activityLink) return;
-        reportIndex = index;
-        activityLink.href = `#detail/${encodeURIComponent(reports[index].id)}`;
-        activityLink.innerHTML = activityContents(reports[index]);
+        const replace = () => {
+            reportIndex = index;
+            activityLink.href = `#detail/${encodeURIComponent(reports[index].id)}`;
+            activityLink.innerHTML = activityContents(reports[index]);
+        };
         if (animate) {
-            activityLink.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
-            activity.querySelector('.home-activity__dot').animate([{ opacity: .5, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600 });
-        }
+            activityAnimation = activityLink.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' });
+            activityAnimation.onfinish = () => {
+                replace();
+                activityAnimation.cancel();
+                activityAnimation = activityLink.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 200, easing: 'ease-out' });
+            };
+        } else replace();
     }
     function stop() {
         clearInterval(wordTimer);
         clearInterval(activityTimer);
-        hero.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+        stopWordAnimations();
+        activityAnimation?.cancel();
+    }
+    function updateActivityPlayback() {
+        clearInterval(activityTimer);
+        activityAnimation?.cancel();
+        if (running && reports.length > 1 && !activity.matches(':hover') && !activity.contains(document.activeElement))
+            activityTimer = setInterval(() => showReport((reportIndex + 1) % reports.length, true), 6000);
     }
     function updatePlayback() {
-        stop();
-        const running = !paused && !reduced.matches && visible && !document.hidden;
-        hero.classList.toggle('home-motion-still', !running);
+        const nextRunning = !paused && !reduced.matches && visible && !document.hidden;
         toggle.hidden = reduced.matches;
         toggle.setAttribute('aria-label', paused ? s.homeMotion.resume : s.homeMotion.pause);
         toggle.setAttribute('aria-pressed', String(paused));
         toggle.innerHTML = playbackIcon(paused);
         if (reduced.matches) {
             showWord(0);
+            activityAnimation?.cancel();
             showReport(0);
         }
+        if (running === nextRunning) return;
+        running = nextRunning;
+        stop();
         if (!running) return;
-        wordTimer = setInterval(() => showWord((wordIndex + 1) % words.length, true), 2500);
-        if (reports.length > 1 && !activity.matches(':hover') && !activity.contains(document.activeElement))
-            activityTimer = setInterval(() => showReport((reportIndex + 1) % reports.length, true), 6000);
+        wordTimer = setInterval(() => showWord((wordIndex + 1) % words.length, true), 3200);
+        updateActivityPlayback();
     }
     toggle.addEventListener('click', () => { paused = !paused; updatePlayback(); }, { signal: events.signal });
-    for (const event of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) activity.addEventListener(event, updatePlayback, { signal: events.signal });
+    for (const event of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) activity.addEventListener(event, updateActivityPlayback, { signal: events.signal });
     document.addEventListener('visibilitychange', updatePlayback, { signal: events.signal });
     reduced.addEventListener('change', updatePlayback, { signal: events.signal });
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; updatePlayback(); });
