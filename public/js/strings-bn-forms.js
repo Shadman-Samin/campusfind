@@ -1,5 +1,7 @@
 // Bangla UI copy for the report, recovery, and location flows.
 export const bnForms = {
+  matchHiddenForPrivacy: "গোপনীয়তার জন্য আড়াল করা হয়েছে",
+
   matchDemoPreview: "প্রিভিউয়ের জন্য ডেমো তথ্য",
 
   matchConnectedReports: "সংযুক্ত হারানো ও পাওয়া রিপোর্ট",

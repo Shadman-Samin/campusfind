@@ -4,6 +4,8 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  matchHiddenForPrivacy: "Hidden for privacy",
+
   matchDemoPreview: "Demo data for preview",
 
   matchConnectedReports: "Connected lost and found reports",

@@ -346,3 +346,5 @@
 @media(max-width:767px){.compare-grid>.connection-badge{position:static;transform:none;justify-self:center}}
 
 .matches-demo-banner{padding:var(--s-2) var(--s-4)}
+
+.privacy-overlay{position:absolute;bottom:var(--s-3);left:var(--s-3);right:var(--s-3);width:fit-content;max-width:calc(100% - var(--s-5));display:inline-flex;align-items:center;gap:var(--s-1);padding:var(--s-1) var(--s-2);border-radius:var(--r-sm);background:var(--surface);color:var(--text-muted);font-size:var(--text-xs);line-height:var(--line-sm)}
