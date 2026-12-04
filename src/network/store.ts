@@ -11,8 +11,15 @@ export function ensureNetwork() {
 }
 async function initialize() {
     await client.execute("PRAGMA foreign_keys=ON");
+    try {
+        const [state] = await rows(client, "SELECT version FROM network_schema_state WHERE id='ready'");
+        if (Number(state?.version) === 1) return;
+    } catch (error) {
+        if (!/no such table:\s*network_schema_state/i.test(String((error as Error).message))) throw error;
+    }
     const common = 'id TEXT PRIMARY KEY, space TEXT NOT NULL REFERENCES network_spaces(id) ON DELETE CASCADE';
     await client.batch([
+        'CREATE TABLE IF NOT EXISTS network_schema_state (id TEXT PRIMARY KEY, version INTEGER NOT NULL)',
         'CREATE TABLE IF NOT EXISTS network_spaces (id TEXT PRIMARY KEY, generation INTEGER NOT NULL DEFAULT 1, clock INTEGER NOT NULL)',
         'CREATE TABLE IF NOT EXISTS network_runs (space TEXT PRIMARY KEY REFERENCES network_spaces(id) ON DELETE CASCADE, cursor INTEGER NOT NULL)',
         `CREATE TABLE IF NOT EXISTS network_people (${common}, name TEXT NOT NULL, role TEXT NOT NULL, org TEXT NOT NULL DEFAULT '')`,
@@ -38,6 +45,7 @@ async function initialize() {
         "INSERT OR IGNORE INTO network_spaces(id,clock) VALUES('live',0)",
     ], 'write');
     await initializeZones(client);
+    await client.execute("INSERT INTO network_schema_state(id,version) VALUES('ready',1) ON CONFLICT(id) DO UPDATE SET version=excluded.version");
 }
 export type Executor = Pick<Transaction, 'execute'>;
 export type Actor = {

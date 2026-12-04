@@ -6,7 +6,7 @@ import { bodyLimit } from "hono/body-limit";
 import { config, IS_PRODUCTION } from "./config";
 import { ensureDbReady } from "./db/init";
 import { client } from "./db";
-import { getEmbeddingProvider } from "./ai/provider";
+import { getEmbeddingProviderStatus } from "./ai/provider";
 import { authRoutes } from "./routes/auth";
 import { itemRoutes } from "./routes/items";
 import { claimRoutes } from "./routes/claims";
@@ -70,7 +70,8 @@ app.get("/api/health", async (c) => {
   try {
     const ready = await Promise.race([checking, new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), IS_PRODUCTION ? 15000 : 60000); })]);
     if (!ready) return c.json({ ok: false }, 503);
-    return c.json({ ok: true, aiProvider: getEmbeddingProvider().name, mail: isMailEnabled() ? "ready" : "disabled", maxPhotoBytes: config.maxPhotoBytes, timestamp: new Date().toISOString() });
+    const ai = getEmbeddingProviderStatus();
+    return c.json({ ok: true, aiProvider: ai.provider, aiStatus: ai.status, mail: isMailEnabled() ? "ready" : "disabled", maxPhotoBytes: config.maxPhotoBytes, maxItemPhotos: config.maxItemPhotos, timestamp: new Date().toISOString() });
   } finally { clearTimeout(timer); }
 });
 
@@ -86,7 +87,8 @@ app.get("/api/uploads/public/:filename", async (c) => {
   if (filename !== path.basename(filename) || !filename.endsWith(".jpg")) return c.notFound();
   const fullPath = path.resolve("uploads/public", filename);
   if (!fs.existsSync(fullPath)) return c.notFound();
-  const { rows } = await client.execute("SELECT 1 FROM items WHERE public_image_url = ? LIMIT 1", [`/api/uploads/public/${filename}`]);
+  const url = `/api/uploads/public/${filename}`;
+  const { rows } = await client.execute("SELECT 1 FROM items WHERE public_image_url = ? UNION ALL SELECT 1 FROM item_photos WHERE public_image_url = ? LIMIT 1", [url, url]);
   if (!rows.length) return c.notFound();
   try {
     return c.body(fs.readFileSync(fullPath), 200, { "Content-Type": "image/jpeg" });

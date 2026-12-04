@@ -48,6 +48,14 @@ export const matchColumns = {
   embeddingJson: items.embeddingJson, status: items.status, step: items.step, createdAt: items.createdAt,
 };
 
+// Position zero remains in items for existing reports and their cover thumbnails.
+export const itemPhotos = sqliteTable("item_photos", {
+  itemId: text("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  publicImageUrl: text("public_image_url"),
+  privateImageUrl: text("private_image_url"),
+}, (table) => [primaryKey({ columns: [table.itemId, table.position] })]);
+
 export const matches = sqliteTable("matches", {
   id: text("id").primaryKey(),
   lostItemId: text("lost_item_id")

@@ -30,6 +30,18 @@ export function campusPlaceFor(zone: string) {
   return "diu";
 }
 
+function placeExpression(zone: string) {
+  const name = `lower(trim(CASE WHEN instr(${zone}, '·') > 0 THEN substr(${zone}, 1, instr(${zone}, '·') - 1) ELSE ${zone} END))`;
+  return `CASE
+    WHEN ${name} LIKE '%farmgate%' THEN 'metro-farmgate'
+    WHEN ${name} LIKE '%agargaon%' THEN 'metro-agargaon'
+    WHEN ${name} LIKE '%uttara%' THEN 'metro-uttara-center'
+    WHEN ${name} LIKE '%bashundhara%' OR ${name} LIKE '%panthapath%' THEN 'bashundhara'
+    WHEN ${name} LIKE '%medical%' OR ${name} LIKE '%hospital%' THEN 'hospital'
+    ELSE 'diu'
+  END`;
+}
+
 function venueZone(zone: string, placeId: string, publicSubplace = "") {
   const selectedName = zone.split("·").at(-1)!.trim().toLocaleLowerCase();
   const supported = zonesForPlace(placeId);
@@ -53,14 +65,27 @@ async function reportsAt(placeId?: string) {
 }
 
 uiRoutes.get("/places", async (c) => {
-  const reports = await reportsAt();
-  const sightings = (await client.execute("SELECT i.zone FROM ui_case_notes n JOIN items i ON i.id=n.item_id WHERE n.kind='sighting' AND i.status!='WITHDRAWN'")).rows;
+  const rows = (await client.execute(`
+    SELECT place_id, SUM(lost) AS lost, SUM(found) AS found, SUM(returned) AS returned,
+      SUM(sightings) AS sightings, SUM(report_count) AS report_count
+    FROM (
+      SELECT ${placeExpression("zone")} AS place_id,
+        SUM(CASE WHEN type = 'LOST' AND status != 'RETURNED' THEN 1 ELSE 0 END) AS lost,
+        SUM(CASE WHEN type = 'FOUND' AND status != 'RETURNED' THEN 1 ELSE 0 END) AS found,
+        SUM(CASE WHEN status = 'RETURNED' THEN 1 ELSE 0 END) AS returned,
+        0 AS sightings, COUNT(*) AS report_count
+      FROM items WHERE status != 'WITHDRAWN' GROUP BY place_id
+      UNION ALL
+      SELECT ${placeExpression("i.zone")} AS place_id, 0, 0, 0, COUNT(*), 0
+      FROM ui_case_notes n JOIN items i ON i.id = n.item_id
+      WHERE n.kind = 'sighting' AND i.status != 'WITHDRAWN' GROUP BY place_id
+    ) GROUP BY place_id
+  `)).rows;
+  const byPlace = new Map(rows.map(row => [String(row.place_id), row]));
   return c.json({ places: places.map(place => {
-    const local = reports.filter(item => campusPlaceFor(item.zone) === place.id);
-    return { ...place, has_zones: Boolean(place.scene), counts: { lost: local.filter(r => r.type === "LOST" && r.status !== "RETURNED").length,
-      found: local.filter(r => r.type === "FOUND" && r.status !== "RETURNED").length, returned: local.filter(r => r.status === "RETURNED").length,
-      sightings: sightings.filter(row => campusPlaceFor(String(row.zone)) === place.id).length },
-      reportCount: local.length, policy: "Arrange collection in a public place. Private proof and a human decision protect every return." };
+    const row = byPlace.get(place.id);
+    return { ...place, has_zones: Boolean(place.scene), counts: { lost: Number(row?.lost || 0), found: Number(row?.found || 0), returned: Number(row?.returned || 0), sightings: Number(row?.sightings || 0) },
+      reportCount: Number(row?.report_count || 0), policy: "Arrange collection in a public place. Private proof and a human decision protect every return." };
   }).sort((a, b) => b.reportCount - a.reportCount) });
 });
 

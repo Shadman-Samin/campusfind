@@ -12,8 +12,45 @@ import { ensureSchemaVersion } from "./migrations";
 let schemaPromise: Promise<void> | null = null;
 let seedPromise: Promise<void> | null = null;
 let seedRequested = false;
+const SCHEMA_READY_VERSION = "2";
+
+async function schemaIsReady(): Promise<boolean> {
+  let state;
+  try {
+    [state] = (await client.execute(`SELECT
+      (SELECT value FROM application_meta WHERE meta_key = 'schema_ready') AS ready,
+      EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'deployment_keys') AS has_deployment_keys`)).rows;
+  } catch (error) {
+    if (/no such table:\s*application_meta/i.test(String((error as Error).message))) return false;
+    throw error;
+  }
+  if (String(state?.ready ?? "") !== SCHEMA_READY_VERSION) return false;
+  const hasDeploymentKeys = Number(state.has_deployment_keys) === 1;
+  if (!IS_PRODUCTION) {
+    if (hasDeploymentKeys) throw new Error("Development refuses a production database. Select a separate local database.");
+    return true;
+  }
+  // A database created locally may already have the schema marker. Let the
+  // regular migration path pin the production key before taking the fast path.
+  if (!hasDeploymentKeys) return false;
+  const fingerprint = createHmac("sha256", Buffer.from(config.handoverKey, "hex")).update("campusfind:pickup-key:v1").digest("hex");
+  const { rows } = await client.execute({
+    sql: `SELECT
+      EXISTS(SELECT 1 FROM users WHERE id IN ('usr-student','usr-finder','usr-desk','showcase-student','showcase-finder','showcase-desk')) AS has_demo,
+      EXISTS(SELECT 1 FROM items WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%'
+        UNION ALL SELECT 1 FROM item_photos WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%') AS has_disk_media,
+      (SELECT fingerprint FROM deployment_keys WHERE purpose = 'pickup') AS fingerprint`,
+    args: [],
+  });
+  const [checks] = rows;
+  if (Number(checks.has_demo)) throw new Error("Production refuses a demo database. Select a separate production database; no fixture rows were changed.");
+  if (Number(checks.has_disk_media)) throw new Error("Production database contains disk-backed media. Migrate both image variants before cutover.");
+  if (checks.fingerprint !== fingerprint) throw new Error("HANDOVER_KEY does not match this production database.");
+  return true;
+}
 
 async function createTables() {
+  if (await schemaIsReady()) return;
   if (!IS_PRODUCTION && (await client.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'deployment_keys'")).rows.length) {
     throw new Error("Development refuses a production database. Select a separate local database.");
   }
@@ -189,11 +226,13 @@ async function createTables() {
       error TEXT,
       updated_at INTEGER NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS application_meta (
+      meta_key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )`,
   ];
 
-  for (const sql of statements) {
-    await client.execute(sql);
-  }
+  await client.batch(statements.map((sql) => ({ sql })), "write");
 
   await ensureSchemaVersion(client, [
     {
@@ -203,12 +242,24 @@ async function createTables() {
         "CREATE INDEX IF NOT EXISTS notifications_user_read_idx ON notifications(user_id, read, created_at)",
       ],
     },
+    {
+      version: 2,
+      statements: [
+        `CREATE TABLE IF NOT EXISTS item_photos (
+          item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 4),
+          public_image_url TEXT,
+          private_image_url TEXT,
+          PRIMARY KEY (item_id, position)
+        )`,
+      ],
+    },
   ]);
 
   const tx = await client.transaction("write");
   try {
     if (IS_PRODUCTION) {
-      const diskMedia = await tx.execute("SELECT 1 FROM items WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%' LIMIT 1");
+      const diskMedia = await tx.execute("SELECT 1 FROM items WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%' UNION ALL SELECT 1 FROM item_photos WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%' LIMIT 1");
       if (diskMedia.rows.length) throw new Error("Production database contains disk-backed media. Migrate both image variants before cutover.");
       // Pin the first writer's key even when no pickup has been issued yet.
       const fingerprint = createHmac("sha256", Buffer.from(config.handoverKey, "hex")).update("campusfind:pickup-key:v1").digest("hex");
@@ -316,6 +367,10 @@ async function createTables() {
     await tx.execute("CREATE TABLE IF NOT EXISTS auth_limits (bucket TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL)");
     await tx.execute("CREATE INDEX IF NOT EXISTS auth_limits_expiry ON auth_limits(expires_at)");
     if (!IS_PRODUCTION) await refreshBundledDemoPhotos(tx);
+    await tx.execute({
+      sql: "INSERT INTO application_meta (meta_key, value) VALUES ('schema_ready', ?) ON CONFLICT(meta_key) DO UPDATE SET value = excluded.value",
+      args: [SCHEMA_READY_VERSION],
+    });
     await tx.commit();
   } catch (error) {
     await tx.rollback();

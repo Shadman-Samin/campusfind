@@ -111,9 +111,36 @@ async function publish(page, type, title, options = {}) {
     await page.locator('[data-action=wizard-next]').click();
     assert.equal(await form.locator('[data-step="2"]').isVisible(), true, 'Oversized photos are rejected before publishing');
     assert.match((await page.locator('#toast,.form-error').allTextContents()).join(' '), /4\s*M(?:i?B)/i, 'Photo validation explains the actual size limit');
-    await form.locator('[name=photo]').setInputFiles({name:'backpack.jpg',mimeType:'image/jpeg',buffer:fs.readFileSync(path.join(root,'src/db/photos/backpack.jpg'))});
-    await page.locator('#photo-preview img').evaluate(image => image.decode());
-    assert.equal(await page.evaluate(() => window.__campusfindPreviewUrls?.size), 1, 'The selected public photo has one live preview URL');
+    const photo = index => ({ name: `view-${index}.jpg`, mimeType: 'image/jpeg', buffer: fs.readFileSync(path.join(root, 'src/db/photos', index % 2 ? 'wallet-front.jpg' : 'wallet-back.jpg')) });
+    if (options.multiPhoto) {
+      await form.locator('[name=photo]').setInputFiles(Array.from({ length: 6 }, (_, i) => photo(i)));
+      await page.locator('[data-action=wizard-next]').click();
+      assert.equal(await form.locator('[data-step="2"]').isVisible(), true, 'The wizard rejects a batch above five photos');
+      assert.match(await form.locator('.form-error').innerText(), /5/);
+      assert.equal(await page.locator('#photo-preview img').count(), 0);
+      await form.locator('[name=photo]').setInputFiles([0, 1].map(index => ({ name: `combined-${index}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.alloc(2 * 1024 * 1024 + 1) })));
+      await page.locator('[data-action=wizard-next]').click();
+      assert.equal(await form.locator('[data-step="2"]').isVisible(), true, 'Individually valid photos above the combined upload limit are rejected');
+      assert.match(await form.locator('.form-error').innerText(), /combined.*4\s*M(?:i?B)/i);
+      assert.equal(await page.locator('#photo-preview img').count(), 0, 'An oversized combined selection creates no previews');
+      await form.locator('[name=photo]').setInputFiles([photo(0), photo(1), photo(2)]);
+      assert.equal(await page.locator('#photo-preview img').count(), 3, 'Every selected photo has a preview');
+      await form.locator('[name=photo]').setInputFiles([photo(3), { name: 'large-second.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(4 * 1024 * 1024 + 1) }]);
+      assert.equal(await page.locator('#photo-preview img').count(), 3, 'A later oversized photo rejects its entire batch and preserves the existing selection');
+      assert.match(await form.locator('.form-error').innerText(), /4\s*M(?:i?B)/i);
+      await form.locator('[data-action=remove-photo][data-id="1"]').click();
+      assert.equal(await page.locator('#photo-preview img').count(), 2, 'An individual photo can be removed before publishing');
+      await form.locator('[name=photo]').setInputFiles([photo(3), photo(4), photo(5)]);
+      assert.equal(await page.locator('#photo-preview img').count(), 5, 'Separate selections accumulate up to the limit');
+      assert.match(await page.locator('#photo-count').innerText(), /5/);
+      await page.locator('#photo-preview img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      assert.equal(await page.evaluate(() => window.__campusfindPreviewUrls.size), 5, 'Removed and rejected photos do not leak preview URLs');
+      await capture(page, 'item-photo-upload', page.viewportSize().width, 'light');
+    } else {
+      await form.locator('[name=photo]').setInputFiles(photo(0));
+      await page.locator('#photo-preview img').evaluate(image => image.decode());
+      assert.equal(await page.evaluate(() => window.__campusfindPreviewUrls?.size), 1, 'The selected public photo has one live preview URL');
+    }
   }
   assert.equal(await form.locator('[name=sensitive]').isChecked(), true, 'Private information protection defaults on');
   await page.locator('[data-action=wizard-next]').click();
@@ -257,6 +284,77 @@ async function workflow(browser, name, width, prepared = false) {
     metrics.flows.push({ browser: name, width, prepared, report: true, match: true, claim: true, approval: true, handover: true, returned: true, profile: true, savedSearchRestored: true });
     console.log(`PASS ${name} ${width}${prepared ? ' prepared Farmgate story' : ''}: report → possible match → claim → human approval → code handover → returned → profile`);
   } finally { await Promise.all(contexts.map(context => context.close())); }
+}
+async function photoGallery(browser, name, width) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  await context.addInitScript(() => {
+    const live = new Set(), create = URL.createObjectURL.bind(URL), revoke = URL.revokeObjectURL.bind(URL);
+    window.__campusfindPreviewUrls = live;
+    URL.createObjectURL = blob => { const url = create(blob); live.add(url); return url; };
+    URL.revokeObjectURL = url => { live.delete(url); revoke(url); };
+  });
+  const page = await context.newPage();
+  monitor(page);
+  try {
+    // Each gallery owns an account so repeated flows do not exhaust a demo account's login budget.
+    await json(context, '/api/auth/register', {
+      name: 'Photo gallery reporter', email: `gallery-${name.toLowerCase()}-${width}@example.test`, password: 'photo-gallery-fixture',
+    });
+    const item = await publish(page, 'FOUND', `Photo gallery ${name} ${width}`, { multiPhoto: true });
+    assert.equal(item.publicImageUrls.length, 5, 'All five selected photos reach the server');
+    await page.locator('#report-form').waitFor({ state: 'detached' });
+    assert.equal(await page.evaluate(() => window.__campusfindPreviewUrls.size), 0, 'All preview URLs are revoked after publication');
+    await route(page, 'edit/' + item.id);
+    const form = page.locator('#report-form');
+    await form.locator('[name=title]').fill(`Photo gallery corrected ${name} ${width}`);
+    await page.locator('[data-action=wizard-next]').click();
+    await page.locator('[data-action=wizard-next]').click();
+    assert.equal(await page.locator('#photo-preview img').count(), 5, 'Editing shows every saved photo');
+    assert.equal(await form.locator('[name=photo]').evaluate(input => input.files.length), 0, 'Saved photos are preserved without reuploading');
+    await page.locator('[data-action=wizard-next]').click();
+    const saved = page.waitForResponse(response => new URL(response.url()).pathname === '/api/items/' + item.id && response.request().method() === 'PATCH');
+    await form.locator('#publish-report').click();
+    assert.equal((await saved).status(), 200);
+    const edited = (await json(context, '/api/items/' + item.id)).item;
+    assert.equal(edited.publicImageUrls.length, 5, 'A text-only edit preserves all photos');
+    await context.clearCookies();
+    for (const theme of ['light', 'dark']) {
+      await route(page, 'detail/' + item.id, theme);
+      const thumbnails = page.locator('.gallery-thumbnails button[data-action=select-photo]');
+      assert.equal(await thumbnails.count(), 5, 'A guest can browse every public photo');
+      await page.locator('#gallery-image').evaluate(image => image.decode());
+      assert.equal(await page.locator('#gallery-image').getAttribute('src'), edited.publicImageUrls[0]);
+      await thumbnails.nth(4).click();
+      assert.equal(await page.locator('#gallery-image').getAttribute('src'), edited.publicImageUrls[4]);
+      assert.equal(await thumbnails.nth(4).getAttribute('aria-pressed'), 'true');
+      assert.match(await page.locator('#gallery-count').innerText(), /5.*5/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'The gallery fits narrow screens');
+      if (name === 'Chromium') await capture(page, 'item-photo-gallery', width, theme);
+      const axe = await new AxeBuilder({ page }).include('.item-gallery').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+      metrics.accessibility.push({ name: 'item-photo-gallery', width, theme, violations: axe.violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => ({ id: v.id, impact: v.impact })) });
+      await page.locator('[data-action=open-photo]').click();
+      const viewer = page.locator('.photo-viewer');
+      await viewer.locator('img.photo-lightbox').evaluate(image => image.decode());
+      assert.equal(await viewer.locator('img.photo-lightbox').getAttribute('src'), edited.publicImageUrls[4]);
+      await viewer.locator('[data-action=select-photo]').first().click();
+      assert.equal(await viewer.locator('img.photo-lightbox').getAttribute('src'), edited.publicImageUrls[3], 'The enlarged viewer can move to the previous photo');
+      await viewer.locator('[data-action=select-photo]').last().click();
+      assert.equal(await viewer.locator('img.photo-lightbox').getAttribute('src'), edited.publicImageUrls[4], 'The enlarged viewer can move to the next photo');
+      if (name === 'Chromium') await capture(page, 'item-photo-viewer', width, theme);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#modal').evaluate(dialog => dialog.open), false, 'Escape closes the photo viewer');
+      assert.equal(await page.evaluate(() => document.activeElement?.matches('[data-action=open-photo]')), true, 'Closing the viewer restores keyboard focus');
+    }
+    const errorsBeforeNavigation = metrics.errors.length;
+    await page.evaluate(() => { location.hash = 'reports'; });
+    await page.locator('#feed-form').waitFor();
+    await ready(page);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual(metrics.errors.slice(errorsBeforeNavigation), [], 'Closing a photo viewer then navigating leaves no stale arrow-key handlers');
+    metrics.flows.push({ browser: name, width, multiplePhotos: true, uploadLimit: 5, photoRemoval: true, gallery: true, enlargedViewer: true, galleryEdit: true });
+    console.log(`PASS ${name} ${width}: five-photo upload, validation, removal, guest gallery and enlarged viewer`);
+  } finally { await context.close(); }
 }
 async function reportCustomization(browser, name, width) {
   const [authorContext, guestContext, staffContext] = await Promise.all(
@@ -1603,6 +1701,7 @@ async function pdf(browser) {
 }
 (async () => {
   for (const [name, engine] of [['Chromium', chromium], ['Firefox', firefox]]) {
+    if (reportsOnly && process.env.CAMPUSFIND_BROWSER_ENGINE && name !== process.env.CAMPUSFIND_BROWSER_ENGINE) continue;
     if ((performanceOnly || artifactOnly || metroOnly || campusOnly || dmcOnly || bashundharaOnly || trafficOnly || areasOnly || navigationOnly) && name !== 'Chromium') continue;
     if (matchesOnly && name !== 'Chromium' && process.env.CAMPUSFIND_MATCHES_BROWSERS !== 'all') continue;
     const localBrowsers = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
@@ -1632,6 +1731,8 @@ async function pdf(browser) {
       if (navigationOnly) { await navigationControls(browser); metrics.browsers.push(name); continue; }
       if (reportsOnly) {
         for (const width of [1280, 360]) {
+          if (process.env.CAMPUSFIND_BROWSER_WIDTH && width !== Number(process.env.CAMPUSFIND_BROWSER_WIDTH)) continue;
+          await photoGallery(browser, name, width);
           await reportCustomization(browser, name, width);
           await workflow(browser, name, width);
         }
@@ -1647,6 +1748,7 @@ async function pdf(browser) {
       if(name==='Chromium'&&!flowOnly){await gallery(browser);await dataStates(browser);await pdf(browser);await performanceProbe(browser);}
       if (name === 'Chromium') await workflow(browser, name, 1280, true);
       for (const width of [1280, 360]) {
+        await photoGallery(browser, name, width);
         await reportCustomization(browser, name, width);
         await workflow(browser, name, width);
       }

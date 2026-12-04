@@ -4,12 +4,12 @@ import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db } from "../db";
-import { claims, items, matchColumns, matchDismissals, matches, notifications, users } from "../db/schema";
+import { claims, itemPhotos, items, matchColumns, matchDismissals, matches, notifications, users } from "../db/schema";
 import { buildItemText, computeMatch, describeMatch, getEmbedding, PUBLISHED_MATCH_SCORE, scoreSearchQuery, selectAlertCandidate } from "../ai/matcher";
 import { getSessionUser } from "../services/auth";
-import { cleanupUploadedImage, processUploadedImage } from "../services/media";
+import { cleanupUploadedImage, processUploadedImages, uploadedPhotos } from "../services/media";
 import { sendAlertEmail } from "../services/email";
-import { assertReportEditable, disposeOldMedia, isReportEditable, prepareEditMedia, reconcileMatchesForItem, reportEditDeadline } from "../services/report-edit";
+import { assertReportEditable, disposeOldGallery, isReportEditable, prepareEditGallery, reconcileMatchesForItem, reportEditDeadline } from "../services/report-edit";
 import { config } from "../config";
 import { can } from "../domain/authorization";
 import { privateLocation } from "../services/location";
@@ -21,7 +21,8 @@ export const itemRoutes = new Hono();
 const jpegPrefix = "data:image/jpeg;base64,";
 // Don't pull the private original or an inline JPEG for each listing into the application.
 const { privateImageUrl: _original, privateLocationDetail: _exactLocation, ...columns } = getTableColumns(items);
-const reportColumns = { ...columns, ...reporterFields, publicImageUrl: sql<string | null>`CASE WHEN ${items.publicImageUrl} LIKE 'data:image/jpeg;base64,%' THEN ${jpegPrefix} ELSE ${items.publicImageUrl} END` };
+const reportColumns = { ...columns, ...reporterFields, publicImageUrl: sql<string | null>`CASE WHEN ${items.publicImageUrl} LIKE 'data:image/jpeg;base64,%' THEN '/api/items/' || ${items.id} || '/thumbnail?v=' || ${items.updatedAt} ELSE ${items.publicImageUrl} END` };
+const feedColumns = { ...reportColumns, embeddingJson: sql<string | null>`NULL` };
 const CAMPUS_UTC_OFFSET = "+06:00";
 const visualMap: Record<string, string> = {
   "ID Card": "id-card",
@@ -61,7 +62,7 @@ export function parseCampusDateTime(input: unknown): number | null {
 
 async function readReport(c: Context, previous?: typeof items.$inferSelect) {
   const multipart = c.req.header("content-type")?.includes("multipart/form-data");
-  const body = await (multipart ? c.req.parseBody() : c.req.json()).catch(() => null);
+  const body = await (multipart ? c.req.parseBody({ all: true }) : c.req.json()).catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new HTTPException(400, { message: "Invalid report form." });
   const raw = body.occurredAt === undefined ? previous?.occurredAt : body.occurredAt;
   // Non-null storage: empty category/zone and occurrence timestamp 0 mean unknown, not a match signal.
@@ -86,6 +87,18 @@ function publicThumbnail(item: Pick<typeof items.$inferSelect, "id" | "publicIma
   return item.publicImageUrl?.startsWith(jpegPrefix)
     ? `/api/items/${encodeURIComponent(item.id)}/thumbnail?v=${item.updatedAt}`
     : item.publicImageUrl;
+}
+
+function publicGallery(item: Pick<typeof items.$inferSelect, "id" | "publicImageUrl" | "updatedAt">, photos: Pick<typeof itemPhotos.$inferSelect, "position" | "publicImageUrl">[]) {
+  return [publicThumbnail(item), ...photos.map(photo => photo.publicImageUrl?.startsWith(jpegPrefix)
+    ? `/api/items/${encodeURIComponent(item.id)}/photos/${photo.position}?v=${item.updatedAt}`
+    : photo.publicImageUrl)].filter((url): url is string => Boolean(url));
+}
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+async function saveExtraPhotos(tx: Transaction, id: string, photos: { publicImageUrl: string | null; privateImageUrl: string | null }[]) {
+  await tx.delete(itemPhotos).where(eq(itemPhotos.itemId, id));
+  if (photos.length > 1) await tx.insert(itemPhotos).values(photos.slice(1).map((photo, index) => ({ itemId: id, position: index + 1, ...photo })));
 }
 
 type PublicItemRow = Omit<typeof items.$inferSelect, "privateImageUrl" | "locationDetail" | "privateLocationDetail">
@@ -144,7 +157,7 @@ itemRoutes.get("/", async (c) => {
   const sort = c.req.query("sort") === "oldest" ? "oldest" : "newest";
   const user = await getSessionUser(c);
 
-  const filtered = await db.select(reportColumns).from(items).leftJoin(users, eq(users.id, items.userId)).where(and(
+  const filtered = await db.select(q ? reportColumns : feedColumns).from(items).leftJoin(users, eq(users.id, items.userId)).where(and(
     ne(items.status, "WITHDRAWN"),
     type === "ALL" ? undefined : eq(items.type, type),
     category === "ALL" ? undefined : eq(items.category, category),
@@ -311,6 +324,15 @@ itemRoutes.get("/:id/thumbnail", async (c) => {
   return c.body(Buffer.from(row.jpeg.slice(jpegPrefix.length), "base64"), 200, { "Content-Type": "image/jpeg" });
 });
 
+itemRoutes.get("/:id/photos/:position", async (c) => {
+  const position = c.req.param("position");
+  if (!/^[1-4]$/.test(position)) return c.notFound();
+  const [row] = await db.select({ jpeg: itemPhotos.publicImageUrl }).from(itemPhotos)
+    .where(and(eq(itemPhotos.itemId, c.req.param("id")), eq(itemPhotos.position, Number(position))));
+  if (!row?.jpeg?.startsWith(jpegPrefix)) return c.notFound();
+  return c.body(Buffer.from(row.jpeg.slice(jpegPrefix.length), "base64"), 200, { "Content-Type": "image/jpeg" });
+});
+
 // Exact location is private to the report owner and campus staff.
 itemRoutes.get("/:id/private-location", async (c) => {
   const user = await getSessionUser(c);
@@ -346,15 +368,14 @@ itemRoutes.patch("/:id", async (c) => {
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
   const { title, description, category, zone, publicSubplace, locationDetail } = fields;
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
-  if (multipart && body.photo instanceof File && body.photo.size > config.maxPhotoBytes) {
-    return c.json({ error: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB.` }, 400);
-  }
+  const photos = multipart ? uploadedPhotos(body.photo) : [];
   const custody = String(body.custody ?? item.custody).toUpperCase() === "DESK" ? "DESK" : "FINDER";
   const privateVerificationDetail = String(body.privateVerificationDetail ?? item.privateVerificationDetail).trim();
   const requestedSensitive = (body.sensitive === undefined ? item.sensitive : multipart ? body.sensitive === "true" : Boolean(body.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
-  const uploaded = multipart && body.photo instanceof File && body.photo.size > 0 ? body.photo : null;
-  const sensitive = uploaded ? requestedSensitive : item.sensitive || requestedSensitive;
-  const media = await prepareEditMedia(item, uploaded, sensitive);
+  const sensitive = photos.length ? requestedSensitive : item.sensitive || requestedSensitive;
+  const extras = await db.select().from(itemPhotos).where(eq(itemPhotos.itemId, id)).orderBy(asc(itemPhotos.position));
+  const existingGallery = [item, ...extras].map(({ publicImageUrl, privateImageUrl }) => ({ publicImageUrl, privateImageUrl }));
+  const media = await prepareEditGallery(existingGallery, photos, item.sensitive, sensitive);
   let persisted = false;
   try {
     const embedding = await getEmbedding(buildItemText({ title, description, category, zone }));
@@ -364,9 +385,10 @@ itemRoutes.patch("/:id", async (c) => {
         title, description, category, zone, publicSubplace, locationDetail, privateLocationDetail: locationDetail, custody,
         privateVerificationDetail, sensitive, anonymous: fields.anonymous, occurredAt, visualType: visualMap[category] || "generic",
         embeddingJson: embedding ? JSON.stringify(embedding) : null, updatedAt: Math.max(now, item.updatedAt + 1),
-        ...media,
+        ...(media ? media[0] : {}),
       }).where(and(eq(items.id, id), eq(items.updatedAt, item.updatedAt)));
       if (write.rowsAffected !== 1) throw new HTTPException(409, { message: conflict });
+      if (media) await saveExtraPhotos(tx, id, media);
       const [afterWrite] = await tx.select().from(items).where(eq(items.id, id));
       const [freshClaim] = await tx.select({ id: claims.id }).from(claims)
         .where(or(eq(claims.itemId, id), eq(claims.lostItemId, id))).limit(1);
@@ -375,15 +397,16 @@ itemRoutes.patch("/:id", async (c) => {
       const step = matchesUpdated > 0 ? 2 : 1;
       await tx.update(items).set({ step }).where(eq(items.id, id));
       return {
-        item: { ...sanitizePublicItem({ ...afterWrite, step, reporterName: user.name, reporterEmail: user.email, reporterStudentId: user.studentId }, user.id, user.role), editedAt: afterWrite.updatedAt },
+        item: { ...sanitizePublicItem({ ...afterWrite, step, reporterName: user.name, reporterEmail: user.email, reporterStudentId: user.studentId }, user.id, user.role),
+          publicImageUrls: publicGallery(afterWrite, media ? media.slice(1).map((photo, index) => ({ ...photo, position: index + 1 })) : extras), editedAt: afterWrite.updatedAt },
         matchesUpdated,
       };
     });
     persisted = true;
-    if (media) disposeOldMedia(item, media);
+    if (media) disposeOldGallery(existingGallery, media);
     return c.json({ ok: true, ...result });
   } catch (error) {
-    if (media && !persisted) disposeOldMedia(media, item);
+    if (media && !persisted) disposeOldGallery(media, existingGallery);
     throw error;
   }
 });
@@ -394,6 +417,8 @@ itemRoutes.get("/:id", async (c) => {
   const user = await getSessionUser(c);
   const [item] = await db.select({ ...getTableColumns(items), ...reporterFields }).from(items).leftJoin(users, eq(users.id, items.userId)).where(eq(items.id, id));
   if (!item) return c.json({ error: "Item not found" }, 404);
+  const extras = await db.select({ position: itemPhotos.position, publicImageUrl: itemPhotos.publicImageUrl })
+    .from(itemPhotos).where(eq(itemPhotos.itemId, id)).orderBy(asc(itemPhotos.position));
   const [[claim]] = await Promise.all([
     db.select({ id: claims.id }).from(claims)
       .where(or(eq(claims.itemId, id), eq(claims.lostItemId, id))).limit(1),
@@ -401,6 +426,7 @@ itemRoutes.get("/:id", async (c) => {
   return c.json({
     item: {
       ...sanitizePublicItem(item, user?.id, user?.role),
+      publicImageUrls: publicGallery(item, extras),
       canEdit: isReportEditable(item, user?.id ?? null, Boolean(claim), config.reportEditWindowHours),
       editDeadline: reportEditDeadline(item.createdAt, config.reportEditWindowHours),
       editedAt: item.updatedAt || null,
@@ -422,10 +448,9 @@ itemRoutes.post("/", async (c) => {
   const verifyPrompt = String(body.verifyPrompt || "").trim();
   const custody = String(body.custody || "").toUpperCase() === "DESK" ? "DESK" : "FINDER";
   const sensitive = (multipart ? body.sensitive === "true" : Boolean(body.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
-  const photo = multipart && body.photo instanceof File && body.photo.size > 0 ? body.photo : null;
-  if (type === "FOUND" && !photo?.size) return c.json({ error: "Choose a non-empty photo of the found item before publishing." }, 400);
-  if (photo && photo.size > config.maxPhotoBytes) return c.json({ error: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB.` }, 400);
-  const processed = photo ? await processUploadedImage(Buffer.from(await photo.arrayBuffer()), sensitive) : null;
+  const photos = multipart ? uploadedPhotos(body.photo) : [];
+  if (type === "FOUND" && !photos.length) return c.json({ error: "Choose a non-empty photo of the found item before publishing." }, 400);
+  const processed = await processUploadedImages(photos, sensitive);
   let persisted = false;
   try {
 
@@ -452,8 +477,8 @@ itemRoutes.post("/", async (c) => {
       verifyPrompt || "Provide a private identifying detail that only the true owner would know.",
     custody,
     sensitive,
-    publicImageUrl: processed?.publicImageUrl ?? null,
-    privateImageUrl: processed?.privateImageUrl ?? null,
+    publicImageUrl: processed[0]?.publicImageUrl ?? null,
+    privateImageUrl: processed[0]?.privateImageUrl ?? null,
     visualType: visualMap[category] || "generic",
     embeddingJson: embedding ? JSON.stringify(embedding) : null,
     step: 1,
@@ -465,6 +490,7 @@ itemRoutes.post("/", async (c) => {
 
   const result = await db.transaction(async (tx) => {
     await tx.insert(items).values(newItem);
+    await saveExtraPhotos(tx, id, processed);
     await tx.insert(notifications).values({ id: `notif-${crypto.randomUUID()}`, userId: user.id, title: "Report published",
       message: `Your ${type.toLowerCase()} report “${title}” is now available for the community to find.`, itemId: id, read: false, createdAt: now });
     const oppositeType = type === "LOST" ? "FOUND" : "LOST";
@@ -507,14 +533,15 @@ itemRoutes.post("/", async (c) => {
 
   return c.json(
     {
-      item: sanitizePublicItem({ ...newItem, reporterName: user.name, reporterEmail: user.email, reporterStudentId: user.studentId }, user.id, user.role),
+      item: { ...sanitizePublicItem({ ...newItem, reporterName: user.name, reporterEmail: user.email, reporterStudentId: user.studentId }, user.id, user.role),
+        publicImageUrls: publicGallery(newItem, processed.slice(1).map((photo, index) => ({ ...photo, position: index + 1 }))) },
       matchesCreated: result.bestMatchScore >= PUBLISHED_MATCH_SCORE,
       bestMatchScore: result.bestMatchScore,
     },
     201
   );
   } catch (error) {
-    if (processed && !persisted) cleanupUploadedImage(processed);
+    if (!persisted) processed.forEach(cleanupUploadedImage);
     throw error;
   }
 });

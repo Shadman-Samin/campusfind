@@ -90,8 +90,7 @@ export async function detail(id) {
     const [{ item: r }, { sightings }] = await Promise.all([api('/api/items/' + encodeURIComponent(id)), api('/api/ui/items/' + encodeURIComponent(id) + '/sightings')]);
     state.detail = r;
     return heading(s.copyASmallSignal, text(r.title)) + `<div class="detail-layout">
-<figure class="detail-media">
-<div class="detail-art report-art">${art(r, true)}</div></figure>
+${itemGallery(r)}
 <section class="card detail-facts">${chip(r)}<h2>${text(r.title)}</h2>
 <p>${text(r.description)}</p>
 <dl>
@@ -109,6 +108,44 @@ export async function detail(id) {
 <p class="privacy-note">${icon('shield')} ${s.copyOwnershipProofIsAlwaysSharedPrivately}</p></section></div>
 <section>
 <h2>${s.copyEveryStepBringsItCloser}</h2>${timeline(r.step)}<p class="muted">${s.statuses[r.status] || s.copyACommunityLead}</p></section><section id="report-sightings"><h2>${s.pages.sightingsTitle}</h2><p class="small muted">${s.pages.sightingsHint}</p>${sightings.map(n => `<article class="card"><p>${text(n.text)}</p><time class="small muted">${date(Number(n.createdAt))}</time></article>`).join('') || `<p class="muted">${s.pages.sightingsEmpty}</p>`}</section>`;
+}
+function itemPhotos(item) {
+    return item.publicImageUrls?.length ? item.publicImageUrls : item.publicImageUrl ? [item.publicImageUrl] : [];
+}
+function photoPosition(index, count) {
+    return s.itemPhotoCount.replace('{index}', index + 1).replace('{count}', count);
+}
+function itemGallery(item) {
+    const photos = itemPhotos(item);
+    if (!photos.length) return `<figure class="detail-media"><div class="detail-art report-art">${art(item, true)}</div></figure>`;
+    return `<figure class="detail-media item-gallery" data-index="0" aria-label="${s.itemPhotos}">
+<button type="button" class="detail-art report-art gallery-open" data-action="open-photo" aria-label="${s.enlargePhoto}"><img id="gallery-image" src="${esc(photos[0])}" alt="${esc(item.title)} — ${photoPosition(0, photos.length)}" width="800" height="600"></button>
+<figcaption><p id="gallery-count" class="small muted" aria-live="polite">${photoPosition(0, photos.length)}</p>${photos.length > 1 ? `<div class="gallery-thumbnails" role="group" aria-label="${s.itemPhotos}">${photos.map((url, index) => `<button type="button" class="gallery-thumbnail" data-action="select-photo" data-id="${index}" aria-label="${s.viewPhoto} ${index + 1}" aria-pressed="${index === 0}"><img src="${esc(url)}" alt="" width="96" height="72" loading="lazy"></button>`).join('')}</div>` : ''}<p class="small muted">${s.enlargePhotoHint}</p></figcaption></figure>`;
+}
+export function selectPhoto(value) {
+    const gallery = document.querySelector('.item-gallery');
+    if (!gallery) return;
+    const photos = itemPhotos(state.detail), index = ((Number(value) % photos.length) + photos.length) % photos.length;
+    if (!Number.isInteger(index)) return;
+    gallery.dataset.index = index;
+    $('gallery-image').src = photos[index];
+    $('gallery-image').alt = `${state.detail.title} — ${photoPosition(index, photos.length)}`;
+    $('gallery-count').textContent = photoPosition(index, photos.length);
+    gallery.querySelectorAll('.gallery-thumbnail').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.id) === index)));
+    const viewer = document.querySelector('.photo-viewer');
+    if (viewer) {
+        viewer.querySelector('img').src = photos[index];
+        viewer.querySelector('img').alt = $('gallery-image').alt;
+        viewer.querySelector('[role=status]').textContent = photoPosition(index, photos.length);
+        viewer.querySelector('[data-direction=previous]').dataset.id = index - 1;
+        viewer.querySelector('[data-direction=next]').dataset.id = index + 1;
+    }
+}
+export function openPhoto() {
+    const gallery = document.querySelector('.item-gallery');
+    if (!gallery) return;
+    const photos = itemPhotos(state.detail), index = Number(gallery.dataset.index);
+    modal(text(state.detail.title), `<div class="photo-viewer"><img class="photo-lightbox" src="${esc(photos[index])}" alt="${esc($('gallery-image').alt)}" width="800" height="600"><div class="toolbar"><button type="button" class="button secondary" data-action="select-photo" data-direction="previous" data-id="${index - 1}"${photos.length === 1 ? ' hidden' : ''}>${s.previousPhoto}</button><span role="status">${photoPosition(index, photos.length)}</span><button type="button" class="button secondary" data-action="select-photo" data-direction="next" data-id="${index + 1}"${photos.length === 1 ? ' hidden' : ''}>${s.nextPhoto}</button></div></div>`);
 }
 const isStrongMatch = m => Boolean(m.distinctive && m.band === englishStrings.strong);
 function matchSignals(m) {

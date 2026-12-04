@@ -4,6 +4,22 @@ import { bnStringsPart1 } from './bn-strings-part1.js';
 import { bnForms } from './strings-bn-forms.js';
 import { bnStringsRest } from './strings-bn-rest.js';
 export const strings = {
+  uploadPhotosIntro: "Add up to 5 photos. Found items need at least one photo so the owner can recognise them.",
+  choosePhotos: "Choose photos",
+  uploadPhotosHint: "Choose several at once or add more. The first photo is the cover.",
+  replacePhotosHint: "Your saved photos are shown below. Choosing new photos replaces the whole set when you save.",
+  photoSelectionCount: "{count} / {max} photos",
+  tooManyPhotos: "You can upload up to 5 photos per item. Remove a photo before adding more.",
+  photosTooLarge: "Choose photos with a combined size of 4 MB or smaller.",
+  invalidPhotoFormat: "Choose non-empty JPG, PNG or WebP images.",
+  coverPhoto: "Cover photo",
+  itemPhotos: "Item photos",
+  itemPhotoCount: "Photo {index} of {count}",
+  viewPhoto: "View photo",
+  enlargePhoto: "Enlarge photo",
+  enlargePhotoHint: "Select the photo to enlarge it.",
+  previousPhoto: "Previous photo",
+  nextPhoto: "Next photo",
   matchLastChecked: "Last checked {time}",
   matchJustNow: "just now",
 
@@ -335,7 +351,7 @@ export const strings = {
   "publicSightingHelp": "Sightings are public. Share only a broad place and what you saw. Keep contact details and identifying proof private.",
   "publishSighting": "Share public sighting", "communitySightings": "Community sightings",
   "noSightingsYet": "No sightings shared yet.", "sightingShared": "Your public sighting was shared. Thank you for helping.",
-  "photoFormats": "JPG, PNG or WebP · up to 4 MB", "active": "Active",
+  "photoFormats": "JPG, PNG or WebP · up to 5 photos, 4 MB total", "active": "Active",
   "claims": "Claims", "sightings": "Sightings",
   "sighting": "Sighting", "last24Hours": "Last 24 hours",
   "last7Days": "Last 7 days", "last30Days": "Last 30 days",

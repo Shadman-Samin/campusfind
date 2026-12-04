@@ -16,12 +16,14 @@ test("real local ONNX inference and Sharp sanitization coexist in one process", 
   try {
     // Load ONNX first, reproducing the native-library ordering on real server startup.
     const { getEmbedding } = await import("../src/ai/matcher");
+    const { getEmbeddingProviderStatus } = await import("../src/ai/provider");
     const vector = await getEmbedding("Dummy black leather wallet near AB4 classroom door");
     assert.ok(Array.isArray(vector), "Local inference must generate a vector, not silently fall back");
     assert.equal(vector.length, 384);
     assert.ok(vector.every(Number.isFinite));
     assert.ok(vector.some((value) => value !== 0));
     assert.ok(Math.abs(vector.reduce((sum, value) => sum + value * value, 0) - 1) < 0.001);
+    assert.deepEqual(getEmbeddingProviderStatus(), { provider: "local-onnx", status: "ready" });
 
     const sharp = (await import("sharp")).default;
     const image = await sharp({ create: { width: 100, height: 80, channels: 3, background: "#71513e" } }).png().toBuffer();

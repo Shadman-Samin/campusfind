@@ -60,7 +60,8 @@ export const config = {
   geminiApiKey: process.env.GEMINI_API_KEY || "",
   openaiApiKey: process.env.OPENAI_API_KEY || "",
   storageMode,
-  maxPhotoBytes: (IS_VERCEL ? 4 : 5) * 1024 * 1024,
+  maxPhotoBytes: 4 * 1024 * 1024,
+  maxItemPhotos: 5,
   reportEditWindowHours,
   allowedEmailDomain: (process.env.ALLOWED_EMAIL_DOMAIN || "").trim().toLowerCase(),
   smtp: {

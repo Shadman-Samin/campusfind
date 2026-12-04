@@ -76,7 +76,8 @@ var init_config = __esm({
       geminiApiKey: process.env.GEMINI_API_KEY || "",
       openaiApiKey: process.env.OPENAI_API_KEY || "",
       storageMode,
-      maxPhotoBytes: (IS_VERCEL ? 4 : 5) * 1024 * 1024,
+      maxPhotoBytes: 4 * 1024 * 1024,
+      maxItemPhotos: 5,
       reportEditWindowHours,
       allowedEmailDomain: (process.env.ALLOWED_EMAIL_DOMAIN || "").trim().toLowerCase(),
       smtp: {
@@ -144,7 +145,7 @@ var init_pickup_code = __esm({
 // src/app.ts
 init_config();
 import fs3 from "node:fs";
-import path4 from "node:path";
+import path5 from "node:path";
 import { Hono as Hono9 } from "hono";
 import { HTTPException as HTTPException8 } from "hono/http-exception";
 import { bodyLimit } from "hono/body-limit";
@@ -170,6 +171,7 @@ __export(schema_exports, {
   custodyEvents: () => custodyEvents,
   custodyRecords: () => custodyRecords,
   imageIndexes: () => imageIndexes,
+  itemPhotos: () => itemPhotos,
   items: () => items,
   matchColumns: () => matchColumns,
   matchDismissals: () => matchDismissals,
@@ -198,11 +200,13 @@ var items = sqliteTable("items", {
   id: text("id").primaryKey(),
   // e.g., CF-1042
   userId: text("user_id").notNull().references(() => users.id),
+  anonymous: integer("anonymous", { mode: "boolean" }).notNull().default(false),
   title: text("title").notNull(),
   type: text("type").notNull(),
   // "LOST" | "FOUND"
   category: text("category").notNull(),
   zone: text("zone").notNull(),
+  publicSubplace: text("public_subplace").notNull().default(""),
   // Legacy storage retained only for additive migration/backfill compatibility.
   locationDetail: text("location_detail").notNull().default(""),
   privateLocationDetail: text("private_location_detail").notNull().default(""),
@@ -232,6 +236,7 @@ var matchColumns = {
   description: items.description,
   category: items.category,
   zone: items.zone,
+  publicSubplace: items.publicSubplace,
   locationDetail: items.locationDetail,
   occurredAt: items.occurredAt,
   embeddingJson: items.embeddingJson,
@@ -239,6 +244,12 @@ var matchColumns = {
   step: items.step,
   createdAt: items.createdAt
 };
+var itemPhotos = sqliteTable("item_photos", {
+  itemId: text("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  publicImageUrl: text("public_image_url"),
+  privateImageUrl: text("private_image_url")
+}, (table) => [primaryKey({ columns: [table.itemId, table.position] })]);
 var matches = sqliteTable("matches", {
   id: text("id").primaryKey(),
   lostItemId: text("lost_item_id").notNull().references(() => items.id),
@@ -674,8 +685,11 @@ function tokenizeNormalized(text3, concepts = extractConcepts(text3)) {
 
 // src/ai/provider.ts
 init_config();
+import os from "node:os";
+import path3 from "node:path";
 var GeminiEmbeddingProvider = class {
   name = "gemini";
+  status = "configured";
   apiKey;
   constructor(apiKey) {
     this.apiKey = apiKey;
@@ -701,6 +715,7 @@ var GeminiEmbeddingProvider = class {
 };
 var OpenAIEmbeddingProvider = class {
   name = "openai";
+  status = "configured";
   apiKey;
   constructor(apiKey) {
     this.apiKey = apiKey;
@@ -730,19 +745,28 @@ var LocalTransformersProvider = class {
   name = "local-onnx";
   extractorPromise = null;
   failed = false;
+  loaded = false;
+  get status() {
+    if (this.failed) return "unavailable";
+    if (this.loaded) return "ready";
+    return this.extractorPromise ? "loading" : "idle";
+  }
   async getExtractor() {
     if (this.failed) return null;
     if (!this.extractorPromise) {
       this.extractorPromise = (async () => {
         try {
-          const { pipeline } = await import("@huggingface/transformers");
-          return await pipeline(
+          const { env, pipeline } = await import("@huggingface/transformers");
+          if (IS_VERCEL) env.cacheDir = path3.join(os.tmpdir(), "campusfind-model-cache");
+          const extractor = await pipeline(
             "feature-extraction",
             "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
             { dtype: "q8" }
           );
-        } catch (err) {
-          console.warn("[AI] Local Transformers.js unavailable, falling back to cross-lingual lexical scorer.");
+          this.loaded = true;
+          return extractor;
+        } catch {
+          console.warn("[AI] Local inference unavailable; matching is using the lexical fallback.");
           this.failed = true;
           return null;
         }
@@ -760,12 +784,15 @@ var LocalTransformersProvider = class {
       });
       return Array.from(output.data);
     } catch {
+      this.failed = true;
+      console.warn("[AI] Local inference failed; matching is using the lexical fallback.");
       return null;
     }
   }
 };
 var LexicalOnlyProvider = class {
   name = "lexical-crosslingual";
+  status = "fallback";
   async embedText() {
     return null;
   }
@@ -794,6 +821,10 @@ function getEmbeddingProvider() {
     }
   }
   return cachedProvider;
+}
+function getEmbeddingProviderStatus() {
+  const provider = getEmbeddingProvider();
+  return { provider: provider.name, status: provider.status };
 }
 
 // src/ai/matcher.ts
@@ -1181,11 +1212,11 @@ function computeMatch(a, b) {
 }
 async function scoreSearchQuery(query, item, queryEmbedding) {
   const qLower = query.trim().toLowerCase();
-  const haystack = `${item.title} ${item.description} ${item.zone} ${item.locationDetail || ""} ${item.category}`.toLowerCase();
+  const haystack = `${item.title} ${item.description} ${item.zone} ${item.publicSubplace || ""} ${item.locationDetail || ""} ${item.category}`.toLowerCase();
   if (haystack.includes(qLower)) {
     return { score: 1, reason: null };
   }
-  const lex = lexicalSimilarity(query, `${item.title} ${item.description} ${item.zone} ${item.category}`);
+  const lex = lexicalSimilarity(query, `${item.title} ${item.description} ${item.zone} ${item.publicSubplace || ""} ${item.category}`);
   const crossLingual = hasBanglaScript(query) !== hasBanglaScript(`${item.title} ${item.description}`);
   const itemEmb = parseEmbedding(item);
   if (itemEmb) {
@@ -1219,11 +1250,35 @@ import { readFile } from "node:fs/promises";
 // src/services/media.ts
 init_config();
 import fs2 from "node:fs";
-import path3 from "node:path";
+import path4 from "node:path";
 import crypto from "node:crypto";
 import { HTTPException } from "hono/http-exception";
-var PUBLIC_UPLOAD_DIR = path3.resolve("uploads/public");
-var PRIVATE_UPLOAD_DIR = path3.resolve("uploads/private");
+function uploadedPhotos(value) {
+  const selected = Array.isArray(value) ? value : value === void 0 ? [] : [value];
+  const photos = selected.filter((value2) => value2 !== "" && !(value2 instanceof File && value2.size === 0 && !value2.name));
+  if (photos.length > config.maxItemPhotos) throw new HTTPException(400, { message: `Choose at most ${config.maxItemPhotos} photos per item.` });
+  let totalBytes = 0;
+  for (const photo of photos) {
+    if (!(photo instanceof File) || !photo.size) throw new HTTPException(400, { message: "Choose a non-empty photo of the item." });
+    if (photo.size > config.maxPhotoBytes) throw new HTTPException(400, { message: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB each.` });
+    if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type)) throw new HTTPException(400, { message: "Use JPEG, PNG or WebP photos." });
+    totalBytes += photo.size;
+  }
+  if (totalBytes > config.maxPhotoBytes) throw new HTTPException(400, { message: `Photos must total at most ${config.maxPhotoBytes / 1048576} MiB.` });
+  return photos;
+}
+async function processUploadedImages(photos, sensitive) {
+  const processed = [];
+  try {
+    for (const photo of photos) processed.push(await processUploadedImage(Buffer.from(await photo.arrayBuffer()), sensitive));
+    return processed;
+  } catch (error) {
+    processed.forEach(cleanupUploadedImage);
+    throw error;
+  }
+}
+var PUBLIC_UPLOAD_DIR = path4.resolve("uploads/public");
+var PRIVATE_UPLOAD_DIR = path4.resolve("uploads/private");
 function ensureUploadDirs() {
   if (!fs2.existsSync(PUBLIC_UPLOAD_DIR)) fs2.mkdirSync(PUBLIC_UPLOAD_DIR, { recursive: true });
   if (!fs2.existsSync(PRIVATE_UPLOAD_DIR)) fs2.mkdirSync(PRIVATE_UPLOAD_DIR, { recursive: true });
@@ -1261,8 +1316,8 @@ async function processUploadedImage(buffer, sensitive, storage = config.storageM
     privateImageUrl: `/api/uploads/private/${privateFilename}`
   };
   try {
-    fs2.writeFileSync(path3.join(PUBLIC_UPLOAD_DIR, publicFilename), publicOut);
-    fs2.writeFileSync(path3.join(PRIVATE_UPLOAD_DIR, privateFilename), originalOut);
+    fs2.writeFileSync(path4.join(PUBLIC_UPLOAD_DIR, publicFilename), publicOut);
+    fs2.writeFileSync(path4.join(PRIVATE_UPLOAD_DIR, privateFilename), originalOut);
   } catch (error) {
     cleanupUploadedImage(media);
     throw error;
@@ -1278,7 +1333,7 @@ function cleanupUploadedImage(media) {
     const match = pattern.exec(url);
     if (!match || match[0] !== url) continue;
     try {
-      fs2.unlinkSync(path3.join(directory, match[1]));
+      fs2.unlinkSync(path4.join(directory, match[1]));
     } catch {
     }
   }
@@ -1291,7 +1346,7 @@ async function readPrivateImage(url) {
   const match = /^\/api\/uploads\/private\/([0-9a-f-]+_orig\.jpg)$/.exec(url);
   if (!match || match[0] !== url) return null;
   try {
-    return fs2.readFileSync(path3.join(PRIVATE_UPLOAD_DIR, match[1]));
+    return fs2.readFileSync(path4.join(PRIVATE_UPLOAD_DIR, match[1]));
   } catch {
     return null;
   }
@@ -1301,6 +1356,48 @@ async function readPrivateImage(url) {
 async function fixturePhoto(name, sensitive) {
   const bytes = await readFile(new URL(`./photos/${name}.jpg`, import.meta.url));
   return processUploadedImage(bytes, sensitive, "db");
+}
+
+// src/db/demo-media.ts
+import { createHash as createHash2 } from "node:crypto";
+var legacyPhotos = [
+  { name: "blank-badge", ids: ["CF-1042", "CF-DEMO-ID-L", "CF-DEMO-ID-F"], sensitive: true, digest: "2a03e0290d8a0106e8ec26fefac67dcad3ffac55c97ad3b60bd8c0b75fb1caf7" },
+  { name: "airpods-case", ids: ["CF-1041", "CF-1043"], sensitive: false, digest: "f0d98a7828d271e72abb548dabdacb77b6569d8cba5b6c7ef7c9cff83056caa5" },
+  { name: "wallet-front", ids: ["CF-1040", "CF-DEMO-WALLET-F"], sensitive: false, digest: "50b2cd5eea7c6eb7d47871277ff0be7a7a9a57e8c075a7e90518cd082e5670e3" },
+  { name: "wallet-back", ids: ["CF-1044", "CF-DEMO-WALLET-L"], sensitive: false, digest: "9cb62dbbeebfbf75935b75fff35d8934ac9bd3f3bbb2e5a398470e34f7ca8025" },
+  { name: "casio-f91w", ids: ["CF-1039"], sensitive: false, digest: "96061cc61948ebb2b7a806b31c6d0d3548cbe1bece0124a9e88de06bd47896a3" },
+  { name: "bike-key", ids: ["CF-1038"], sensitive: false, digest: "8ff7ad3de5ca0a0d87cf97c340b9e4187be31e1f9a344f7199567d4b84c3f498" },
+  { name: "anker-powercore", ids: ["CF-1037"], sensitive: false, digest: "47267f9d0d8a563a8bc09643d2e66e93720e5d17d515ab85108ed29aef507d29" },
+  { name: "keys-on-stone", ids: ["CF-DEMO-KEYS-L"], sensitive: false, digest: "ed70bae98505f32dd87366fad4116b277b3fb26099877a9d5b8f2445f52a0447" },
+  { name: "keys-on-ring", ids: ["CF-DEMO-KEYS-F"], sensitive: false, digest: "2ba002d784db5de0a7ef72413f01ad2c124be572716a2167bbdc162bc54a779f" },
+  { name: "earbuds-and-case", ids: ["CF-DEMO-EARBUDS-L"], sensitive: false, digest: "53830b18e207ca6c77e316d25c1d200b10bafd1c57e78b0988dd1af3a2b5420f" },
+  { name: "earbuds-case", ids: ["CF-DEMO-EARBUDS-F"], sensitive: false, digest: "3568d591fcbfdf3990a18a715d994e2595b8df5b2390ba78e047e3d38f5c72c5" },
+  { name: "backpack", ids: ["CF-DEMO-BACKPACK-L", "CF-DEMO-BACKPACK-F"], sensitive: false, digest: "e01faa986657b569801015c0a41f67197d0bb7da91a6c30b4aa36a5630ccbd93" },
+  { name: "travel-wallet", ids: ["CF-DEMO-NYLON-WALLET"], sensitive: false, digest: "442d2e86cacafccc9ba7fcdd59b1b9d52b64448f7f963b4c6e2f1ae1df38f7c9" },
+  { name: "light-powerbank", ids: ["CF-DEMO-POWERBANK"], sensitive: false, digest: "55d2f4b27d69d9623a59cb7cc5d1da0adf1df5dda0d4559e07bee433c0f796a2" },
+  { name: "house-key", ids: ["CF-DEMO-HOUSE-KEY"], sensitive: false, digest: "ffc62589f9a0c95993456d35716a7600a07ca65186871a8989b7a07e7538d689" }
+];
+async function refreshBundledDemoPhotos(q) {
+  const ids = legacyPhotos.flatMap((photo) => photo.ids);
+  const { rows: rows2 } = await q.execute({
+    sql: "SELECT id,user_id,sensitive,public_image_url,private_image_url FROM items WHERE id IN (" + ids.map(() => "?").join(",") + ")",
+    args: ids
+  });
+  let updated = 0;
+  for (const row of rows2) {
+    if (!["usr-student", "usr-finder", "usr-desk", "showcase-student", "showcase-finder", "showcase-desk"].includes(String(row.user_id))) continue;
+    const legacy = legacyPhotos.find((photo) => photo.ids.includes(String(row.id)));
+    if (!legacy || Boolean(row.sensitive) !== legacy.sensitive || !row.public_image_url || !row.private_image_url) continue;
+    const digest2 = createHash2("sha256").update(String(row.public_image_url) + "\n" + String(row.private_image_url)).digest("hex");
+    if (digest2 !== legacy.digest) continue;
+    const media = await fixturePhoto(legacy.name, legacy.sensitive);
+    const result = await q.execute({
+      sql: "UPDATE items SET public_image_url=?,private_image_url=? WHERE id=? AND public_image_url=? AND private_image_url=?",
+      args: [media.publicImageUrl, media.privateImageUrl, row.id, row.public_image_url, row.private_image_url]
+    });
+    updated += result.rowsAffected;
+  }
+  return updated;
 }
 
 // src/db/migrations.ts
@@ -1317,11 +1414,13 @@ async function ensureSchemaVersion(client2, migrations) {
     if (applied.has(migration.version)) continue;
     const tx = await client2.transaction("write");
     try {
-      for (const statement of migration.statements) await tx.execute(statement);
-      await tx.execute({
-        sql: "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
-        args: [migration.version, Date.now()]
-      });
+      await tx.batch([
+        ...migration.statements.map((sql5) => ({ sql: sql5 })),
+        {
+          sql: "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+          args: [migration.version, Date.now()]
+        }
+      ]);
       await tx.commit();
     } catch (error) {
       await tx.rollback();
@@ -1334,7 +1433,41 @@ async function ensureSchemaVersion(client2, migrations) {
 var schemaPromise = null;
 var seedPromise = null;
 var seedRequested = false;
+var SCHEMA_READY_VERSION = "2";
+async function schemaIsReady() {
+  let state;
+  try {
+    [state] = (await client.execute(`SELECT
+      (SELECT value FROM application_meta WHERE meta_key = 'schema_ready') AS ready,
+      EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'deployment_keys') AS has_deployment_keys`)).rows;
+  } catch (error) {
+    if (/no such table:\s*application_meta/i.test(String(error.message))) return false;
+    throw error;
+  }
+  if (String(state?.ready ?? "") !== SCHEMA_READY_VERSION) return false;
+  const hasDeploymentKeys = Number(state.has_deployment_keys) === 1;
+  if (!IS_PRODUCTION) {
+    if (hasDeploymentKeys) throw new Error("Development refuses a production database. Select a separate local database.");
+    return true;
+  }
+  if (!hasDeploymentKeys) return false;
+  const fingerprint = createHmac("sha256", Buffer.from(config.handoverKey, "hex")).update("campusfind:pickup-key:v1").digest("hex");
+  const { rows: rows2 } = await client.execute({
+    sql: `SELECT
+      EXISTS(SELECT 1 FROM users WHERE id IN ('usr-student','usr-finder','usr-desk','showcase-student','showcase-finder','showcase-desk')) AS has_demo,
+      EXISTS(SELECT 1 FROM items WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%'
+        UNION ALL SELECT 1 FROM item_photos WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%') AS has_disk_media,
+      (SELECT fingerprint FROM deployment_keys WHERE purpose = 'pickup') AS fingerprint`,
+    args: []
+  });
+  const [checks] = rows2;
+  if (Number(checks.has_demo)) throw new Error("Production refuses a demo database. Select a separate production database; no fixture rows were changed.");
+  if (Number(checks.has_disk_media)) throw new Error("Production database contains disk-backed media. Migrate both image variants before cutover.");
+  if (checks.fingerprint !== fingerprint) throw new Error("HANDOVER_KEY does not match this production database.");
+  return true;
+}
 async function createTables() {
+  if (await schemaIsReady()) return;
   if (!IS_PRODUCTION && (await client.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'deployment_keys'")).rows.length) {
     throw new Error("Development refuses a production database. Select a separate local database.");
   }
@@ -1509,11 +1642,13 @@ async function createTables() {
       vector_json TEXT,
       error TEXT,
       updated_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS application_meta (
+      meta_key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
     )`
   ];
-  for (const sql5 of statements) {
-    await client.execute(sql5);
-  }
+  await client.batch(statements.map((sql5) => ({ sql: sql5 })), "write");
   await ensureSchemaVersion(client, [
     {
       version: 1,
@@ -1521,12 +1656,24 @@ async function createTables() {
         "CREATE INDEX IF NOT EXISTS items_created_at_idx ON items(created_at)",
         "CREATE INDEX IF NOT EXISTS notifications_user_read_idx ON notifications(user_id, read, created_at)"
       ]
+    },
+    {
+      version: 2,
+      statements: [
+        `CREATE TABLE IF NOT EXISTS item_photos (
+          item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+          position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 4),
+          public_image_url TEXT,
+          private_image_url TEXT,
+          PRIMARY KEY (item_id, position)
+        )`
+      ]
     }
   ]);
   const tx = await client.transaction("write");
   try {
     if (IS_PRODUCTION) {
-      const diskMedia = await tx.execute("SELECT 1 FROM items WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%' LIMIT 1");
+      const diskMedia = await tx.execute("SELECT 1 FROM items WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%' UNION ALL SELECT 1 FROM item_photos WHERE public_image_url LIKE '/api/uploads/%' OR private_image_url LIKE '/api/uploads/%' LIMIT 1");
       if (diskMedia.rows.length) throw new Error("Production database contains disk-backed media. Migrate both image variants before cutover.");
       const fingerprint = createHmac("sha256", Buffer.from(config.handoverKey, "hex")).update("campusfind:pickup-key:v1").digest("hex");
       await tx.execute("CREATE TABLE IF NOT EXISTS deployment_keys (purpose TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)");
@@ -1545,6 +1692,12 @@ async function createTables() {
       if (!columns2.has(name)) await tx.execute(`ALTER TABLE claims ADD COLUMN ${name} ${definition}`);
     }
     const itemColumns = new Set((await tx.execute("PRAGMA table_info(items)")).rows.map((row) => String(row.name)));
+    if (!itemColumns.has("public_subplace")) {
+      await tx.execute("ALTER TABLE items ADD COLUMN public_subplace TEXT NOT NULL DEFAULT ''");
+    }
+    if (!itemColumns.has("anonymous")) {
+      await tx.execute("ALTER TABLE items ADD COLUMN anonymous INTEGER NOT NULL DEFAULT 0");
+    }
     if (!itemColumns.has("updated_at")) {
       await tx.execute("ALTER TABLE items ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0");
     }
@@ -1621,6 +1774,11 @@ async function createTables() {
     )`);
     await tx.execute("CREATE TABLE IF NOT EXISTS auth_limits (bucket TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL)");
     await tx.execute("CREATE INDEX IF NOT EXISTS auth_limits_expiry ON auth_limits(expires_at)");
+    if (!IS_PRODUCTION) await refreshBundledDemoPhotos(tx);
+    await tx.execute({
+      sql: "INSERT INTO application_meta (meta_key, value) VALUES ('schema_ready', ?) ON CONFLICT(meta_key) DO UPDATE SET value = excluded.value",
+      args: [SCHEMA_READY_VERSION]
+    });
     await tx.commit();
   } catch (error) {
     await tx.rollback();
@@ -2257,6 +2415,25 @@ function disposeOldMedia(old, next) {
     privateImageUrl: old.privateImageUrl !== next.privateImageUrl ? old.privateImageUrl : null
   });
 }
+async function prepareEditGallery(existing, uploaded, wasSensitive, sensitive) {
+  if (uploaded.length) return processUploadedImages(uploaded, sensitive);
+  if (!sensitive) return null;
+  const next = [];
+  try {
+    for (const photo of existing) next.push(await prepareEditMedia({ ...photo, sensitive: wasSensitive }, null, sensitive) || photo);
+    return next;
+  } catch (error) {
+    disposeOldGallery(next, existing);
+    throw error;
+  }
+}
+function disposeOldGallery(old, next) {
+  const retained = new Set(next.flatMap((photo) => [photo.publicImageUrl, photo.privateImageUrl]));
+  for (const photo of old) cleanupUploadedImage({
+    publicImageUrl: retained.has(photo.publicImageUrl) ? null : photo.publicImageUrl,
+    privateImageUrl: retained.has(photo.privateImageUrl) ? null : photo.privateImageUrl
+  });
+}
 
 // src/routes/items.ts
 init_config();
@@ -2391,7 +2568,7 @@ function matchesSavedSearch(item, query, now = Date.now()) {
   if (query.zone && item.zone !== query.zone) return false;
   if (query.timeWindowDays && item.occurredAt > 0 && item.occurredAt < now - query.timeWindowDays * 864e5) return false;
   if (!query.q) return true;
-  const haystack = `${item.title} ${item.description} ${item.category} ${item.zone}`.toLowerCase();
+  const haystack = `${item.title} ${item.description} ${item.category} ${item.zone} ${item.publicSubplace || ""}`.toLowerCase();
   return query.q.split(/\s+/).every((token) => haystack.includes(token));
 }
 async function createSavedSearch(userId, input) {
@@ -2423,7 +2600,7 @@ async function addWatchlistEntry(userId, itemId) {
   return { entry: inserted[0] ?? (await db.select().from(watchlists).where(and4(eq7(watchlists.userId, userId), eq7(watchlists.itemId, itemId))))[0] };
 }
 async function evaluateWatchersForReport(reportId) {
-  const [item] = await db.select({ id: items.id, userId: items.userId, title: items.title, type: items.type, category: items.category, zone: items.zone, description: items.description, occurredAt: items.occurredAt, updatedAt: items.updatedAt, createdAt: items.createdAt }).from(items).where(eq7(items.id, reportId));
+  const [item] = await db.select({ id: items.id, userId: items.userId, title: items.title, type: items.type, category: items.category, zone: items.zone, publicSubplace: items.publicSubplace, description: items.description, occurredAt: items.occurredAt, updatedAt: items.updatedAt, createdAt: items.createdAt }).from(items).where(eq7(items.id, reportId));
   if (!item) return { notified: 0 };
   const searches = await db.select().from(savedSearches).where(eq7(savedSearches.active, true));
   let notified = 0;
@@ -2462,11 +2639,32 @@ async function evaluateWatchersForReport(reportId) {
   return { notified };
 }
 
+// src/services/report-identity.ts
+var reporterFields = {
+  reporterName: users.name,
+  reporterEmail: users.email,
+  reporterStudentId: users.studentId
+};
+function reporterIdentity(item, viewerId, viewerRole) {
+  const staff = Boolean(viewerId && viewerRole === "staff");
+  const isOwn = Boolean(viewerId && viewerId === item.userId);
+  return {
+    anonymous: Boolean(item.anonymous),
+    isOwn,
+    userId: !item.anonymous || isOwn || staff ? item.userId : void 0,
+    reporter: item.anonymous && !staff ? null : {
+      name: item.reporterName || "Campus member",
+      ...staff ? { id: item.userId, email: item.reporterEmail || "", studentId: item.reporterStudentId || "" } : {}
+    }
+  };
+}
+
 // src/routes/items.ts
 var itemRoutes = new Hono2();
 var jpegPrefix = "data:image/jpeg;base64,";
 var { privateImageUrl: _original, privateLocationDetail: _exactLocation, ...columns } = getTableColumns(items);
-var reportColumns = { ...columns, publicImageUrl: sql3`CASE WHEN ${items.publicImageUrl} LIKE 'data:image/jpeg;base64,%' THEN ${jpegPrefix} ELSE ${items.publicImageUrl} END` };
+var reportColumns = { ...columns, ...reporterFields, publicImageUrl: sql3`CASE WHEN ${items.publicImageUrl} LIKE 'data:image/jpeg;base64,%' THEN '/api/items/' || ${items.id} || '/thumbnail?v=' || ${items.updatedAt} ELSE ${items.publicImageUrl} END` };
+var feedColumns = { ...reportColumns, embeddingJson: sql3`NULL` };
 var CAMPUS_UTC_OFFSET = "+06:00";
 var visualMap = {
   "ID Card": "id-card",
@@ -2483,7 +2681,9 @@ var publicFields = z2.object({
   description: textField,
   locationDetail: textField,
   category: textField,
-  zone: textField
+  zone: textField,
+  publicSubplace: z2.string().trim().max(120).default(""),
+  anonymous: z2.union([z2.boolean(), z2.enum(["true", "false"])]).transform((value) => value === true || value === "true").default(false)
 });
 function parseCampusDateTime(input) {
   if (typeof input === "number") return Number.isInteger(input) && Number.isFinite(new Date(input).getTime()) ? input : null;
@@ -2499,7 +2699,7 @@ function parseCampusDateTime(input) {
 }
 async function readReport(c, previous) {
   const multipart = c.req.header("content-type")?.includes("multipart/form-data");
-  const body2 = await (multipart ? c.req.parseBody() : c.req.json()).catch(() => null);
+  const body2 = await (multipart ? c.req.parseBody({ all: true }) : c.req.json()).catch(() => null);
   if (!body2 || typeof body2 !== "object" || Array.isArray(body2)) throw new HTTPException3(400, { message: "Invalid report form." });
   const raw = body2.occurredAt === void 0 ? previous?.occurredAt : body2.occurredAt;
   const occurredAt = raw === void 0 || typeof raw === "string" && !raw.trim() ? 0 : parseCampusDateTime(raw);
@@ -2509,29 +2709,42 @@ async function readReport(c, previous) {
     title: previous.title,
     description: previous.description,
     category: previous.category,
+    anonymous: previous.anonymous,
     zone: previous.zone,
+    publicSubplace: previous.publicSubplace,
     locationDetail: previous.privateLocationDetail || previous.locationDetail,
     ...body2
   } : body2);
   return { body: body2, multipart, occurredAt, fields: parsed.success ? parsed.data : null };
 }
 function publicLocation(item) {
-  return [item.zone.trim(), item.locationDetail?.trim() || ""].filter(Boolean).join(" \xB7 ") || "Location not specified";
+  return [item.zone.trim(), item.publicSubplace?.trim(), item.locationDetail?.trim()].filter(Boolean).join(" \xB7 ") || "Location not specified";
+}
+function describePublicMatch(lost, found, reasons) {
+  return describeMatch({ ...lost, locationDetail: "" }, { ...found, locationDetail: "" }, reasons);
 }
 function publicThumbnail(item) {
   return item.publicImageUrl?.startsWith(jpegPrefix) ? `/api/items/${encodeURIComponent(item.id)}/thumbnail?v=${item.updatedAt}` : item.publicImageUrl;
 }
+function publicGallery(item, photos) {
+  return [publicThumbnail(item), ...photos.map((photo) => photo.publicImageUrl?.startsWith(jpegPrefix) ? `/api/items/${encodeURIComponent(item.id)}/photos/${photo.position}?v=${item.updatedAt}` : photo.publicImageUrl)].filter((url) => Boolean(url));
+}
+async function saveExtraPhotos(tx, id, photos) {
+  await tx.delete(itemPhotos).where(eq8(itemPhotos.itemId, id));
+  if (photos.length > 1) await tx.insert(itemPhotos).values(photos.slice(1).map((photo, index) => ({ itemId: id, position: index + 1, ...photo })));
+}
 function sanitizePublicItem(item, viewerId, viewerRole) {
   const canSeePrivate = Boolean(viewerId && (viewerId === item.userId || viewerRole === "staff"));
   const exact = canSeePrivate ? (item.locationDetail || item.privateLocationDetail || "").trim() : "";
-  const visibleLocation = canSeePrivate ? { zone: item.zone, locationDetail: exact } : { zone: item.zone };
+  const visibleLocation = { zone: item.zone, publicSubplace: item.publicSubplace, ...canSeePrivate ? { locationDetail: exact } : {} };
   return {
     id: item.id,
-    userId: item.userId,
+    ...reporterIdentity(item, viewerId, viewerRole),
     title: item.title,
     type: item.type,
     category: item.category,
     zone: item.zone,
+    publicSubplace: item.publicSubplace,
     location: publicLocation(visibleLocation),
     description: item.description,
     custody: item.custody,
@@ -2567,7 +2780,7 @@ itemRoutes.get("/", async (c) => {
   const zone = c.req.query("zone") || "ALL";
   const sort = c.req.query("sort") === "oldest" ? "oldest" : "newest";
   const user2 = await getSessionUser(c);
-  const filtered = await db.select(reportColumns).from(items).where(and5(
+  const filtered = await db.select(q ? reportColumns : feedColumns).from(items).leftJoin(users, eq8(users.id, items.userId)).where(and5(
     ne(items.status, "WITHDRAWN"),
     type === "ALL" ? void 0 : eq8(items.type, type),
     category === "ALL" ? void 0 : eq8(items.category, category),
@@ -2578,7 +2791,7 @@ itemRoutes.get("/", async (c) => {
     const queryEmbedding = () => embedding ??= getEmbedding(q);
     const scored = await Promise.all(
       filtered.map(async (item) => {
-        const res = await scoreSearchQuery(q, item, queryEmbedding);
+        const res = await scoreSearchQuery(q, { ...item, locationDetail: "" }, queryEmbedding);
         return { item, searchScore: res.score, searchReason: res.reason };
       })
     );
@@ -2595,13 +2808,14 @@ itemRoutes.get("/", async (c) => {
   });
 });
 itemRoutes.post("/preview-matches", async (c) => {
-  if (!await getSessionUser(c)) return c.json({ error: "Sign in to preview matches." }, 401);
+  const user2 = await getSessionUser(c);
+  if (!user2) return c.json({ error: "Sign in to preview matches." }, 401);
   const { fields, occurredAt } = await readReport(c);
   if (!fields) return c.json({ candidates: [] });
   const { type, title, description, category, zone, locationDetail } = fields;
   if (type !== "LOST" && type !== "FOUND" || !title && !description) return c.json({ candidates: [] });
   const oppositeType = type === "LOST" ? "FOUND" : "LOST";
-  const candidates = await db.select({ ...matchColumns, publicImageUrl: reportColumns.publicImageUrl, updatedAt: items.updatedAt, sensitive: items.sensitive }).from(items).where(and5(eq8(items.type, oppositeType), ne(items.status, "RETURNED"), ne(items.status, "WITHDRAWN")));
+  const candidates = await db.select({ ...matchColumns, anonymous: items.anonymous, ...reporterFields, publicImageUrl: reportColumns.publicImageUrl, updatedAt: items.updatedAt, sensitive: items.sensitive }).from(items).leftJoin(users, eq8(users.id, items.userId)).where(and5(eq8(items.type, oppositeType), ne(items.status, "RETURNED"), ne(items.status, "WITHDRAWN")));
   const draftEmbedding = candidates.some((i) => i.embeddingJson) ? await getEmbedding(buildItemText(fields)) : null;
   const draftItem = {
     title,
@@ -2613,17 +2827,19 @@ itemRoutes.post("/preview-matches", async (c) => {
     embedding: draftEmbedding
   };
   const ranked = candidates.map((candidate) => ({ candidate, ...computeMatch(draftItem, candidate) })).filter((x) => x.score >= 42).sort((a, b) => b.score - a.score).slice(0, 3).map(({ candidate, score, reasons }) => ({
+    ...reporterIdentity(candidate, user2.id, user2.role),
     id: candidate.id,
     title: candidate.title,
     type: candidate.type,
     category: candidate.category,
     zone: candidate.zone,
-    location: publicLocation(candidate),
+    publicSubplace: candidate.publicSubplace,
+    location: publicLocation({ zone: candidate.zone, publicSubplace: candidate.publicSubplace }),
     createdAt: candidate.createdAt,
     score,
     publicImageUrl: publicThumbnail(candidate),
     sensitive: candidate.sensitive,
-    ...describeMatch(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, reasons),
+    ...describePublicMatch(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, reasons),
     ...matchPresentation(type === "LOST" ? draftItem : candidate, type === "FOUND" ? draftItem : candidate, score)
   }));
   return c.json({ candidates: ranked });
@@ -2632,7 +2848,7 @@ itemRoutes.get("/matches", async (c) => {
   const user2 = await getSessionUser(c);
   if (!user2) return c.json({ error: "Sign in to view matches." }, 401);
   const allMatches = await db.select().from(matches).where(gte(matches.score, PUBLISHED_MATCH_SCORE)).orderBy(desc3(matches.score));
-  const allItems = await db.select(reportColumns).from(items);
+  const allItems = await db.select(reportColumns).from(items).leftJoin(users, eq8(users.id, items.userId));
   const itemMap = new Map(allItems.map((i) => [i.id, i]));
   const personalDismissals = await db.select().from(matchDismissals).where(eq8(matchDismissals.userId, user2.id));
   const dismissedIds = new Set(personalDismissals.map((dismissal) => dismissal.matchId));
@@ -2644,10 +2860,10 @@ itemRoutes.get("/matches", async (c) => {
     return {
       id: m.id,
       score: m.score,
-      ...describeMatch(lost, found, JSON.parse(m.reasonsJson)),
+      ...describePublicMatch(lost, found, JSON.parse(m.reasonsJson)),
       ...matchPresentation(lost, found, m.score),
-      lostReport: sanitizePublicItem(lost),
-      foundCandidate: sanitizePublicItem(found)
+      lostReport: { ...sanitizePublicItem(lost), ...reporterIdentity(lost, user2.id, user2.role) },
+      foundCandidate: { ...sanitizePublicItem(found), ...reporterIdentity(found, user2.id, user2.role) }
     };
   }).filter(Boolean);
   return c.json({ matches: hydrated });
@@ -2704,6 +2920,13 @@ itemRoutes.get("/:id/thumbnail", async (c) => {
   if (!row?.jpeg?.startsWith(jpegPrefix)) return c.notFound();
   return c.body(Buffer.from(row.jpeg.slice(jpegPrefix.length), "base64"), 200, { "Content-Type": "image/jpeg" });
 });
+itemRoutes.get("/:id/photos/:position", async (c) => {
+  const position = c.req.param("position");
+  if (!/^[1-4]$/.test(position)) return c.notFound();
+  const [row] = await db.select({ jpeg: itemPhotos.publicImageUrl }).from(itemPhotos).where(and5(eq8(itemPhotos.itemId, c.req.param("id")), eq8(itemPhotos.position, Number(position))));
+  if (!row?.jpeg?.startsWith(jpegPrefix)) return c.notFound();
+  return c.body(Buffer.from(row.jpeg.slice(jpegPrefix.length), "base64"), 200, { "Content-Type": "image/jpeg" });
+});
 itemRoutes.get("/:id/private-location", async (c) => {
   const user2 = await getSessionUser(c);
   if (!user2) return c.json({ error: "Sign in to view the exact location." }, 401);
@@ -2731,17 +2954,16 @@ itemRoutes.patch("/:id", async (c) => {
     return c.json({ error: conflict }, 409);
   }
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
-  const { title, description, category, zone, locationDetail } = fields;
+  const { title, description, category, zone, publicSubplace, locationDetail } = fields;
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
-  if (multipart && body2.photo instanceof File && body2.photo.size > config.maxPhotoBytes) {
-    return c.json({ error: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB.` }, 400);
-  }
+  const photos = multipart ? uploadedPhotos(body2.photo) : [];
   const custody = String(body2.custody ?? item.custody).toUpperCase() === "DESK" ? "DESK" : "FINDER";
   const privateVerificationDetail = String(body2.privateVerificationDetail ?? item.privateVerificationDetail).trim();
   const requestedSensitive = (body2.sensitive === void 0 ? item.sensitive : multipart ? body2.sensitive === "true" : Boolean(body2.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
-  const uploaded = multipart && body2.photo instanceof File && body2.photo.size > 0 ? body2.photo : null;
-  const sensitive = uploaded ? requestedSensitive : item.sensitive || requestedSensitive;
-  const media = await prepareEditMedia(item, uploaded, sensitive);
+  const sensitive = photos.length ? requestedSensitive : item.sensitive || requestedSensitive;
+  const extras = await db.select().from(itemPhotos).where(eq8(itemPhotos.itemId, id)).orderBy(asc3(itemPhotos.position));
+  const existingGallery = [item, ...extras].map(({ publicImageUrl, privateImageUrl }) => ({ publicImageUrl, privateImageUrl }));
+  const media = await prepareEditGallery(existingGallery, photos, item.sensitive, sensitive);
   let persisted = false;
   try {
     const embedding = await getEmbedding(buildItemText({ title, description, category, zone }));
@@ -2752,18 +2974,21 @@ itemRoutes.patch("/:id", async (c) => {
         description,
         category,
         zone,
+        publicSubplace,
         locationDetail,
         privateLocationDetail: locationDetail,
         custody,
         privateVerificationDetail,
         sensitive,
+        anonymous: fields.anonymous,
         occurredAt,
         visualType: visualMap[category] || "generic",
         embeddingJson: embedding ? JSON.stringify(embedding) : null,
         updatedAt: Math.max(now, item.updatedAt + 1),
-        ...media
+        ...media ? media[0] : {}
       }).where(and5(eq8(items.id, id), eq8(items.updatedAt, item.updatedAt)));
       if (write.rowsAffected !== 1) throw new HTTPException3(409, { message: conflict });
+      if (media) await saveExtraPhotos(tx, id, media);
       const [afterWrite] = await tx.select().from(items).where(eq8(items.id, id));
       const [freshClaim] = await tx.select({ id: claims.id }).from(claims).where(or3(eq8(claims.itemId, id), eq8(claims.lostItemId, id))).limit(1);
       assertReportEditable(afterWrite, user2.id, Boolean(freshClaim), config.reportEditWindowHours);
@@ -2771,29 +2996,35 @@ itemRoutes.patch("/:id", async (c) => {
       const step = matchesUpdated > 0 ? 2 : 1;
       await tx.update(items).set({ step }).where(eq8(items.id, id));
       return {
-        item: { ...sanitizePublicItem({ ...afterWrite, step }, user2.id, user2.role), editedAt: afterWrite.updatedAt },
+        item: {
+          ...sanitizePublicItem({ ...afterWrite, step, reporterName: user2.name, reporterEmail: user2.email, reporterStudentId: user2.studentId }, user2.id, user2.role),
+          publicImageUrls: publicGallery(afterWrite, media ? media.slice(1).map((photo, index) => ({ ...photo, position: index + 1 })) : extras),
+          editedAt: afterWrite.updatedAt
+        },
         matchesUpdated
       };
     });
     persisted = true;
-    if (media) disposeOldMedia(item, media);
+    if (media) disposeOldGallery(existingGallery, media);
     return c.json({ ok: true, ...result });
   } catch (error) {
-    if (media && !persisted) disposeOldMedia(media, item);
+    if (media && !persisted) disposeOldGallery(media, existingGallery);
     throw error;
   }
 });
 itemRoutes.get("/:id", async (c) => {
   const id = c.req.param("id");
   const user2 = await getSessionUser(c);
-  const [item] = await db.select().from(items).where(eq8(items.id, id));
+  const [item] = await db.select({ ...getTableColumns(items), ...reporterFields }).from(items).leftJoin(users, eq8(users.id, items.userId)).where(eq8(items.id, id));
   if (!item) return c.json({ error: "Item not found" }, 404);
+  const extras = await db.select({ position: itemPhotos.position, publicImageUrl: itemPhotos.publicImageUrl }).from(itemPhotos).where(eq8(itemPhotos.itemId, id)).orderBy(asc3(itemPhotos.position));
   const [[claim]] = await Promise.all([
     db.select({ id: claims.id }).from(claims).where(or3(eq8(claims.itemId, id), eq8(claims.lostItemId, id))).limit(1)
   ]);
   return c.json({
     item: {
       ...sanitizePublicItem(item, user2?.id, user2?.role),
+      publicImageUrls: publicGallery(item, extras),
       canEdit: isReportEditable(item, user2?.id ?? null, Boolean(claim), config.reportEditWindowHours),
       editDeadline: reportEditDeadline(item.createdAt, config.reportEditWindowHours),
       editedAt: item.updatedAt || null
@@ -2805,17 +3036,16 @@ itemRoutes.post("/", async (c) => {
   if (!user2) return c.json({ error: "Sign in to publish a report." }, 401);
   const { body: body2, multipart, occurredAt, fields } = await readReport(c);
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
-  const { title, description, category, zone, locationDetail } = fields;
+  const { title, description, category, zone, publicSubplace, locationDetail } = fields;
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
   const type = fields.type.toUpperCase() === "FOUND" ? "FOUND" : "LOST";
   const privateVerificationDetail = String(body2.privateVerificationDetail || "").trim();
   const verifyPrompt = String(body2.verifyPrompt || "").trim();
   const custody = String(body2.custody || "").toUpperCase() === "DESK" ? "DESK" : "FINDER";
   const sensitive = (multipart ? body2.sensitive === "true" : Boolean(body2.sensitive)) || ["id card", "nid", "bank card"].includes(category.toLowerCase());
-  const photo = multipart && body2.photo instanceof File && body2.photo.size > 0 ? body2.photo : null;
-  if (type === "FOUND" && !photo?.size) return c.json({ error: "Choose a non-empty photo of the found item before publishing." }, 400);
-  if (photo && photo.size > config.maxPhotoBytes) return c.json({ error: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB.` }, 400);
-  const processed = photo ? await processUploadedImage(Buffer.from(await photo.arrayBuffer()), sensitive) : null;
+  const photos = multipart ? uploadedPhotos(body2.photo) : [];
+  if (type === "FOUND" && !photos.length) return c.json({ error: "Choose a non-empty photo of the found item before publishing." }, 400);
+  const processed = await processUploadedImages(photos, sensitive);
   let persisted = false;
   try {
     const id = `CF-${crypto7.randomUUID()}`;
@@ -2826,10 +3056,12 @@ itemRoutes.post("/", async (c) => {
     const newItem = {
       id,
       userId: user2.id,
+      anonymous: fields.anonymous,
       title,
       type,
       category,
       zone,
+      publicSubplace,
       locationDetail,
       privateLocationDetail: locationDetail,
       description: description || "No additional public details provided.",
@@ -2837,8 +3069,8 @@ itemRoutes.post("/", async (c) => {
       verifyPrompt: verifyPrompt || "Provide a private identifying detail that only the true owner would know.",
       custody,
       sensitive,
-      publicImageUrl: processed?.publicImageUrl ?? null,
-      privateImageUrl: processed?.privateImageUrl ?? null,
+      publicImageUrl: processed[0]?.publicImageUrl ?? null,
+      privateImageUrl: processed[0]?.privateImageUrl ?? null,
       visualType: visualMap[category] || "generic",
       embeddingJson: embedding ? JSON.stringify(embedding) : null,
       step: 1,
@@ -2849,6 +3081,7 @@ itemRoutes.post("/", async (c) => {
     };
     const result = await db.transaction(async (tx) => {
       await tx.insert(items).values(newItem);
+      await saveExtraPhotos(tx, id, processed);
       await tx.insert(notifications).values({
         id: `notif-${crypto7.randomUUID()}`,
         userId: user2.id,
@@ -2910,14 +3143,17 @@ itemRoutes.post("/", async (c) => {
     if (result.alert) await sendAlertEmail(result.alert.email, result.alert.title, result.alert.message);
     return c.json(
       {
-        item: sanitizePublicItem(newItem, user2.id, user2.role),
+        item: {
+          ...sanitizePublicItem({ ...newItem, reporterName: user2.name, reporterEmail: user2.email, reporterStudentId: user2.studentId }, user2.id, user2.role),
+          publicImageUrls: publicGallery(newItem, processed.slice(1).map((photo, index) => ({ ...photo, position: index + 1 })))
+        },
         matchesCreated: result.bestMatchScore >= PUBLISHED_MATCH_SCORE,
         bestMatchScore: result.bestMatchScore
       },
       201
     );
   } catch (error) {
-    if (processed && !persisted) cleanupUploadedImage(processed);
+    if (!persisted) processed.forEach(cleanupUploadedImage);
     throw error;
   }
 });
@@ -3029,6 +3265,7 @@ claimRoutes.get("/my-activity", async (c) => {
   const allItems = await db.select({
     id: items.id,
     userId: items.userId,
+    anonymous: items.anonymous,
     title: items.title,
     type: items.type,
     status: items.status,
@@ -3044,6 +3281,7 @@ claimRoutes.get("/my-activity", async (c) => {
   const itemMap = new Map(allItems.map((i) => [i.id, i]));
   const userMap = new Map(allUsers.map((u) => [u.id, u]));
   const myReports = allItems.filter((i) => i.userId === user2.id || user2.role === "staff").map((i) => ({
+    ...reporterIdentity({ ...i, reporterName: userMap.get(i.userId)?.name, reporterEmail: userMap.get(i.userId)?.email, reporterStudentId: userMap.get(i.userId)?.studentId }, user2.id, user2.role),
     id: i.id,
     title: i.title,
     type: i.type,
@@ -3066,6 +3304,7 @@ claimRoutes.get("/my-activity", async (c) => {
       itemId: cl.itemId,
       lostItemId: cl.lostItemId,
       lostItemTitle: cl.lostItemId ? itemMap.get(cl.lostItemId)?.title : null,
+      ...item ? reporterIdentity({ ...item, reporterName: poster?.name, reporterEmail: poster?.email, reporterStudentId: poster?.studentId }, user2.id, user2.role) : {},
       itemTitle: item?.title || "Unknown Item",
       itemZone: item?.zone || "",
       custody: item?.custody || "FINDER",
@@ -3077,7 +3316,7 @@ claimRoutes.get("/my-activity", async (c) => {
       handoverAttempts: cl.handoverAttempts,
       handoverExpired: cl.status === "APPROVED" && expired,
       handoverLocked: cl.status === "APPROVED" && locked,
-      contactEmail: cl.status === "APPROVED" ? poster?.email : null,
+      contactEmail: cl.status === "APPROVED" && (!item?.anonymous || user2.role === "staff") ? poster?.email : null,
       reviewerNote: cl.reviewerNote,
       createdAt: cl.createdAt
     };
@@ -3089,20 +3328,22 @@ claimRoutes.get("/my-activity", async (c) => {
   }).map((cl) => {
     const item = itemMap.get(cl.itemId);
     const claimant = userMap.get(cl.claimantId);
+    const anonymousClaimant = Boolean(cl.lostItemId && itemMap.get(cl.lostItemId)?.anonymous && user2.role !== "staff");
     return {
       id: cl.id,
       itemId: cl.itemId,
       itemStatus: item.status,
       lostItemId: cl.lostItemId,
       lostItemTitle: cl.lostItemId ? itemMap.get(cl.lostItemId)?.title : null,
-      claimantId: cl.claimantId,
+      claimantAnonymous: anonymousClaimant,
+      claimantId: anonymousClaimant ? void 0 : cl.claimantId,
       eligibleLostReports: cl.lostItemId ? [] : allItems.filter((report) => report.type === "LOST" && report.userId === cl.claimantId && !["RETURNED", "WITHDRAWN"].includes(report.status)).map((report) => ({ id: report.id, title: report.title })),
       itemTitle: item.title,
       itemType: item.type,
       privateVerificationDetail: item.privateVerificationDetail || "(None provided)",
-      claimantName: claimant?.name || "Student",
-      claimantEmail: claimant?.email || "",
-      claimantStudentId: claimant?.studentId || "",
+      claimantName: anonymousClaimant ? "Anonymous" : claimant?.name || "Student",
+      claimantEmail: anonymousClaimant ? "" : claimant?.email || "",
+      claimantStudentId: anonymousClaimant ? "" : claimant?.studentId || "",
       proofText: cl.proofText,
       status: cl.status,
       handoverCodeExpiresAt: cl.handoverCodeExpiresAt,
@@ -3340,7 +3581,7 @@ watchlistRoutes.delete("/items/:itemId", async (c) => {
 });
 
 // src/routes/ui.ts
-import { desc as desc6, eq as eq12, gte as gte2 } from "drizzle-orm";
+import { desc as desc6, eq as eq12, gte as gte2, getTableColumns as getTableColumns2 } from "drizzle-orm";
 import { Hono as Hono7 } from "hono";
 
 // src/network/places.ts
@@ -3373,6 +3614,71 @@ function locationRelevance(a, b) {
 
 // src/network/zones.ts
 import { HTTPException as HTTPException5 } from "hono/http-exception";
+
+// public/scene-areas.json
+var scene_areas_default = {
+  diu: [
+    { id: "ab4-knowledge-tower", model_id: "knowledge", name: "Knowledge Tower / AB-4", label: "Knowledge Tower", type: "academic-building", level: 0, x: -111, y: 36, z: 8, width: 60, depth: 41 },
+    { id: "engineering-complex", model_id: "engineering", name: "Engineering Campus", type: "academic-area", level: 0, x: -4, y: 21, z: -102, width: 77, depth: 40 },
+    { id: "ab1-inspiration", model_id: "inspiration", name: "Inspiration Building / AB-1", label: "Inspiration Building", type: "academic-building", level: 0, x: 116, y: 28, z: 72, width: 51, depth: 34 },
+    { id: "scholars-home", model_id: "scholar", name: "Scholar's Home", type: "residential", level: 0, x: -166, y: 27, z: -55, width: 36, depth: 32 },
+    { id: "residential-areas", model_id: "yksg", name: "Residential areas", label: "YKSG 02 \xB7 Block A/B", type: "residential", level: 0, x: 145, y: 33, z: -70, width: 48, depth: 35 },
+    { id: "rasg-01", model_id: "rasg1", name: "RASG 01", type: "residential", level: 0, x: 177, y: 30, z: -15, width: 33, depth: 30 },
+    { id: "rasg-02", model_id: "rasg2", name: "RASG 02", type: "residential", level: 0, x: -39, y: 27, z: -34, width: 34, depth: 28 },
+    { id: "rasg-01-extension", model_id: "rasgExtension", name: "RASG 01 \xB7 Extension", type: "residential", level: 0, x: -169, y: 24, z: -115, width: 39, depth: 28 },
+    { id: "falcon-building", model_id: "falcon", name: "Falcon Building", type: "academic-building", level: 0, x: 170, y: 21, z: 91, width: 28, depth: 26 },
+    { id: "shadhinota-sommelon-kendra", model_id: "auditorium", name: "Shadhinota Sommelon Kendra", type: "auditorium", level: 0, x: 40, y: 18, z: -133, width: 60, depth: 37 },
+    { id: "central-field", model_id: "field", name: "Central playground", label: "Central Playground", type: "playground", level: 0, x: 8, y: 0.5, z: 55, width: 142, depth: 88 },
+    { id: "swimming-pool", model_id: "pool", name: "Swimming Pool", type: "sports-ground", level: 0, x: -112, y: 1.5, z: 91, width: 48, depth: 29 },
+    { id: "golf-court", model_id: "golf", name: "Golf Court", type: "sports-ground", level: 0, x: -165, y: 0.5, z: 111, width: 42, depth: 30 },
+    { id: "basketball-ground", model_id: "basketball", name: "Basketball Ground", type: "sports-ground", level: 0, x: 130, y: 0.5, z: 140, width: 45, depth: 29 },
+    { id: "gymnasium", model_id: "gym", name: "Gymnasium", type: "sports-building", level: 0, x: 68, y: 16, z: -82, width: 31, depth: 27 },
+    { id: "lake-side-facilities", model_id: "lake", name: "Lake-side facilities", label: "DSC Lake", type: "facility-area", level: 0, x: 112, y: 0.5, z: -119, width: 75, depth: 65 },
+    { id: "bonomaya-lake", model_id: "bonomaya", name: "Bonomaya", type: "facility", level: 0, x: 111, y: 5, z: 7, width: 24, depth: 16 },
+    { id: "bonomaya-2", model_id: "bonomaya2", name: "Bonomaya 2", type: "facility", level: 0, x: 135, y: 5, z: -1, width: 21, depth: 15 },
+    { id: "diu-cafeteria", model_id: "greenGarden", name: "DIU Cafeteria", label: "Green Garden", type: "food-service", level: 0, x: 153, y: 5, z: 129, width: 27, depth: 20 },
+    { id: "amar-food-lab", model_id: "foodlab", name: "Amar Food Lab", type: "food-service", level: 0, x: -180, y: 15, z: 52, width: 30, depth: 24 },
+    { id: "innovation-lab", model_id: "innovation", name: "Innovation Lab", type: "academic-building", level: 0, x: 83, y: 18, z: 17, width: 32, depth: 26 },
+    { id: "central-mosque", model_id: "mosque", name: "Mosque", type: "facility", level: 0, x: 91, y: 17, z: 113, width: 32, depth: 22 },
+    { id: "knowledge-valley", model_id: "knowledgeValley", name: "Knowledge Valley", type: "facility", level: 0, x: -105, y: 5, z: 60, width: 27, depth: 17 },
+    { id: "student-lounge", model_id: "studentLounge", name: "Student Lounge", type: "facility", level: 0, x: -70, y: 5, z: 89, width: 28, depth: 18 },
+    { id: "admission-office", model_id: "admission", name: "Admission Office", type: "service", level: 0, x: 8, y: 5, z: 119, width: 26, depth: 17 },
+    { id: "school", model_id: "school", name: "School", type: "academic-building", level: 0, x: 194, y: 18, z: 128, width: 30, depth: 25 },
+    { id: "transport-shed", model_id: "transport", name: "Transport Shed", type: "service", level: 0, x: -126, y: 12, z: -103, width: 35, depth: 21 },
+    { id: "gate-1", model_id: "gate01", name: "Gate 01", type: "gate", level: 0, x: 194, y: 7, z: 141, width: 20, depth: 8 },
+    { id: "gate-2-3", model_id: "gate02", name: "Gate 02", type: "gate", level: 0, x: 42, y: 7, z: 143, width: 20, depth: 8 },
+    { id: "gate-3", model_id: "gate03", name: "Gate 03", type: "gate", level: 0, x: -76, y: 7, z: 141, width: 20, depth: 8 },
+    { id: "gate-4", model_id: "gate04", name: "Gate 04", type: "gate", level: 0, x: -193, y: 7, z: 8, width: 8, depth: 20 }
+  ],
+  hospital: [
+    { id: "public-entry", model_id: "Main Hospital Entrance", name: "Public entrances", label: "Main Hospital Entrance", type: "entrance", level: 0, x: 0, y: 14, z: 132, width: 36, depth: 9 },
+    { id: "historic-main-hospital", model_id: "Historic Main Hospital Building", name: "Historic Main Hospital Building", type: "hospital-building", level: 0, x: 48, y: 44, z: -5, width: 104, depth: 28 },
+    { id: "dmch-2", model_id: "New DMCH-2 Hospital Block", name: "New DMCH-2 Hospital Block", type: "hospital-building", level: 0, x: 131, y: 46, z: -37, width: 43, depth: 27 },
+    { id: "emergency-casualty", model_id: "Emergency & Casualty Block", name: "Emergency & Casualty Block", type: "hospital-building", level: 0, x: 125, y: 30, z: 25, width: 37, depth: 26 },
+    { id: "burn-plastic-surgery", model_id: "Burn & Plastic Surgery Unit", name: "Burn & Plastic Surgery Unit", type: "hospital-building", level: 0, x: 127, y: 34, z: 82, width: 40, depth: 27 },
+    { id: "outpatient-area", model_id: "Outpatient Department", name: "Outpatient public area", label: "Outpatient Department", type: "building", level: 0, x: 66, y: 22, z: 75, width: 43, depth: 22 },
+    { id: "nuclear-medicine", model_id: "Nuclear Medicine Centre", name: "Nuclear Medicine Centre", type: "hospital-building", level: 0, x: 163, y: 22, z: 78, width: 23, depth: 18 },
+    { id: "main-academic", model_id: "Main Academic Building", name: "Main Academic Building", type: "academic-building", level: 0, x: -42, y: 22, z: 4, width: 59, depth: 25 },
+    { id: "new-academic", model_id: "New Academic Building", name: "New Academic Building", type: "academic-building", level: 0, x: 10, y: 30, z: -64, width: 42, depth: 24 },
+    { id: "anatomy-pathology", model_id: "Anatomy & Pathology Extension", name: "Anatomy & Pathology Extension", type: "academic-building", level: 0, x: -31, y: 11, z: 52, width: 29, depth: 18 },
+    { id: "alim-chowdhury-hall", model_id: "Shaheed Prof. Dr. Abdul Alim Chowdhury Hall", name: "Shaheed Prof. Dr. Abdul Alim Chowdhury Hall", type: "residential", level: 0, x: -70, y: 22, z: -48, width: 35, depth: 20 },
+    { id: "milon-female-hall", model_id: "Shaheed Dr. Shamsul Alam Khan Milon Hall", name: "Shaheed Dr. Shamsul Alam Khan Milon Hall", type: "residential", level: 0, x: -25, y: 26, z: -48, width: 33, depth: 21 },
+    { id: "new-female-hostel", model_id: "New Female Hostel Block", name: "New Female Hostel Block", type: "residential", level: 0, x: 15, y: 22, z: -48, width: 29, depth: 19 },
+    { id: "fazle-rabbi-hall", model_id: "Shaheed Dr. Fazle Rabbi Hall", name: "Shaheed Dr. Fazle Rabbi Hall", type: "residential", level: 0, x: -147, y: 22, z: -58, width: 36, depth: 22 },
+    { id: "fazle-rabbi-residential", model_id: "Fazle Rabbi Hall \u2014 Residential Blocks", name: "Fazle Rabbi Hall \u2014 Residential Blocks", type: "residential", level: 0, x: -111, y: 22, z: -60, width: 25, depth: 18 },
+    { id: "milon-intern-hostel", model_id: "Shaheed Dr. Milon Intern Hostel", name: "Shaheed Dr. Milon Intern Hostel", type: "residential", level: 0, x: -151, y: 26, z: 5, width: 32, depth: 19 },
+    { id: "student-sports-ground", model_id: "Student Sports Ground", name: "Student Sports Ground", type: "sports-ground", level: 0, x: -112, y: 0.5, z: -116, width: 76, depth: 53 },
+    { id: "nursing-college", model_id: "Nursing College / Institute", name: "Nursing College / Institute", type: "academic-building", level: 0, x: -139, y: 22, z: 92, width: 39, depth: 22 },
+    { id: "nursing-hostel", model_id: "Nursing Students\u2019 Hostel", name: "Nursing Students\u2019 Hostel", type: "residential", level: 0, x: -91, y: 22, z: 92, width: 30, depth: 19 },
+    { id: "milon-auditorium", model_id: "Shaheed Dr. Shamsul Alam Khan Milon Auditorium", name: "Shaheed Dr. Shamsul Alam Khan Milon Auditorium", type: "auditorium", level: 0, x: -112, y: 13, z: -13, width: 42, depth: 32 },
+    { id: "pond-green-court", model_id: "Campus Pond & Green Court", name: "Campus Pond & Green Court", type: "outdoor", level: 0, x: 38, y: 1.5, z: 112, width: 25, depth: 17 },
+    { id: "administrative-annex", model_id: "Administrative / Service Annex", name: "Administrative / Service Annex", type: "service", level: 0, x: 175, y: 15, z: -92, width: 20, depth: 16 },
+    { id: "staff-intern-service", model_id: "Staff & Intern Service Block", name: "Staff & Intern Service Block", type: "service", level: 0, x: 85, y: 15, z: -104, width: 28, depth: 17 },
+    { id: "shaheed-minar", model_id: "Central Shaheed Minar \u2014 North Edge Context", name: "Central Shaheed Minar \u2014 North Edge Context", type: "neighbouring-landmark", level: 0, x: 6, y: 20, z: -155, width: 34, depth: 20 }
+  ]
+};
+
+// src/network/zones.ts
 var metroZones = [
   { id: "entrance-north", name: "North entrance", type: "entrance", level: 0, x: -24, z: -10, width: 8, depth: 6 },
   { id: "entrance-south", name: "South entrance", type: "entrance", level: 0, x: 24, z: 10, width: 8, depth: 6 },
@@ -3396,7 +3702,8 @@ var venueZonesByPlace = {
     { id: "outpatient-area", name: "Outpatient public area", type: "building", level: 0, x: 0, z: 0, width: 28, depth: 20 },
     { id: "information-desk", name: "Information desk", type: "service", level: 0, x: 13, z: -5, width: 7, depth: 5 },
     { id: "public-pickup", name: "Public pickup area", type: "pickup", level: 0, x: 14, z: 10, width: 8, depth: 6 },
-    { id: "outside-walkway", name: "Outside walkway", type: "outdoor", level: 0, x: -13, z: -10, width: 12, depth: 5 }
+    { id: "outside-walkway", name: "Outside walkway", type: "outdoor", level: 0, x: -13, z: -10, width: 12, depth: 5 },
+    ...scene_areas_default.hospital.filter((zone) => !["public-entry", "outpatient-area"].includes(zone.id))
   ]
 };
 function zonesForPlace(placeId) {
@@ -3414,7 +3721,7 @@ function mappedDiuPoint(latitude, longitude) {
     z: -(latitude - knowledgeTowerPoint.latitude) * latitudeScale * unitsPerMetre
   };
 }
-var diuZones = [
+var legacyDiuZones = [
   { id: "diu-campus-grounds", name: "DIU Permanent Campus", type: "campus", level: 0, x: 0, z: 0, width: 60, depth: 48, spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Illustrative extent only; no site boundary is established. Schematic scene units, not GPS coordinates." },
   { id: "ab4-knowledge-tower", name: "Knowledge Tower / AB-4", type: "academic-building", level: 0, x: -12, z: 0, width: 10, depth: 8, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024 aerial; OSM feature way 587826212 mapped point https://mapcarta.com/W587826212", spatial_basis: "Western side of the central academic area; scene position is schematic and separate from the mapped source point." },
   { id: "ab1-inspiration", name: "Inspiration Building / AB-1", type: "academic-building", level: 0, x: 13, z: 0, width: 10, depth: 8, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Eastern side of the central academic area; schematic position only." },
@@ -3431,7 +3738,19 @@ var diuZones = [
   { id: "gate-2-3", name: "Gate 02", type: "gate", level: 0, x: 6, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
   { id: "gate-1", name: "Gate 01", type: "gate", level: 0, x: 18, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." }
 ];
-var beaconZoneAliases = /* @__PURE__ */ new Map([
+var diuZones = [
+  ...legacyDiuZones,
+  ...scene_areas_default.diu.filter((zone) => !legacyDiuZones.some((existing) => existing.id === zone.id)).map((zone) => ({
+    ...zone,
+    spatial_confidence: "illustrative",
+    geometry_confidence: "illustrative",
+    spatial_source: "Supplied diuCampus.html campus orientation model.",
+    spatial_basis: "Schematic model coordinates only; no surveyed building position or interior is asserted."
+  }))
+];
+var beaconZoneAliases = new Map([
+  ...diuZones.map((zone) => [zone.name.toLocaleLowerCase(), zone.id]),
+  ...scene_areas_default.diu.flatMap((zone) => zone.label ? [[zone.label.toLocaleLowerCase(), zone.id]] : []),
   ["ab4", "ab4-knowledge-tower"],
   ["knowledge tower", "ab4-knowledge-tower"],
   ["central library", "diu-campus-grounds"],
@@ -3446,18 +3765,28 @@ var spatialMetadata = new Map([
   ...metroZones.map(({ id }) => [id, { spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, level_semantics: "schematic-display-layer", spatial_source: "Community orientation scene; no surveyed station plan is asserted.", spatial_basis: "Schematic scene coordinates only." }]),
   ...Object.values(venueZonesByPlace).flat().map(({ id }) => [id, { spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, level_semantics: "schematic-display-layer", spatial_source: "Community orientation scene; no surveyed venue plan is asserted.", spatial_basis: "Schematic scene coordinates only." }])
 ]);
-function zoneSpatialMetadata(id) {
-  return spatialMetadata.get(id) ?? null;
+function zoneSpatialMetadata(id, placeId) {
+  const metadata = spatialMetadata.get(id);
+  const modelAreas = placeId === "diu" ? scene_areas_default.diu : placeId === "hospital" ? scene_areas_default.hospital : [];
+  const label = modelAreas.find((zone) => zone.id === id)?.label;
+  return metadata ? { ...metadata, ...label ? { model_label: label } : {} } : null;
 }
 async function initializeZones(client2) {
   await client2.execute("CREATE TABLE IF NOT EXISTS network_zones (id TEXT NOT NULL, place_id TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, level INTEGER NOT NULL, x REAL NOT NULL, z REAL NOT NULL, width REAL NOT NULL, depth REAL NOT NULL, PRIMARY KEY(place_id,id))");
-  for (const [table, definitions] of [
+  const tables = [
     ["network_reports", [["zone_id", "TEXT"]]],
     ["network_sightings", [["zone_id", "TEXT"], ["created_at", "INTEGER NOT NULL DEFAULT 0"]]]
-  ]) {
-    const columns2 = (await client2.execute(`PRAGMA table_info(${table})`)).rows.map((c) => c.name);
-    for (const [name, definition] of definitions)
-      if (!columns2.includes(name)) await client2.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+  ];
+  const currentColumns = await Promise.all(tables.map(async ([table]) => (await client2.execute(`PRAGMA table_info(${table})`)).rows.map((c) => String(c.name))));
+  for (const [[table, definitions], columns2] of tables.map((entry, index) => [entry, currentColumns[index]])) {
+    for (const [name, definition] of definitions) {
+      if (columns2.includes(name)) continue;
+      try {
+        await client2.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+      } catch (error) {
+        if (!/duplicate column name/i.test(String(error.message))) throw error;
+      }
+    }
   }
   const placeZoneRows = [
     ...["metro-farmgate", "metro-agargaon", "metro-uttara-center"].flatMap((place_id) => metroZones.map((zone) => ({ ...zone, place_id }))),
@@ -3468,11 +3797,9 @@ async function initializeZones(client2) {
     sql: "INSERT OR IGNORE INTO network_zones(id,place_id,name,type,level,x,z,width,depth) VALUES(?,?,?,?,?,?,?,?,?)",
     args: [zone.id, zone.place_id, zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth]
   })), "write");
-  for (const table of ["network_reports", "network_sightings"]) {
-    for (const operation of ["INSERT", "UPDATE"]) {
-      await client2.execute(`CREATE TRIGGER IF NOT EXISTS ${table}_zone_${operation.toLowerCase()} BEFORE ${operation} ON ${table} WHEN NEW.zone_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM network_zones WHERE id=NEW.zone_id AND place_id=NEW.place_id) BEGIN SELECT RAISE(ABORT,'Zone does not belong to this place'); END`);
-    }
-  }
+  await client2.batch(["network_reports", "network_sightings"].flatMap((table) => ["INSERT", "UPDATE"].map((operation) => ({
+    sql: `CREATE TRIGGER IF NOT EXISTS ${table}_zone_${operation.toLowerCase()} BEFORE ${operation} ON ${table} WHEN NEW.zone_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM network_zones WHERE id=NEW.zone_id AND place_id=NEW.place_id) BEGIN SELECT RAISE(ABORT,'Zone does not belong to this place'); END`
+  }))), "write");
 }
 async function validateZone(client2, place, zone) {
   if (zone === null || zone === void 0 || zone === "") return null;
@@ -3617,7 +3944,7 @@ uiCaseRoutes.post("/items/:id/custody", async (c) => {
 });
 
 // src/network/store.ts
-import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
+import { createHash as createHash3, randomUUID as randomUUID2 } from "node:crypto";
 import { HTTPException as HTTPException7 } from "hono/http-exception";
 var DEMO_CLOCK = Date.parse("2026-11-29T06:00:00Z");
 var ready2;
@@ -3629,8 +3956,15 @@ function ensureNetwork() {
 }
 async function initialize() {
   await client.execute("PRAGMA foreign_keys=ON");
+  try {
+    const [state] = await rows(client, "SELECT version FROM network_schema_state WHERE id='ready'");
+    if (Number(state?.version) === 1) return;
+  } catch (error) {
+    if (!/no such table:\s*network_schema_state/i.test(String(error.message))) throw error;
+  }
   const common = "id TEXT PRIMARY KEY, space TEXT NOT NULL REFERENCES network_spaces(id) ON DELETE CASCADE";
   await client.batch([
+    "CREATE TABLE IF NOT EXISTS network_schema_state (id TEXT PRIMARY KEY, version INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS network_spaces (id TEXT PRIMARY KEY, generation INTEGER NOT NULL DEFAULT 1, clock INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS network_runs (space TEXT PRIMARY KEY REFERENCES network_spaces(id) ON DELETE CASCADE, cursor INTEGER NOT NULL)",
     `CREATE TABLE IF NOT EXISTS network_people (${common}, name TEXT NOT NULL, role TEXT NOT NULL, org TEXT NOT NULL DEFAULT '')`,
@@ -3656,6 +3990,7 @@ async function initialize() {
     "INSERT OR IGNORE INTO network_spaces(id,clock) VALUES('live',0)"
   ], "write");
   await initializeZones(client);
+  await client.execute("INSERT INTO network_schema_state(id,version) VALUES('ready',1) ON CONFLICT(id) DO UPDATE SET version=excluded.version");
 }
 async function rows(q, sql5, args = []) {
   return (await q.execute({ sql: sql5, args })).rows;
@@ -3682,7 +4017,7 @@ async function atomic(fn) {
   }
 }
 function digest(value) {
-  return createHash2("sha256").update(value.normalize("NFKC").trim().toLocaleLowerCase("en").replace(/\s+/g, " ")).digest("hex");
+  return createHash3("sha256").update(value.normalize("NFKC").trim().toLocaleLowerCase("en").replace(/\s+/g, " ")).digest("hex");
 }
 async function clock(q, space) {
   return space === "live" ? Date.now() : Number((await rows(q, "SELECT clock FROM network_spaces WHERE id=?", [space]))[0].clock);
@@ -3745,7 +4080,7 @@ uiRoutes.use("*", async (_c, next) => {
 });
 uiRoutes.route("/", uiCaseRoutes);
 function campusPlaceFor(zone) {
-  const name = zone.trim().toLowerCase();
+  const name = zone.split("\xB7", 1)[0].trim().toLowerCase();
   if (/farmgate/.test(name)) return "metro-farmgate";
   if (/agargaon/.test(name)) return "metro-agargaon";
   if (/uttara/.test(name)) return "metro-uttara-center";
@@ -3754,10 +4089,25 @@ function campusPlaceFor(zone) {
   if (/library/.test(name)) return "diu";
   return "diu";
 }
-function venueZone(zone, placeId) {
+function placeExpression(zone) {
+  const name = `lower(trim(CASE WHEN instr(${zone}, '\xB7') > 0 THEN substr(${zone}, 1, instr(${zone}, '\xB7') - 1) ELSE ${zone} END))`;
+  return `CASE
+    WHEN ${name} LIKE '%farmgate%' THEN 'metro-farmgate'
+    WHEN ${name} LIKE '%agargaon%' THEN 'metro-agargaon'
+    WHEN ${name} LIKE '%uttara%' THEN 'metro-uttara-center'
+    WHEN ${name} LIKE '%bashundhara%' OR ${name} LIKE '%panthapath%' THEN 'bashundhara'
+    WHEN ${name} LIKE '%medical%' OR ${name} LIKE '%hospital%' THEN 'hospital'
+    ELSE 'diu'
+  END`;
+}
+function venueZone(zone, placeId, publicSubplace = "") {
   const selectedName = zone.split("\xB7").at(-1).trim().toLocaleLowerCase();
   const supported = zonesForPlace(placeId);
-  const selected = supported.find((entry) => entry.name.toLocaleLowerCase() === selectedName || entry.id === selectedName);
+  const subplace = publicSubplace.trim().toLocaleLowerCase();
+  const knownSubplace = supported.find((entry) => [entry.name.toLocaleLowerCase(), entry.id].includes(subplace));
+  if (knownSubplace) return knownSubplace.id;
+  const normalized = zone.trim().toLocaleLowerCase();
+  const selected = supported.find((entry) => [entry.name.toLocaleLowerCase(), entry.id].some((name) => normalized === name || normalized.endsWith(` \xB7 ${name}`)));
   if (selected) return selected.id;
   if (placeId === "diu") return beaconZoneFor(zone) || beaconZoneFor(selectedName) || (/gate\s*(?:0?([1-4]))/i.exec(zone)?.[1] ? `gate-${/gate\s*0?([1-4])/i.exec(zone)[1]}` : null);
   if (placeId.startsWith("metro-")) {
@@ -3767,24 +4117,34 @@ function venueZone(zone, placeId) {
   return null;
 }
 async function reportsAt(placeId) {
-  const rows2 = await db.select().from(items).orderBy(desc6(items.createdAt));
+  const rows2 = await db.select({ ...getTableColumns2(items), ...reporterFields }).from(items).leftJoin(users, eq12(users.id, items.userId)).orderBy(desc6(items.createdAt));
   return rows2.filter((item) => item.status !== "WITHDRAWN" && (!placeId || campusPlaceFor(item.zone) === placeId));
 }
 uiRoutes.get("/places", async (c) => {
-  const reports = await reportsAt();
-  const sightings = (await client.execute("SELECT i.zone FROM ui_case_notes n JOIN items i ON i.id=n.item_id WHERE n.kind='sighting' AND i.status!='WITHDRAWN'")).rows;
+  const rows2 = (await client.execute(`
+    SELECT place_id, SUM(lost) AS lost, SUM(found) AS found, SUM(returned) AS returned,
+      SUM(sightings) AS sightings, SUM(report_count) AS report_count
+    FROM (
+      SELECT ${placeExpression("zone")} AS place_id,
+        SUM(CASE WHEN type = 'LOST' AND status != 'RETURNED' THEN 1 ELSE 0 END) AS lost,
+        SUM(CASE WHEN type = 'FOUND' AND status != 'RETURNED' THEN 1 ELSE 0 END) AS found,
+        SUM(CASE WHEN status = 'RETURNED' THEN 1 ELSE 0 END) AS returned,
+        0 AS sightings, COUNT(*) AS report_count
+      FROM items WHERE status != 'WITHDRAWN' GROUP BY place_id
+      UNION ALL
+      SELECT ${placeExpression("i.zone")} AS place_id, 0, 0, 0, COUNT(*), 0
+      FROM ui_case_notes n JOIN items i ON i.id = n.item_id
+      WHERE n.kind = 'sighting' AND i.status != 'WITHDRAWN' GROUP BY place_id
+    ) GROUP BY place_id
+  `)).rows;
+  const byPlace = new Map(rows2.map((row) => [String(row.place_id), row]));
   return c.json({ places: places.map((place) => {
-    const local = reports.filter((item) => campusPlaceFor(item.zone) === place.id);
+    const row = byPlace.get(place.id);
     return {
       ...place,
       has_zones: Boolean(place.scene),
-      counts: {
-        lost: local.filter((r) => r.type === "LOST" && r.status !== "RETURNED").length,
-        found: local.filter((r) => r.type === "FOUND" && r.status !== "RETURNED").length,
-        returned: local.filter((r) => r.status === "RETURNED").length,
-        sightings: sightings.filter((row) => campusPlaceFor(String(row.zone)) === place.id).length
-      },
-      reportCount: local.length,
+      counts: { lost: Number(row?.lost || 0), found: Number(row?.found || 0), returned: Number(row?.returned || 0), sightings: Number(row?.sightings || 0) },
+      reportCount: Number(row?.report_count || 0),
       policy: "Arrange collection in a public place. Private proof and a human decision protect every return."
     };
   }).sort((a, b) => b.reportCount - a.reportCount) });
@@ -3792,24 +4152,27 @@ uiRoutes.get("/places", async (c) => {
 uiRoutes.get("/places/:id/activity", async (c) => {
   const place = places.find((p) => p.id === c.req.param("id"));
   if (!place) return c.json({ error: "This place could not be found." }, 404);
+  const user2 = await getSessionUser(c);
   const reports = await reportsAt(place.id), ids = new Set(reports.map((row) => row.id));
   const sightings = (await client.execute("SELECT id,item_id AS itemId,text,created_at AS createdAt FROM ui_case_notes WHERE kind='sighting' ORDER BY created_at DESC,id")).rows.filter((row) => ids.has(String(row.itemId)));
-  return c.json({ place: { ...place, has_zones: Boolean(place.scene) }, reports: reports.map((row) => ({ ...sanitizePublicItem(row), place_id: campusPlaceFor(row.zone), zone_id: venueZone(row.zone, place.id) })), sightings });
+  return c.json({ place: { ...place, has_zones: Boolean(place.scene) }, reports: reports.map((row) => ({ ...sanitizePublicItem(row), ...reporterIdentity(row, user2?.id, user2?.role), place_id: campusPlaceFor(row.zone), zone_id: venueZone(row.zone, place.id, row.publicSubplace) })), sightings });
 });
 uiRoutes.get("/places/:id/zones", async (c) => {
   const placeId = c.req.param("id");
   if (!places.some((p) => p.id === placeId)) return c.json({ error: "This place could not be found." }, 404);
   const zones = (await client.execute({ sql: "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", args: [placeId] })).rows;
-  return c.json({ place_id: placeId, zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(String(zone.id)) || {} })) });
+  return c.json({ place_id: placeId, zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(String(zone.id), placeId) || {} })) });
 });
 uiRoutes.get("/places/:id/zone-activity", async (c) => {
   const placeId = c.req.param("id");
   if (!places.some((p) => p.id === placeId)) return c.json({ error: "This place could not be found." }, 404);
   const zones = (await client.execute({ sql: "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", args: [placeId] })).rows;
   const reports = await reportsAt(placeId);
+  const user2 = await getSessionUser(c);
   const activity = reports.map((row) => {
     const publicRow = sanitizePublicItem(row);
     return {
+      ...reporterIdentity(row, user2?.id, user2?.role),
       id: row.id,
       report_id: row.id,
       source: "campus",
@@ -3819,8 +4182,9 @@ uiRoutes.get("/places/:id/zone-activity", async (c) => {
       description: row.description,
       category: row.category,
       place_id: placeId,
-      zone_id: venueZone(row.zone, placeId),
+      zone_id: venueZone(row.zone, placeId, row.publicSubplace),
       source_zone: row.zone,
+      public_subplace: row.publicSubplace,
       created_at: row.createdAt,
       occurred_at: row.occurredAt || row.createdAt,
       photo_url: publicRow.publicImageUrl,
@@ -3836,7 +4200,6 @@ uiRoutes.get("/places/:id/zone-activity", async (c) => {
     const grouped = activity.filter((item) => item.zone_id === zoneId || zoneId === null && !zones.some((zone) => zone.id === item.zone_id));
     return { items: grouped, counts: { lost: grouped.filter((i) => i.type === "lost").length, found: grouped.filter((i) => i.type === "found").length, sighting: grouped.filter((i) => i.type === "sighting").length } };
   };
-  const user2 = await getSessionUser(c);
   let leads = [];
   if (user2) {
     const own = new Set(reports.filter((row) => user2.role === "staff" || row.userId === user2.id).map((row) => row.id));
@@ -3855,7 +4218,7 @@ uiRoutes.get("/places/:id/zone-activity", async (c) => {
   }
   return c.json({
     place_id: placeId,
-    zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(String(zone.id)) || {}, ...group(String(zone.id)) })),
+    zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(String(zone.id), placeId) || {}, ...group(String(zone.id)) })),
     unspecified: { id: null, name: "Around this place", ...group(null) },
     matches: leads,
     beacon_matches: leads,
@@ -4083,7 +4446,7 @@ networkRoutes.get("/places/:id/zones", async (c) => {
   const place = c.req.param("id");
   assert(places.some((p) => p.id === place), 404, "Place not found.");
   const zones = await rows(client, "SELECT * FROM network_zones WHERE place_id=? ORDER BY level,id", [place]);
-  return c.json({ place_id: place, zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(zone.id) || {} })) });
+  return c.json({ place_id: place, zones: zones.map((zone) => ({ ...zone, ...zoneSpatialMetadata(zone.id, place) || {} })) });
 });
 networkRoutes.get("/places/:id/zone-activity", async (c) => {
   const place = c.req.param("id"), space = await scope(c);
@@ -4529,10 +4892,10 @@ networkRoutes.post("/demo/play", async (c) => {
   playing.add(a.space);
   try {
     const resetResult = await atomic((q) => reset(q, scenario));
-    await playScenario(scenario, count3, async (persona, path5, body2) => {
+    await playScenario(scenario, count3, async (persona, path6, body2) => {
       const token = await new SignJWT2({ space: a.space, generation: resetResult.generation }).setProtectedHeader({ alg: "HS256" }).setSubject(`${a.space}:${persona}`).setIssuer("campusfind-network").setAudience(config.appUrl).setIssuedAt().setExpirationTime("2h").sign(key2);
-      const response = await networkRoutes.request(path5, { method: "POST", headers: { "Content-Type": "application/json", Cookie: `campusfind_network=${token}` }, body: JSON.stringify(body2) });
-      assert(response.ok, 409, `Scenario command failed (${response.status}): ${path5.split("/")[1]}.`);
+      const response = await networkRoutes.request(path6, { method: "POST", headers: { "Content-Type": "application/json", Cookie: `campusfind_network=${token}` }, body: JSON.stringify(body2) });
+      assert(response.ok, 409, `Scenario command failed (${response.status}): ${path6.split("/")[1]}.`);
       return response.json();
     });
     await client.execute({ sql: "INSERT INTO network_runs VALUES(?,?) ON CONFLICT(space) DO UPDATE SET cursor=excluded.cursor", args: [a.space, count3] });
@@ -4594,7 +4957,8 @@ app.get("/api/health", async (c) => {
       timer = setTimeout(() => resolve(false), IS_PRODUCTION ? 15e3 : 6e4);
     })]);
     if (!ready3) return c.json({ ok: false }, 503);
-    return c.json({ ok: true, aiProvider: getEmbeddingProvider().name, mail: isMailEnabled() ? "ready" : "disabled", maxPhotoBytes: config.maxPhotoBytes, timestamp: (/* @__PURE__ */ new Date()).toISOString() });
+    const ai = getEmbeddingProviderStatus();
+    return c.json({ ok: true, aiProvider: ai.provider, aiStatus: ai.status, mail: isMailEnabled() ? "ready" : "disabled", maxPhotoBytes: config.maxPhotoBytes, maxItemPhotos: config.maxItemPhotos, timestamp: (/* @__PURE__ */ new Date()).toISOString() });
   } finally {
     clearTimeout(timer);
   }
@@ -4605,10 +4969,11 @@ app.use("/api/*", async (_c, next) => {
 });
 app.get("/api/uploads/public/:filename", async (c) => {
   const filename = c.req.param("filename");
-  if (filename !== path4.basename(filename) || !filename.endsWith(".jpg")) return c.notFound();
-  const fullPath = path4.resolve("uploads/public", filename);
+  if (filename !== path5.basename(filename) || !filename.endsWith(".jpg")) return c.notFound();
+  const fullPath = path5.resolve("uploads/public", filename);
   if (!fs3.existsSync(fullPath)) return c.notFound();
-  const { rows: rows2 } = await client.execute("SELECT 1 FROM items WHERE public_image_url = ? LIMIT 1", [`/api/uploads/public/${filename}`]);
+  const url = `/api/uploads/public/${filename}`;
+  const { rows: rows2 } = await client.execute("SELECT 1 FROM items WHERE public_image_url = ? UNION ALL SELECT 1 FROM item_photos WHERE public_image_url = ? LIMIT 1", [url, url]);
   if (!rows2.length) return c.notFound();
   try {
     return c.body(fs3.readFileSync(fullPath), 200, { "Content-Type": "image/jpeg" });

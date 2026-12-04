@@ -73,12 +73,12 @@ async function withServer(env, run) {
     check((await api('/api/auth/me')).demoEnabled === false, 'release artifact permits demo mode');
     const page = await request('/');
     const html = await page.text();
-    check(/^text\/html\b/i.test(page.headers.get('content-type')) && /<title>[^<]*CampusFind/i.test(html), 'missing CampusFind HTML');
+    check(/^text\/html\b/i.test(page.headers.get('content-type')) && /<title\b[^>]*>[^<]*CampusFind/i.test(html), 'missing CampusFind HTML');
     for (const [, src] of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi)) {
       check(new URL(src, origin).origin === origin, 'private workflow loads executable scripts from an external origin');
     }
-    const css = await request('/utilities.css');
-    check(/^text\/css\b/.test(css.headers.get('content-type')) && (await css.text()).includes('.hidden'), 'compiled UI stylesheet unavailable');
+    const css = await request('/components.css');
+    check(html.includes('href="/components.css"') && /^text\/css\b/.test(css.headers.get('content-type')) && (await css.text()).includes('.button'), 'UI stylesheet unavailable');
     return await run({ request, api });
   } finally {
     lines.close();

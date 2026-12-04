@@ -106,6 +106,19 @@ test("place read adapters use the campus report IDs and never expose private pro
   assert.equal(list.status, 200);
   assert.ok(list.data.places.find((place: any) => place.id === "metro-farmgate").reportCount >= 2);
   const placeIds = list.data.places.map((place: any) => place.id);
+  const { campusPlaceFor } = await import("../src/routes/ui");
+  const expected = new Map(placeIds.map((id: string) => [id, { lost: 0, found: 0, returned: 0, sightings: 0, reportCount: 0 }]));
+  const reports = (await client.execute("SELECT type, zone, status FROM items WHERE status != 'WITHDRAWN'")).rows;
+  for (const report of reports) {
+    const counts = expected.get(campusPlaceFor(String(report.zone)))!;
+    counts.reportCount++;
+    if (report.status === "RETURNED") counts.returned++;
+    else if (report.type === "LOST") counts.lost++;
+    else if (report.type === "FOUND") counts.found++;
+  }
+  const sightings = (await client.execute("SELECT i.zone FROM ui_case_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'sighting' AND i.status != 'WITHDRAWN'")).rows;
+  for (const sighting of sightings) expected.get(campusPlaceFor(String(sighting.zone)))!.sightings++;
+  for (const place of list.data.places) assert.deepEqual({ ...place.counts, reportCount: place.reportCount }, expected.get(place.id));
   assert.ok(placeIds.includes("metro-uttara-center"));
   assert.ok(!placeIds.includes("diu-library"));
   assert.ok(list.data.places.every((place: any) => place.has_zones), "every listed place has an explorer scene");

@@ -109,13 +109,23 @@ export function zoneSpatialMetadata(id: string, placeId?: string) {
 
 export async function initializeZones(client: Client) {
     await client.execute('CREATE TABLE IF NOT EXISTS network_zones (id TEXT NOT NULL, place_id TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, level INTEGER NOT NULL, x REAL NOT NULL, z REAL NOT NULL, width REAL NOT NULL, depth REAL NOT NULL, PRIMARY KEY(place_id,id))');
-    for (const [table, definitions] of [
+    const tables = [
         ['network_reports', [['zone_id', 'TEXT']]],
         ['network_sightings', [['zone_id', 'TEXT'], ['created_at', 'INTEGER NOT NULL DEFAULT 0']]],
-    ] as const) {
-        const columns = (await client.execute(`PRAGMA table_info(${table})`)).rows.map(c => c.name);
-        for (const [name, definition] of definitions)
-            if (!columns.includes(name)) await client.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+    ] as const;
+    const currentColumns = await Promise.all(tables.map(async ([table]) =>
+        (await client.execute(`PRAGMA table_info(${table})`)).rows.map(c => String(c.name))));
+    for (const [[table, definitions], columns] of tables.map((entry, index) => [entry, currentColumns[index]] as const)) {
+        for (const [name, definition] of definitions) {
+            if (columns.includes(name)) continue;
+            try {
+                await client.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+            } catch (error) {
+                // Concurrent Vercel instances can both observe an old schema;
+                // the first ALTER wins and the second safely observes that result.
+                if (!/duplicate column name/i.test(String((error as Error).message))) throw error;
+            }
+        }
     }
     const placeZoneRows = [
         ...['metro-farmgate', 'metro-agargaon', 'metro-uttara-center'].flatMap(place_id => metroZones.map(zone => ({ ...zone, place_id }))),
@@ -128,11 +138,9 @@ export async function initializeZones(client: Client) {
     })), 'write');
     // SQLite cannot add a composite foreign key with ALTER TABLE. These checks
     // preserve existing rows while enforcing the same invariant on every write.
-    for (const table of ['network_reports', 'network_sightings']) {
-        for (const operation of ['INSERT', 'UPDATE']) {
-            await client.execute(`CREATE TRIGGER IF NOT EXISTS ${table}_zone_${operation.toLowerCase()} BEFORE ${operation} ON ${table} WHEN NEW.zone_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM network_zones WHERE id=NEW.zone_id AND place_id=NEW.place_id) BEGIN SELECT RAISE(ABORT,'Zone does not belong to this place'); END`);
-        }
-    }
+    await client.batch(['network_reports', 'network_sightings'].flatMap(table => ['INSERT', 'UPDATE'].map(operation => ({
+        sql: `CREATE TRIGGER IF NOT EXISTS ${table}_zone_${operation.toLowerCase()} BEFORE ${operation} ON ${table} WHEN NEW.zone_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM network_zones WHERE id=NEW.zone_id AND place_id=NEW.place_id) BEGIN SELECT RAISE(ABORT,'Zone does not belong to this place'); END`,
+    }))), 'write');
 }
 
 export async function validateZone(client: Pick<Client, 'execute'>, place: string, zone: unknown): Promise<string | null> {

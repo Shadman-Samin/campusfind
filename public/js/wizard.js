@@ -2,7 +2,10 @@
 // Only public draft fields survive refresh; photos and private proof never do.
 // Native validation runs per step and the server validates the final submission.
 import { state, $, api, esc, icon, illustration, s, englishStrings, localizeValue, btn, heading, card, date, toast, refresh } from './core.js';
-let step = 0, previewTimer, previewVersion = 0, photoUrl, previewFile, subplaceVersion = 0;
+let step = 0, previewTimer, previewVersion = 0, subplaceVersion = 0;
+let photoPreviews = [];
+let photoSelectionError = '';
+const maxPhotos = 5, maxPhotoBytes = 4 * 1024 * 1024;
 const key = () => `campusfind-draft-${state.user?.id || 'guest'}`;
 const field = (label, name, extra = '', type = 'input') => `<label class="field">${label}<${type} name="${name}" ${extra}>${type === 'textarea' ? '</textarea>' : ''}</label>`;
 export async function wizard(editId, context = '') {
@@ -50,11 +53,13 @@ export async function wizard(editId, context = '') {
 <p id="subplace-hint" class="small muted">${s.copyPublicSubplaceHint}</p>${field(s.copyWhereExactlyPrivate, 'locationDetail', `maxlength="200" placeholder="${s.copyNearTheTicketCounterOrARoomNumber}"`)}${field(s.copyWhenDidItHappenDhakaTime, 'occurredAt', 'type="datetime-local" required')}<p id="formatted-date" class="small muted"></p></fieldset>
 <fieldset data-step="2" hidden>
 <legend>${s.copyAPictureCanHelp}</legend>
-<p>${s.copyForAFoundItemAddAPhotoSoThe}</p>
-<label class="dropzone" for="report-photo">${icon('camera', 24)}<strong>${s.copyChooseAPhotoOrUseYourCamera}</strong>
+<p>${s.uploadPhotosIntro}</p>
+<label class="dropzone" for="report-photo">${icon('camera', 24)}<strong>${s.choosePhotos}</strong>
 <span>${s.photoFormats}</span>
-<input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
-<div id="photo-preview"></div>${btn(s.copyRemovePhoto, 'remove-photo', '', 'ghost')}<label class="privacy-switch">
+<input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photo-count photo-hint"></label>
+<p id="photo-count" class="small muted" role="status"></p>
+<p id="photo-hint" class="small muted">${editId ? s.replacePhotosHint : s.uploadPhotosHint}</p>
+<div id="photo-preview" class="photo-previews"></div><label class="privacy-switch">
 <input name="sensitive" type="checkbox" checked>
 <span>
 <strong>${s.copyProtectSensitiveInformation}</strong>
@@ -91,8 +96,8 @@ export function mountWizard() {
     }
     if (!f.elements.occurredAt.value)
         f.elements.occurredAt.value = new Date(Date.now() + 21600000).toISOString().slice(0, 16);
-    f.addEventListener('input', update);
-    f.addEventListener('change', update);
+    f.addEventListener('input', event => { if (event.target !== f.elements.photo) update(); });
+    f.addEventListener('change', event => event.target === f.elements.photo ? choosePhotos() : update());
     f.elements.zone.addEventListener('change', () => {
         f.elements.publicSubplace.value = '';
         populateSubplaces(f);
@@ -119,21 +124,49 @@ export function dispose() {
     subplaceVersion++;
     clearTimeout(previewTimer);
     previewVersion++;
-    if (photoUrl)
-        URL.revokeObjectURL(photoUrl);
-    photoUrl = null;
-    previewFile = undefined;
+    photoPreviews.forEach(photo => URL.revokeObjectURL(photo.url));
+    photoPreviews = [];
+    photoSelectionError = '';
+}
+function existingPhotos() {
+    return state.editId ? state.draft.publicImageUrls || (state.draft.publicImageUrl ? [state.draft.publicImageUrl] : []) : [];
+}
+function photoError(files) {
+    if (files.length > maxPhotos) return s.tooManyPhotos;
+    if (files.some(file => file.size > maxPhotoBytes)) return s.wizard.photoTooLarge;
+    if (files.reduce((total, file) => total + file.size, 0) > maxPhotoBytes) return s.photosTooLarge;
+    if (files.some(file => !file.size || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) return s.invalidPhotoFormat;
+    return '';
+}
+function syncPhotoInput() {
+    const transfer = new DataTransfer();
+    photoPreviews.forEach(photo => transfer.items.add(photo.file));
+    $('report-photo').files = transfer.files;
+}
+function choosePhotos() {
+    const files = photoPreviews.map(photo => photo.file);
+    for (const file of $('report-photo').files) {
+        if (!files.some(existing => existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified)) files.push(file);
+    }
+    photoSelectionError = photoError(files);
+    if (!photoSelectionError) {
+        files.slice(photoPreviews.length).forEach(file => photoPreviews.push({ file, url: URL.createObjectURL(file) }));
+    }
+    syncPhotoInput();
+    update();
+    $('report-form').querySelector('.form-error').textContent = photoSelectionError;
 }
 export function setStep(next, validate = true) {
     const f = $('report-form');
     if (validate) {
         const fields = [...f.querySelectorAll(`[data-step="${step}"] input,[data-step="${step}"] textarea,[data-step="${step}"] select`)];
-        if (step === 2 && f.elements.type.value === 'FOUND' && !state.editId && !f.elements.photo.files.length) {
-            f.querySelector('.form-error').textContent = s.copyAddAPhotoOfTheFoundItemBeforeContinuing;
+        const error = photoSelectionError || photoError([...f.elements.photo.files]);
+        if (step === 2 && error) {
+            f.querySelector('.form-error').textContent = error;
             return;
         }
-        if (step === 2 && f.elements.photo.files[0]?.size > 4 * 1024 * 1024) {
-            f.querySelector('.form-error').textContent = s.wizard.photoTooLarge;
+        if (step === 2 && f.elements.type.value === 'FOUND' && !photoPreviews.length && !existingPhotos().length) {
+            f.querySelector('.form-error').textContent = s.copyAddAPhotoOfTheFoundItemBeforeContinuing;
             return;
         }
         for (const el of fields)
@@ -155,9 +188,15 @@ export function setStep(next, validate = true) {
 export function advance(delta) {
     setStep(step + delta, delta > 0);
 }
-export function removePhoto() {
-    $('report-photo').value = '';
+export function removePhoto(index) {
+    const removed = photoPreviews.splice(Number(index), 1)[0];
+    if (removed) URL.revokeObjectURL(removed.url);
+    photoSelectionError = '';
+    syncPhotoInput();
     update();
+    $('report-form').querySelector('.form-error').textContent = '';
+    const buttons = $('photo-preview').querySelectorAll('button');
+    (buttons[Math.min(Number(index), buttons.length - 1)] || $('report-photo')).focus();
 }
 function update() {
     const f = $('report-form');
@@ -171,21 +210,14 @@ function update() {
     sessionStorage.setItem(key(), JSON.stringify(safe));
     $('proof-count').textContent = `${String(d.privateVerificationDetail || '').length} / 1000`;
     $('formatted-date').textContent = d.occurredAt ? date(Date.parse(d.occurredAt + '+06:00')) : '';
-    const selected = f.elements.photo.files[0];
-    const file = selected?.size <= 4 * 1024 * 1024 ? selected : undefined;
-    if (file !== previewFile) {
-        $('public-preview').replaceChildren();
-        $('photo-preview').replaceChildren();
-        if (photoUrl) URL.revokeObjectURL(photoUrl);
-        previewFile = file;
-        photoUrl = file ? URL.createObjectURL(file) : null;
-    }
-    $('public-preview').innerHTML = card({ title: d.title || s.copyYourItemInAFewWords, description: d.description, type: d.type, category: d.category, zone: d.zone, publicSubplace: d.publicSubplace, anonymous: d.anonymous, reporter: d.anonymous ? null : { name: state.user?.name }, createdAt: Date.now(), id: 'preview', publicImageUrl: photoUrl });
+    const photos = photoPreviews.length ? photoPreviews.map(photo => photo.url) : existingPhotos();
+    $('public-preview').innerHTML = card({ title: d.title || s.copyYourItemInAFewWords, description: d.description, type: d.type, category: d.category, zone: d.zone, publicSubplace: d.publicSubplace, anonymous: d.anonymous, reporter: d.anonymous ? null : { name: state.user?.name }, createdAt: Date.now(), id: 'preview', publicImageUrl: photos[0] });
     $('public-preview').querySelectorAll('a').forEach(a => {
         a.removeAttribute('href');
         a.removeAttribute('aria-label');
     });
-    $('photo-preview').innerHTML = photoUrl ? `<img src="${photoUrl}" alt="${s.copySelectedPhoto}" width="640" height="480">` : '';
+    $('photo-count').textContent = s.photoSelectionCount.replace('{count}', photos.length).replace('{max}', maxPhotos);
+    $('photo-preview').innerHTML = photos.map((url, index) => `<figure class="photo-preview"><img src="${esc(url)}" alt="${s.copySelectedPhoto} ${index + 1}" width="640" height="480"><figcaption>${index === 0 ? `<span class="chip">${s.coverPhoto}</span>` : ''}${photoPreviews.length ? `<button type="button" class="button ghost" data-action="remove-photo" data-id="${index}" aria-label="${s.copyRemovePhoto} ${index + 1}">${icon('close', 16)} ${s.copyRemovePhoto}</button>` : ''}</figcaption></figure>`).join('');
     clearTimeout(previewTimer);
     const version = ++previewVersion;
     previewTimer = setTimeout(async () => {
@@ -211,9 +243,10 @@ export async function publish(form) {
             return;
         }
     }
-    if (form.elements.photo.files[0]?.size > 4 * 1024 * 1024) {
+    const error = photoSelectionError || photoError([...form.elements.photo.files]);
+    if (error || (form.elements.type.value === 'FOUND' && !photoPreviews.length && !existingPhotos().length)) {
         setStep(2, false);
-        form.querySelector('.form-error').textContent = s.wizard.photoTooLarge;
+        form.querySelector('.form-error').textContent = error || s.copyAddAPhotoOfTheFoundItemBeforeContinuing;
         return;
     }
     const body = new FormData(form);

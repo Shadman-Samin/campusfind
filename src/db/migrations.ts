@@ -14,11 +14,15 @@ export async function ensureSchemaVersion(client: Client, migrations: readonly {
     if (applied.has(migration.version)) continue;
     const tx = await client.transaction("write");
     try {
-      for (const statement of migration.statements) await tx.execute(statement);
-      await tx.execute({
-        sql: "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+      // Versioned DDL must be idempotent: concurrent cold starts can both
+      // observe a missing version before either transaction commits.
+      await tx.batch([
+        ...migration.statements.map((sql) => ({ sql })),
+        {
+        sql: "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
         args: [migration.version, Date.now()],
-      });
+        },
+      ]);
       await tx.commit();
     } catch (error) {
       await tx.rollback();

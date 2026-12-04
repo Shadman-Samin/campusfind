@@ -9,6 +9,33 @@ export interface ProcessedMedia {
   privateImageUrl: string;
 }
 
+export function uploadedPhotos(value: unknown): File[] {
+  const selected = (Array.isArray(value) ? value : value === undefined ? [] : [value]);
+  // Multipart parsers may represent an unselected native file input as an empty string.
+  const photos = selected.filter(value => value !== "" && !(value instanceof File && value.size === 0 && !value.name));
+  if (photos.length > config.maxItemPhotos) throw new HTTPException(400, { message: `Choose at most ${config.maxItemPhotos} photos per item.` });
+  let totalBytes = 0;
+  for (const photo of photos) {
+    if (!(photo instanceof File) || !photo.size) throw new HTTPException(400, { message: "Choose a non-empty photo of the item." });
+    if (photo.size > config.maxPhotoBytes) throw new HTTPException(400, { message: `Images must be at most ${config.maxPhotoBytes / 1048576} MiB each.` });
+    if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type)) throw new HTTPException(400, { message: "Use JPEG, PNG or WebP photos." });
+    totalBytes += photo.size;
+  }
+  if (totalBytes > config.maxPhotoBytes) throw new HTTPException(400, { message: `Photos must total at most ${config.maxPhotoBytes / 1048576} MiB.` });
+  return photos as File[];
+}
+
+export async function processUploadedImages(photos: File[], sensitive: boolean): Promise<ProcessedMedia[]> {
+  const processed: ProcessedMedia[] = [];
+  try {
+    for (const photo of photos) processed.push(await processUploadedImage(Buffer.from(await photo.arrayBuffer()), sensitive));
+    return processed;
+  } catch (error) {
+    processed.forEach(cleanupUploadedImage);
+    throw error;
+  }
+}
+
 const PUBLIC_UPLOAD_DIR = path.resolve("uploads/public");
 const PRIVATE_UPLOAD_DIR = path.resolve("uploads/private");
 

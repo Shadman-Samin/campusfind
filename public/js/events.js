@@ -2,7 +2,7 @@
 // Forms show local validation and server errors without losing entered text.
 // Mutations reload the shared data before returning to a case or report.
 import { state, $, api, esc, s, icon, toast, modal, refresh } from './core.js';
-import { filterFeed, filterMatches, claim } from './pages.js';
+import { filterFeed, filterMatches, claim, selectPhoto, openPhoto } from './pages.js';
 import { advance, removePhoto, publish } from './wizard.js';
 import { review, messages, changeTab } from './recovery.js';
 import { presenter, presentAction } from './presenter.js';
@@ -115,7 +115,15 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                 return;
             }
             if (a === 'remove-photo') {
-                removePhoto();
+                removePhoto(id);
+                return;
+            }
+            if (a === 'select-photo') {
+                selectPhoto(id);
+                return;
+            }
+            if (a === 'open-photo') {
+                openPhoto();
                 return;
             }
             if (a === 'close') {
@@ -373,6 +381,12 @@ export function installEvents({ render, navigate, themeState, languageState }) {
         }
     });
     document.addEventListener('keydown', event => {
+        const gallery = document.querySelector('.item-gallery');
+        if ($('modal').open && gallery && document.querySelector('.photo-viewer') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+            event.preventDefault();
+            const index = Number(gallery.dataset.index);
+            selectPhoto(index + (event.key === 'ArrowLeft' ? -1 : 1));
+        }
         if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
             event.preventDefault();
             $('home-q')?.focus();

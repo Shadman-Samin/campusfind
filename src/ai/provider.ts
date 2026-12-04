@@ -1,8 +1,11 @@
 import { config, IS_VERCEL } from "../config";
 import { normalizeForEmbedding } from "./banglish";
+import os from "node:os";
+import path from "node:path";
 
 export interface EmbeddingProvider {
   readonly name: string;
+  readonly status: "configured" | "idle" | "loading" | "ready" | "fallback" | "unavailable";
   embedText(text: string): Promise<number[] | null>;
 }
 
@@ -11,6 +14,7 @@ export interface EmbeddingProvider {
  */
 class GeminiEmbeddingProvider implements EmbeddingProvider {
   readonly name = "gemini";
+  readonly status = "configured" as const;
   private apiKey: string;
 
   constructor(apiKey: string) {
@@ -42,6 +46,7 @@ class GeminiEmbeddingProvider implements EmbeddingProvider {
  */
 class OpenAIEmbeddingProvider implements EmbeddingProvider {
   readonly name = "openai";
+  readonly status = "configured" as const;
   private apiKey: string;
 
   constructor(apiKey: string) {
@@ -78,20 +83,32 @@ class LocalTransformersProvider implements EmbeddingProvider {
   readonly name = "local-onnx";
   private extractorPromise: Promise<any> | null = null;
   private failed = false;
+  private loaded = false;
+
+  get status(): "idle" | "loading" | "ready" | "unavailable" {
+    if (this.failed) return "unavailable";
+    if (this.loaded) return "ready";
+    return this.extractorPromise ? "loading" : "idle";
+  }
 
   private async getExtractor() {
     if (this.failed) return null;
     if (!this.extractorPromise) {
       this.extractorPromise = (async () => {
         try {
-          const { pipeline } = await import("@huggingface/transformers");
-          return await pipeline(
+          const { env, pipeline } = await import("@huggingface/transformers");
+          // Vercel's deployment filesystem is read-only; keep downloaded model
+          // files in the writable per-instance cache instead.
+          if (IS_VERCEL) env.cacheDir = path.join(os.tmpdir(), "campusfind-model-cache");
+          const extractor = await pipeline(
             "feature-extraction",
             "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
             { dtype: "q8" }
           );
-        } catch (err) {
-          console.warn("[AI] Local Transformers.js unavailable, falling back to cross-lingual lexical scorer.");
+          this.loaded = true;
+          return extractor;
+        } catch {
+          console.warn("[AI] Local inference unavailable; matching is using the lexical fallback.");
           this.failed = true;
           return null;
         }
@@ -110,6 +127,8 @@ class LocalTransformersProvider implements EmbeddingProvider {
       });
       return Array.from(output.data as Float32Array);
     } catch {
+      this.failed = true;
+      console.warn("[AI] Local inference failed; matching is using the lexical fallback.");
       return null;
     }
   }
@@ -120,6 +139,7 @@ class LocalTransformersProvider implements EmbeddingProvider {
  */
 class LexicalOnlyProvider implements EmbeddingProvider {
   readonly name = "lexical-crosslingual";
+  readonly status = "fallback" as const;
   async embedText(): Promise<number[] | null> {
     return null;
   }
@@ -153,4 +173,9 @@ export function getEmbeddingProvider(): EmbeddingProvider {
   }
 
   return cachedProvider;
+}
+
+export function getEmbeddingProviderStatus() {
+  const provider = getEmbeddingProvider();
+  return { provider: provider.name, status: provider.status };
 }

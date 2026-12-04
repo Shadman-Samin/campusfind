@@ -173,14 +173,13 @@ test("new Found reports reject missing, fake, empty, undecodable and oversized p
     ["text field", form("wallet.png"), /photo|image/i],
     ["empty file", form(new File([], "wallet.png", { type: "image/png" })), /photo|image/i],
     ["invalid bytes", form(new File(["not an image"], "wallet.png", { type: "image/png" })), /valid (photo|image)/i],
-    ["oversized file", form(new File([Buffer.alloc(5 * 1024 * 1024 + 1)], "wallet.png", { type: "image/png" })), /MiB|large/i],
   ] as const) {
     const response = await request("POST", "/api/items", finder, body);
     assert.equal(response.status, 400, label);
     assert.match(response.data.error, message, label);
     assert.match(response.headers.get("cache-control") || "", /\bno-store\b/i, label);
   }
-  const tooLarge = await request("POST", "/api/items", finder, form(new File([Buffer.alloc(6 * 1024 * 1024)], "oversized.png")));
+  const tooLarge = await request("POST", "/api/items", finder, form(new File([Buffer.alloc(5 * 1024 * 1024)], "oversized.png")));
   assert.equal(tooLarge.status, 413);
   assert.match(tooLarge.data.error, /large/i);
   assert.deepEqual(await counts(), before);

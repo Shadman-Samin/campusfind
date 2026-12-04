@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { computeMatch, PUBLISHED_MATCH_SCORE } from "../ai/matcher";
 import { db } from "../db";
 import { items, matchColumns, matchDismissals, matches } from "../db/schema";
-import { cleanupUploadedImage, processUploadedImage, readPrivateImage } from "./media";
+import { cleanupUploadedImage, processUploadedImage, processUploadedImages, readPrivateImage } from "./media";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -149,5 +149,26 @@ export function disposeOldMedia(old: MediaUrls, next: MediaUrls): void {
   cleanupUploadedImage({
     publicImageUrl: old.publicImageUrl !== next.publicImageUrl ? old.publicImageUrl : null,
     privateImageUrl: old.privateImageUrl !== next.privateImageUrl ? old.privateImageUrl : null,
+  });
+}
+
+export async function prepareEditGallery(existing: MediaUrls[], uploaded: File[], wasSensitive: boolean, sensitive: boolean): Promise<MediaUrls[] | null> {
+  if (uploaded.length) return processUploadedImages(uploaded, sensitive);
+  if (!sensitive) return null;
+  const next: MediaUrls[] = [];
+  try {
+    for (const photo of existing) next.push(await prepareEditMedia({ ...photo, sensitive: wasSensitive }, null, sensitive) || photo);
+    return next;
+  } catch (error) {
+    disposeOldGallery(next, existing);
+    throw error;
+  }
+}
+
+export function disposeOldGallery(old: MediaUrls[], next: MediaUrls[]): void {
+  const retained = new Set(next.flatMap(photo => [photo.publicImageUrl, photo.privateImageUrl]));
+  for (const photo of old) cleanupUploadedImage({
+    publicImageUrl: retained.has(photo.publicImageUrl) ? null : photo.publicImageUrl,
+    privateImageUrl: retained.has(photo.privateImageUrl) ? null : photo.privateImageUrl,
   });
 }

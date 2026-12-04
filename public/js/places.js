@@ -3,9 +3,9 @@ import { state, $, api, esc, icon, heading, link, card, empty, s, localizeValue 
 
 function placeArtwork(place, variant = 'hero') {
     const wrapper = variant === 'row' ? 'place-row-art' : 'hero-place-art';
-    const assets = { diu: '/icons/diu.svg', bashundhara: '/places/bashundhara.jpg', hospital: '/places/hospital.jpg' };
+    const assets = { diu: '/places/diu-preview.webp', bashundhara: '/places/bashundhara.jpg', hospital: '/places/hospital.jpg' };
     const src = assets[place.id] || (place.category === 'Metro' ? '/icons/dmtcl.svg' : '');
-    if (src) return `<span class="${wrapper} ${src.includes('/icons/') ? 'place-logo' : 'place-photo'}" aria-hidden="true"><img src="${src}" alt="" width="64" height="64" loading="lazy"></span>`;
+    if (src) return `<span class="${wrapper} ${place.id === 'diu' || src.includes('/icons/') ? 'place-logo' : 'place-photo'}" aria-hidden="true"><img src="${src}" alt="" width="64" height="64" loading="lazy"></span>`;
     return `<span class="place-symbol">${icon(place.category === 'Metro' ? 'route' : 'pin', 20)}</span>`;
 }
 

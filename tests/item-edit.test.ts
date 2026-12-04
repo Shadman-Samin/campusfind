@@ -204,7 +204,7 @@ test("edit rejects invalid occurrence times and oversized photos", async () => {
 
   const oversized = formOf({ title: "Validation check wallet" });
   oversized.set("photo", new File([Buffer.alloc(5 * 1024 * 1024 + 1_024)], "big.png", { type: "image/png" }));
-  assert.equal((await request("PATCH", `/api/items/${id}`, owner, oversized)).status, 400);
+  assert.equal((await request("PATCH", `/api/items/${id}`, owner, oversized)).status, 413);
 });
 
 test("editing re-embeds and preserves match identity and dismissal", async () => {
@@ -572,3 +572,178 @@ for (const replacement of [false, true]) {
     assert.deepEqual(files(), [...before, `public/${path.basename(detail.publicImageUrl)}`, `private/${path.basename(String(row.private_image_url))}`].sort());
   });
 }
+
+
+async function galleryForm(fields: Record<string, string>, colors: string[]) {
+  const form = formOf(fields);
+  for (const [index, background] of colors.entries()) {
+    const bytes = await sharp({ create: { width: 32, height: 32, channels: 3, background } }).png().toBuffer();
+    form.append("photo", new File([bytes], `photo-${index}.png`, { type: "image/png" }));
+  }
+  return form;
+}
+
+async function galleryBytes(urls: string[]): Promise<Buffer[]> {
+  const bytes = [];
+  for (const url of urls) {
+    const response = await app.request(url);
+    assert.equal(response.status, 200, url);
+    assert.equal(response.headers.get("content-type"), "image/jpeg");
+    assert.match(response.headers.get("cache-control") ?? "", /\bno-store\b/i);
+    bytes.push(Buffer.from(await response.arrayBuffer()));
+  }
+  return bytes;
+}
+
+function storedGallery(id: string) {
+  return client.execute({ sql: `SELECT 0 AS position, public_image_url, private_image_url FROM items WHERE id = ?
+    UNION ALL SELECT position, public_image_url, private_image_url FROM item_photos WHERE item_id = ? ORDER BY position`, args: [id, id] });
+}
+
+test("five photos publish in order, with a compatible cover and only public gallery URLs", async () => {
+  const colors = ["#cc1111", "#11cc11", "#1111cc", "#cccc11", "#cc11cc"];
+  const created = await request("POST", "/api/items", owner, await galleryForm({
+    type: "FOUND", title: "Five views of a camera", category: "Electronics", sensitive: "false",
+  }, colors));
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const item = created.data.item;
+  assert.equal(item.publicImageUrls.length, 5);
+  assert.equal(item.publicImageUrl, item.publicImageUrls[0]);
+  assert.equal(new Set(item.publicImageUrls).size, 5);
+  const detail = await request("GET", `/api/items/${item.id}`);
+  assert.deepEqual(detail.data.item.publicImageUrls, item.publicImageUrls);
+  assert.doesNotMatch(JSON.stringify([created.data, detail.data]), /privateImageUrl|private_image_url|data:image|\/uploads\/private\//);
+  const bytes = await galleryBytes(detail.data.item.publicImageUrls);
+  for (const [index, image] of bytes.entries()) {
+    const { channels } = await sharp(image).stats();
+    const rgb = colors[index].slice(1).match(/../g)!.map(value => parseInt(value, 16));
+    channels.slice(0, 3).forEach((channel, i) => assert.ok(Math.abs(channel.mean - rgb[i]) < 6, `Photo ${index} keeps its upload order`));
+  }
+  assert.equal((await app.request(`/api/items/${item.id}/photos/5`)).status, 404);
+  assert.equal((await app.request(`/api/items/${item.id}/photos/-1`)).status, 404);
+});
+
+test("legacy single-photo and photo-less reports expose usable gallery arrays", async () => {
+  const created = await request("POST", "/api/items", owner, await photoForm({ title: "Single photo notebook" }));
+  assert.equal(created.status, 201);
+  const [cover] = (await client.execute("SELECT public_image_url, private_image_url FROM items WHERE id = ?", [created.data.item.id])).rows;
+  await client.execute(`INSERT INTO items (id, user_id, title, type, category, zone, description, public_image_url, private_image_url, occurred_at, created_at)
+    VALUES ('legacy-single-gallery', ?, 'Legacy photo notebook', 'LOST', 'Stationery', 'AB4', '', ?, ?, 0, ?)`, [ownerId, cover.public_image_url, cover.private_image_url, Date.now()]);
+  const legacy = (await request("GET", "/api/items/legacy-single-gallery")).data.item;
+  assert.deepEqual(legacy.publicImageUrls, [legacy.publicImageUrl]);
+  await galleryBytes(legacy.publicImageUrls);
+  const empty = await request("POST", "/api/items", owner, { title: "No photo notebook" });
+  assert.equal(empty.status, 201);
+  assert.deepEqual((await request("GET", `/api/items/${empty.data.item.id}`)).data.item.publicImageUrls, []);
+});
+
+test("photo count and every file's size and format are checked on create and edit", async () => {
+  const created = await request("POST", "/api/items", owner, await galleryForm({ title: "Validation gallery" }, ["#cc1111", "#11cc11"]));
+  assert.equal(created.status, 201);
+  const url = `/api/items/${created.data.item.id}`;
+  const before = (await request("GET", url)).data.item;
+  for (const method of ["POST", "PATCH"]) {
+    const target = method === "POST" ? "/api/items" : url;
+    const excess = await galleryForm({ title: "Rejected six-photo gallery" }, Array(6).fill("#31516f"));
+    const tooMany = await request(method, target, owner, excess);
+    assert.equal(tooMany.status, 400, JSON.stringify(tooMany.data));
+    assert.match(tooMany.data.error, /5/);
+    for (const [name, bytes, type] of [
+      ["large.png", Buffer.alloc(4 * 1024 * 1024 + 1), "image/png"],
+      ["corrupt.png", Buffer.from("not an image"), "image/png"],
+      ["document.txt", Buffer.from("text file"), "text/plain"],
+    ] as const) {
+      const invalid = await galleryForm({ title: "Rejected second photo" }, ["#31516f"]);
+      invalid.append("photo", new File([bytes], name, { type }));
+      const result = await request(method, target, owner, invalid);
+      assert.equal(result.status, 400, `${method} ${name}: ${JSON.stringify(result.data)}`);
+    }
+  }
+  const after = (await request("GET", url)).data.item;
+  assert.equal(after.title, before.title);
+  assert.deepEqual(after.publicImageUrls, before.publicImageUrls);
+  assert.equal(Number((await client.execute("SELECT COUNT(*) AS n FROM items WHERE title LIKE 'Rejected %'")).rows[0].n), 0);
+});
+
+test("the combined photo size is checked before publishing or replacing a gallery", async () => {
+  const created = await request("POST", "/api/items", owner, await galleryForm({ title: "Keep the size-limited gallery" }, ["#cc1111", "#11cc11"]));
+  assert.equal(created.status, 201);
+  const url = `/api/items/${created.data.item.id}`;
+  const before = (await storedGallery(created.data.item.id)).rows;
+  const count = (await client.execute("SELECT COUNT(*) AS n FROM items")).rows[0].n;
+  for (const method of ["POST", "PATCH"]) {
+    const form = formOf({ title: "Reject the oversized gallery" });
+    for (let i = 0; i < 2; i++) {
+      form.append("photo", new File([Buffer.alloc(config.maxPhotoBytes / 2 + 512)], `photo-${i}.png`, { type: "image/png" }));
+    }
+    const rejected = await request(method, method === "POST" ? "/api/items" : url, owner, form);
+    assert.equal(rejected.status, 400, JSON.stringify(rejected.data));
+    assert.match(rejected.data.error, /total at most 4 MiB/);
+  }
+  assert.equal((await client.execute("SELECT COUNT(*) AS n FROM items")).rows[0].n, count);
+  assert.deepEqual((await storedGallery(created.data.item.id)).rows, before);
+  assert.equal((await request("GET", url)).data.item.title, "Keep the size-limited gallery");
+});
+
+test("edits preserve the whole gallery without uploads and replace it when new photos are supplied", async () => {
+  const created = await request("POST", "/api/items", owner, await galleryForm({ title: "Camera gallery" }, ["#cc1111", "#11cc11", "#1111cc"]));
+  assert.equal(created.status, 201);
+  const url = `/api/items/${created.data.item.id}`;
+  const original = await galleryBytes(created.data.item.publicImageUrls);
+  const renamed = await request("PATCH", url, owner, { title: "Camera gallery, title corrected" });
+  assert.equal(renamed.status, 200, JSON.stringify(renamed.data));
+  assert.equal(renamed.data.item.publicImageUrls.length, 3);
+  assert.deepEqual(await galleryBytes(renamed.data.item.publicImageUrls), original);
+  const replaced = await request("PATCH", url, owner, await galleryForm({ title: "Camera with replacement photos" }, ["#cccc11", "#cc11cc"]));
+  assert.equal(replaced.status, 200, JSON.stringify(replaced.data));
+  assert.equal(replaced.data.item.publicImageUrls.length, 2);
+  assert.equal(replaced.data.item.publicImageUrl, replaced.data.item.publicImageUrls[0]);
+  assert.equal((await storedGallery(created.data.item.id)).rows.length, 2);
+  assert.equal((await app.request(`${url}/photos/2`)).status, 404, "An old extra photo cannot remain published after replacement");
+  assert.deepEqual((await request("GET", url)).data.item.publicImageUrls, replaced.data.item.publicImageUrls);
+});
+
+for (const mode of ["db", "disk"]) {
+  test(`privacy edits mask every gallery image and preserve all private originals (${mode})`, async (t) => {
+    if (mode === "disk") useDisk(t);
+    const created = await request("POST", "/api/items", owner, await galleryForm({ title: "Gallery privacy check", category: "Accessories", sensitive: "false" }, ["#cc1111", "#11cc11", "#1111cc"]));
+    assert.equal(created.status, 201);
+    const { id, publicImageUrls } = created.data.item;
+    const clear = await galleryBytes(publicImageUrls);
+    const before = (await storedGallery(id)).rows;
+    const edited = await request("PATCH", `/api/items/${id}`, owner, { title: "Masked gallery", sensitive: true });
+    assert.equal(edited.status, 200, JSON.stringify(edited.data));
+    assert.equal(edited.data.item.publicImageUrls.length, 3);
+    assert.equal(edited.data.item.sensitive, true);
+    const masked = await galleryBytes(edited.data.item.publicImageUrls);
+    masked.forEach((bytes, i) => assert.equal(bytes.equals(clear[i]), false, `Photo ${i} must receive its own public mask`));
+    const after = (await storedGallery(id)).rows;
+    assert.deepEqual(after.map(row => row.private_image_url), before.map(row => row.private_image_url));
+    assert.ok(after.every(row => row.public_image_url !== row.private_image_url));
+    assert.doesNotMatch(JSON.stringify(edited.data), /privateImageUrl|private_image_url|data:image|\/uploads\/private\//);
+    if (mode === "disk") for (const url of publicImageUrls) assert.equal((await app.request(url)).status, 404, "Retired clear disk photos cannot be fetched");
+  });
+}
+
+test("an invalid later upload leaves no staged disk files and does not damage the previous gallery", async (t) => {
+  useDisk(t);
+  const files = () => ["public", "private"].flatMap(folder => {
+    const directory = path.join(root, "uploads", folder);
+    return existsSync(directory) ? readdirSync(directory).map(name => `${folder}/${name}`) : [];
+  }).sort();
+  const created = await request("POST", "/api/items", owner, await galleryForm({ title: "Keep the existing gallery" }, ["#cc1111", "#11cc11"]));
+  assert.equal(created.status, 201);
+  const url = `/api/items/${created.data.item.id}`;
+  const beforeFiles = files();
+  const beforeImages = await galleryBytes(created.data.item.publicImageUrls);
+  for (const method of ["POST", "PATCH"]) {
+    const invalid = await galleryForm({ title: "Reject the broken batch" }, ["#1111cc", "#cccc11"]);
+    invalid.append("photo", new File([Buffer.from("broken third image")], "corrupt.png", { type: "image/png" }));
+    const rejected = await request(method, method === "POST" ? "/api/items" : url, owner, invalid);
+    assert.equal(rejected.status, 400, JSON.stringify(rejected.data));
+    assert.deepEqual(files(), beforeFiles, "Every staged image from the rejected batch is cleaned up");
+  }
+  const current = (await request("GET", url)).data.item;
+  assert.equal(current.title, "Keep the existing gallery");
+  assert.deepEqual(await galleryBytes(current.publicImageUrls), beforeImages);
+});
