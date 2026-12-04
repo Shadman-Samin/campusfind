@@ -2,20 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
   "buildCommand": "npm run build && npm run build:vercel",
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [{ "type": "host", "value": "campusfind-hodoly163-3420s-projects.vercel.app" }],
-      "destination": "https://campus-findiu.vercel.app/:path*",
-      "permanent": true
-    },
-    {
-      "source": "/:path*",
-      "has": [{ "type": "host", "value": "campusfind-git-main-hodoly163-3420s-projects.vercel.app" }],
-      "destination": "https://campus-findiu.vercel.app/:path*",
-      "permanent": true
-    }
-  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.js" }
   ],
