@@ -5,13 +5,13 @@
   "redirects": [
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "campusfind-hodoly163-3420s-projects\\.vercel\\.app" }],
+      "has": [{ "type": "host", "value": "campusfind-hodoly163-3420s-projects.vercel.app" }],
       "destination": "https://campus-findiu.vercel.app/:path*",
       "permanent": true
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "campusfind-git-main-hodoly163-3420s-projects\\.vercel\\.app" }],
+      "has": [{ "type": "host", "value": "campusfind-git-main-hodoly163-3420s-projects.vercel.app" }],
       "destination": "https://campus-findiu.vercel.app/:path*",
       "permanent": true
     }
