@@ -10,6 +10,7 @@ import { notifications, users } from "../db/schema";
 import { clearSessionCookie, getSessionUser, setSessionCookie } from "../services/auth";
 import { publicNotifications } from "../services/public-notifications";
 import { takeAuthSlot } from "../services/auth-limit";
+import { DEMO_EMAILS } from "../db/showcase-accounts";
 
 export const authRoutes = new Hono<{ Bindings: Partial<HttpBindings> }>();
 
@@ -50,9 +51,9 @@ async function unreadCount(userId: string) {
 
 authRoutes.get("/me", async (c) => {
   const user = await getSessionUser(c);
-  if (!user) return c.json({ user: null, unreadNotifications: 0, allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === 'true' });
+  if (!user) return c.json({ user: null, unreadNotifications: 0, allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: config.demoAccountsEnabled });
 
-  return c.json({ user, unreadNotifications: await unreadCount(user.id), allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === 'true' });
+  return c.json({ user, unreadNotifications: await unreadCount(user.id), allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: config.demoAccountsEnabled });
 });
 
 authRoutes.patch("/me", async (c) => {
@@ -72,12 +73,12 @@ authRoutes.post("/register", async (c) => {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  if (process.env.DEMO_MODE !== 'true' && ['student@diu.edu.bd','finder@diu.edu.bd','desk@diu.edu.bd'].includes(email)) return c.json({error:'Demo accounts are disabled.'},401);
+  if (IS_PRODUCTION && DEMO_EMAILS.includes(email)) {
+    return c.json({ error: "This address is reserved for demonstrations." }, 400);
+  }
+  if (!config.demoAccountsEnabled && DEMO_EMAILS.includes(email)) return c.json({error:'Demo accounts are disabled.'},401);
   const retry = await takeAuthSlot("register:account", email, 5);
   if (retry) return throttled(c, retry);
-  if (IS_PRODUCTION && ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"].includes(email)) {
-    return c.json({ error: "This address is reserved for local demonstrations." }, 400);
-  }
   // @diu.edu.bd is an institutional preference, not a signup or role requirement.
   // Only an explicit operator-configured domain restricts registration.
   if (config.allowedEmailDomain && !email.endsWith(`@${config.allowedEmailDomain}`)) {
@@ -121,7 +122,7 @@ authRoutes.post("/login", async (c) => {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  if (process.env.DEMO_MODE !== 'true' && ['student@diu.edu.bd','finder@diu.edu.bd','desk@diu.edu.bd'].includes(email)) return c.json({error:'Demo accounts are disabled.'},401);
+  if (!config.demoAccountsEnabled && DEMO_EMAILS.includes(email)) return c.json({error:'Demo accounts are disabled.'},401);
   const retry = await takeAuthSlot("login:account", email, 10);
   if (retry) return throttled(c, retry);
   const [user] = await db.select().from(users).where(eq(users.email, email));

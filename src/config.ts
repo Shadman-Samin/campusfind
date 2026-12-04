@@ -51,6 +51,8 @@ export const config = {
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || (IS_PRODUCTION ? "0.0.0.0" : "127.0.0.1"),
   nodeEnv: process.env.NODE_ENV || "development",
+  showcaseMode: IS_PRODUCTION && process.env.SHOWCASE_MODE === "true",
+  demoAccountsEnabled: IS_PRODUCTION ? process.env.SHOWCASE_MODE === "true" : process.env.DEMO_MODE === "true",
   appUrl,
   jwtSecret,
   handoverKey: suppliedKey || createHash("sha256").update(`local-pickup:${jwtSecret}`).digest("hex"),

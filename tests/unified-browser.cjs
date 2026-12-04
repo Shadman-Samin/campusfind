@@ -16,6 +16,7 @@ const metricsFile = process.env.CAMPUSFIND_BROWSER_METRICS || path.join(root, 'd
 fs.mkdirSync(shots, { recursive: true });
 const metrics = { suite: process.env.CAMPUSFIND_BROWSER_SUITE || 'unified', browsers: [], screens: [], accessibility: [], responsive: [], states: [], errors: [], expectedErrors: [], expectedHttpFailures: [], warnings: [], expectedWarnings: [], external: [], resourceFailures: [], flows: [] };
 const flowOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='flow';
+const authOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='auth';
 const performanceOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='performance';
 const artifactOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='artifacts';
 const metroOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='metro';
@@ -87,6 +88,45 @@ async function login(page, email) {
   assert.equal((await logged).status(), 200);
   await page.locator('#auth-form').waitFor({state:'detached'});
   await ready(page);
+}
+async function authLanguage(browser, name) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  monitor(page);
+  try {
+    await route(page, 'signin');
+    const form = page.locator('#auth-form');
+    const email = `auth-language-${name.toLowerCase()}-${Date.now()}@example.test`;
+    await form.locator('[data-action=auth-mode][data-id=register]').click();
+    await form.locator('[name=name]').fill('Language Test');
+    await form.locator('[name=email]').fill(email);
+    await form.locator('[name=password]').fill('language-test-password');
+    for (const language of ['bn', 'en']) {
+      await page.locator('#language').click();
+      await page.waitForFunction(language => document.documentElement.lang === language && document.querySelector('#screen')?.getAttribute('aria-busy') !== 'true', language);
+      assert.equal(await form.getAttribute('data-mode'), 'register', 'Language changes preserve account creation mode');
+      assert.equal(await form.locator('[data-id=register]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await form.locator('[data-id=login]').getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.locator('#auth-name').isVisible(), true);
+      assert.equal(await form.locator('[name=name]').inputValue(), 'Language Test');
+      assert.equal(await form.locator('[name=email]').inputValue(), email);
+      assert.equal(await form.locator('[name=password]').inputValue(), 'language-test-password');
+      assert.equal(await form.locator('[name=name]').evaluate(input => input.required), true);
+      assert.equal(await form.locator('[name=password]').evaluate(input => input.minLength), 12);
+      assert.equal(await form.locator('[name=password]').getAttribute('autocomplete'), 'new-password');
+      assert.equal(await page.locator('#password-help').isVisible(), true);
+    }
+    const submitted = page.waitForResponse(response => /\/api\/auth\/(?:register|login)$/.test(response.url()) && response.request().method() === 'POST');
+    await form.locator('button:not([type=button])').click();
+    const response = await submitted;
+    assert.equal(new URL(response.url()).pathname, '/api/auth/register', 'The preserved form submits registration, not sign-in');
+    assert.equal(response.status(), 201, await response.text());
+    await form.waitFor({ state: 'detached' });
+    await page.reload(); await ready(page);
+    assert.equal((await json(context, '/api/auth/me')).user.email, email, 'Registration keeps its authenticated session after reload');
+    metrics.states.push({ screen: 'auth', browser: name, languageModePreserved: true, registration: true });
+    console.log(`PASS ${name}: account creation survives language changes and retains its session`);
+  } finally { await context.close(); }
 }
 async function publish(page, type, title, options = {}) {
   await route(page, 'report');
@@ -1708,6 +1748,7 @@ async function pdf(browser) {
     const installed = name === 'Chromium' ? path.join(localBrowsers,'chromium-1254/chrome-win64/chrome.exe') : path.join(localBrowsers,'firefox-1572/firefox/firefox.exe');
     const browser = await engine.launch({ headless: true, ...(fs.existsSync(installed)?{executablePath:installed}:{}), ...(name === 'Chromium' ? { args: ['--use-angle=swiftshader', '--enable-webgl'] } : {}) });
     try {
+      if (authOnly) { await authLanguage(browser, name); metrics.browsers.push(name); continue; }
       if (homeOnly) {
         const result = await require('./home-motion-browser.cjs')(browser, base, shots);
         for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
@@ -1739,6 +1780,7 @@ async function pdf(browser) {
         metrics.browsers.push(name);
         continue;
       }
+      await authLanguage(browser, name);
       if (name === 'Chromium') await navigationControls(browser);
       if (name === 'Chromium') await clickableAreas(browser);
       if (name === 'Chromium') await dmcCampus(browser);
@@ -1757,13 +1799,14 @@ async function pdf(browser) {
       metrics.browsers.push(name);
     } finally { await browser.close(); }
   }
-  if (!performanceOnly && !artifactOnly && !metroOnly && !campusOnly && !dmcOnly && !bashundharaOnly && !trafficOnly && !areasOnly && !navigationOnly) fs.writeFileSync(path.join(shots, 'INDEX.md'), '# CampusFind final screenshots\n\nGenerated from real disposable data. Private proof and pickup codes are masked.\n\n' + metrics.screens.map(s => `- [${s.file}](${s.file}) — Captured ${s.width}px ${s.theme}; no horizontal overflow; automated accessibility result recorded in browser-metrics.json. Visual critique pending human review.`).join('\n') + '\n');
+  if (!authOnly && !performanceOnly && !artifactOnly && !metroOnly && !campusOnly && !dmcOnly && !bashundharaOnly && !trafficOnly && !areasOnly && !navigationOnly) fs.writeFileSync(path.join(shots, 'INDEX.md'), '# CampusFind final screenshots\n\nGenerated from real disposable data. Private proof and pickup codes are masked.\n\n' + metrics.screens.map(s => `- [${s.file}](${s.file}) — Captured ${s.width}px ${s.theme}; no horizontal overflow; automated accessibility result recorded in browser-metrics.json. Visual critique pending human review.`).join('\n') + '\n');
   classifyExpectedConsoleErrors();
   fs.writeFileSync(metricsFile, JSON.stringify(metrics, null, 2) + '\n');
   assert.deepEqual(metrics.external, [], 'No runtime network dependencies');
   assert.deepEqual(metrics.errors, [], 'No uncaught browser errors');
   assert.deepEqual(metrics.warnings, [], 'No browser console warnings');
   assert.equal(metrics.accessibility.flatMap(a => a.violations).length, 0, 'Zero serious or critical axe violations');
+  if (authOnly) { console.log(`PASS auth: language switching and persistent registration (${metrics.browsers.join(', ')})`); return; }
   if (homeOnly) { console.log(`PASS homepage: ${metrics.states.length} motion/data checks, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`); return; }
   console.log(matchesOnly ? `PASS Matches: ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans (${metrics.browsers.join(', ')})` : trafficOnly ? `PASS traffic: ${metrics.traffic.length} viewport checks` : navigationOnly ? `PASS navigation: ${metrics.navigation.length} place/input checks` : areasOnly ? `PASS clickable areas: ${metrics.clickableAreas.length} place/viewport checks` : bashundharaOnly ? `PASS Bashundhara: ${metrics.bashundhara.length} viewport/theme checks` : dmcOnly ? `PASS DMC: ${metrics.dmc.length} viewport/theme checks` : campusOnly ? `PASS campus: ${metrics.campus.length} viewport/theme checks` : metroOnly ? `PASS metro stations: ${metrics.metroStations.length} station/viewport checks` : performanceOnly ? `PASS performance: CLS ${metrics.feedPerformance.cls}, ${metrics.feedPerformance.feedRequests} initial report request` : artifactOnly ? `PASS artifacts: ${metrics.screens.length} theme-checked screenshots and axe scans` : `PASS unified app: ${metrics.flows.length} full flows, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`);
 })().catch(error => { fs.writeFileSync(metricsFile, JSON.stringify({ ...metrics, failure: {name:error.name,operator:error.operator,location:error.stack?.split('\n').find(line=>line.includes('unified-browser.cjs:'))?.trim()} }, null, 2) + '\n'); console.error(error); process.exitCode = 1; });

@@ -8,10 +8,12 @@ import { config, IS_PRODUCTION } from "../config";
 import { fixturePhoto } from "./fixture-photo";
 import { refreshBundledDemoPhotos } from "./demo-media";
 import { ensureSchemaVersion } from "./migrations";
+import { ensureShowcaseAccounts } from "./showcase-accounts";
 
 let schemaPromise: Promise<void> | null = null;
 let seedPromise: Promise<void> | null = null;
 let seedRequested = false;
+let showcasePromise: Promise<void> | null = null;
 const SCHEMA_READY_VERSION = "2";
 
 async function schemaIsReady(): Promise<boolean> {
@@ -787,6 +789,13 @@ export async function ensureDbReady(seedDefault = !IS_PRODUCTION && process.env.
     });
   }
   await schemaPromise;
+  if (config.showcaseMode) {
+    showcasePromise ??= ensureShowcaseAccounts().catch((error) => {
+      showcasePromise = null;
+      throw error;
+    });
+    await showcasePromise;
+  }
   if (seedRequested && !seedPromise) {
     seedPromise = seedIfEmpty().catch((error) => {
       seedPromise = null;

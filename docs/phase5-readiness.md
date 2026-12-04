@@ -32,7 +32,7 @@ Desktop and mobile screenshots were inspected. Portable public-only captures are
 | `HOST`, `PORT` | Defaults: production listens on `0.0.0.0:3000`; the local development server and showcase default to loopback. Use the platform-assigned port when provided. |
 | `ALLOWED_EMAIL_DOMAIN`, `SMTP_*` | Optional. Domain filtering is not mailbox verification or institutional SSO. Email requires `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS`; without them, in-app notifications work and email contents are not logged. Delivery is attempted inline and failures fall back to in-app only. |
 
-The built entrypoint always selects production. A managed host or a remote database also enables production checks. Production refuses known seeded demo databases; development refuses a database already marked for production. There is no `/tmp` database fallback, privileged demo password, automatic staff enrollment, or production showcase seeding.
+The built entrypoint always selects production. A managed host or a remote database also enables production checks. Production refuses known seeded local demo databases; development refuses a database already marked for production. There is no `/tmp` database fallback or automatic staff enrollment through registration. An explicit `SHOWCASE_MODE=true` enables the three documented public demo accounts, including the staff desk, and creates only missing showcase accounts. Use it only for a public demonstration deployment. It does not enable local demo reset endpoints or seed report fixtures; `DEMO_MODE=true` remains prohibited in production. `APP_URL` must match the exact public HTTPS origin used by visitors, and environment changes require a new deployment.
 
 ## Operating behavior
 

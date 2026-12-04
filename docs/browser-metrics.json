@@ -8,25 +8,13 @@
   "errors": [],
   "expectedErrors": [],
   "expectedHttpFailures": [],
-  "warnings": [
-    {
-      "text": "[.WebGL-0x47d402484000] GL_INVALID_OPERATION: glBlitFramebuffer: Blit feedback loop: the read and draw framebuffers are the same.",
-      "page": "http://127.0.0.1:49550/?verification=6#explorer/metro-farmgate",
-      "location": {
-        "url": "http://127.0.0.1:49550/?verification=6#explorer/metro-farmgate",
-        "line": 0,
-        "column": 0,
-        "lineNumber": 0,
-        "columnNumber": 0
-      }
-    }
-  ],
+  "warnings": [],
   "expectedWarnings": [
     {
-      "text": "[.WebGL-0x470c01ad3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-      "page": "http://127.0.0.1:49550/?verification=2#explorer/diu",
+      "text": "[.WebGL-0x5d54019c0200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:34781/?verification=2#explorer/diu",
       "location": {
-        "url": "http://127.0.0.1:49550/?verification=2#explorer/diu",
+        "url": "http://127.0.0.1:34781/?verification=2#explorer/diu",
         "line": 0,
         "column": 0,
         "lineNumber": 0,
@@ -35,10 +23,10 @@
       "reason": "Native software renderer diagnostic during screenshot capture"
     },
     {
-      "text": "[.WebGL-0x470c01ad3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-      "page": "http://127.0.0.1:49550/?verification=2#explorer/diu",
+      "text": "[.WebGL-0x5d54019c0200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:34781/?verification=2#explorer/diu",
       "location": {
-        "url": "http://127.0.0.1:49550/?verification=2#explorer/diu",
+        "url": "http://127.0.0.1:34781/?verification=2#explorer/diu",
         "line": 0,
         "column": 0,
         "lineNumber": 0,
@@ -47,10 +35,10 @@
       "reason": "Native software renderer diagnostic during screenshot capture"
     },
     {
-      "text": "[.WebGL-0x470c01ad3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
-      "page": "http://127.0.0.1:49550/?verification=2#explorer/diu",
+      "text": "[.WebGL-0x5d54019c0200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "page": "http://127.0.0.1:34781/?verification=2#explorer/diu",
       "location": {
-        "url": "http://127.0.0.1:49550/?verification=2#explorer/diu",
+        "url": "http://127.0.0.1:34781/?verification=2#explorer/diu",
         "line": 0,
         "column": 0,
         "lineNumber": 0,
@@ -59,10 +47,10 @@
       "reason": "Native software renderer diagnostic during screenshot capture"
     },
     {
-      "text": "[.WebGL-0x470c01ad3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
-      "page": "http://127.0.0.1:49550/?verification=2#explorer/diu",
+      "text": "[.WebGL-0x5d54019c0200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)",
+      "page": "http://127.0.0.1:34781/?verification=2#explorer/diu",
       "location": {
-        "url": "http://127.0.0.1:49550/?verification=2#explorer/diu",
+        "url": "http://127.0.0.1:34781/?verification=2#explorer/diu",
         "line": 0,
         "column": 0,
         "lineNumber": 0,
@@ -80,33 +68,33 @@
       "mobile": false,
       "smoothZoom": true,
       "freePan": true,
-      "closeDistance": 43.74259233719707
+      "closeDistance": 43.74259233719699
     },
     {
       "place": "hospital",
       "mobile": false,
       "smoothZoom": true,
       "freePan": true,
-      "closeDistance": 73.34942062437305
+      "closeDistance": 73.34942062437324
     },
     {
       "place": "metro-farmgate",
       "mobile": false,
       "smoothZoom": true,
       "freePan": true,
-      "closeDistance": 15.184953001336213
+      "closeDistance": 15.184953001336133
     },
     {
       "place": "bashundhara",
       "mobile": false,
       "smoothZoom": true,
       "freePan": true,
-      "closeDistance": 24.39582707649058
+      "closeDistance": 24.395827076490303
     }
   ],
   "failure": {
     "name": "AssertionError",
     "operator": "==",
-    "location": "at navigationControls (E:\\campusfind\\tests\\unified-browser.cjs:1099:14)"
+    "location": "at navigationControls (E:\\campusfind\\tests\\unified-browser.cjs:1201:14)"
   }
 }

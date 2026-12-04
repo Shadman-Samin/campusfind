@@ -16,6 +16,7 @@ export function installEvents({ render, navigate, themeState, languageState }) {
         try {
             if (a === 'language') {
                 const scrollTop = window.scrollY;
+                const authMode = document.querySelector('#auth-form [data-action=auth-mode][aria-pressed=true]')?.dataset.id;
                 const savedForms = [...document.forms].map(form => [...form.querySelectorAll('input,select,textarea')].map(control => ({
                     name: control.name, occurrence: [...form.querySelectorAll('input,select,textarea')].filter(item => item.name === control.name).indexOf(control),
                     type: control.type, value: control.value, checked: control.checked, files: [...(control.files || [])]
@@ -24,6 +25,7 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                 applyStrings();
                 languageState();
                 await render();
+                if (authMode) document.querySelector(`#auth-form [data-action=auth-mode][data-id=${authMode}]`)?.click();
                 savedForms.forEach((saved, formIndex) => saved.forEach(value => {
                     const form = document.forms[formIndex];
                     const control = [...(form?.querySelectorAll('input,select,textarea') || [])].filter(item => item.name === value.name)[value.occurrence];

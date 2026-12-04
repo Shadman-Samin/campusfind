@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { config, IS_PRODUCTION } from "../config";
 import { db } from "../db";
 import { users } from "../db/schema";
+import { DEMO_EMAILS } from "../db/showcase-accounts";
 
 const COOKIE_NAME = "campusfind_session";
 const secretKey = new TextEncoder().encode(config.jwtSecret);
@@ -56,5 +57,6 @@ export async function getSessionUser(c: Context): Promise<SessionUser | null> {
   }
   const [user] = await db.select({ id: users.id, name: users.name, email: users.email, studentId: users.studentId, role: users.role })
     .from(users).where(eq(users.id, id));
+  if (user && !config.demoAccountsEnabled && DEMO_EMAILS.includes(user.email)) return null;
   return user ?? null;
 }

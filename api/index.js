@@ -67,6 +67,8 @@ var init_config = __esm({
       port: Number(process.env.PORT || 3e3),
       host: process.env.HOST || (IS_PRODUCTION ? "0.0.0.0" : "127.0.0.1"),
       nodeEnv: process.env.NODE_ENV || "development",
+      showcaseMode: IS_PRODUCTION && process.env.SHOWCASE_MODE === "true",
+      demoAccountsEnabled: IS_PRODUCTION ? process.env.SHOWCASE_MODE === "true" : process.env.DEMO_MODE === "true",
       appUrl,
       jwtSecret,
       handoverKey: suppliedKey || createHash("sha256").update(`local-pickup:${jwtSecret}`).digest("hex"),
@@ -151,7 +153,7 @@ import { HTTPException as HTTPException8 } from "hono/http-exception";
 import { bodyLimit } from "hono/body-limit";
 
 // src/db/init.ts
-import bcrypt from "bcryptjs";
+import bcrypt2 from "bcryptjs";
 import { createHmac } from "node:crypto";
 import { and, count, eq, isNull, notInArray, or, sql as sql2 } from "drizzle-orm";
 
@@ -1429,10 +1431,29 @@ async function ensureSchemaVersion(client2, migrations) {
   }
 }
 
+// src/db/showcase-accounts.ts
+init_config();
+import bcrypt from "bcryptjs";
+var DEMO_EMAILS = ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"];
+async function ensureShowcaseAccounts() {
+  if (!config.showcaseMode) throw new Error("SHOWCASE_MODE must be enabled to provision showcase accounts.");
+  const passwordHash = await bcrypt.hash("demo1234", 10);
+  const now = Date.now();
+  await client.batch([
+    ["student", "Shadman Samin", "251-35-536", "student"],
+    ["finder", "Nusrat Jahan", "251-35-418", "student"],
+    ["desk", "Campus Security Desk", "STAFF-01", "staff"]
+  ].map(([key3, name, studentId, role]) => ({
+    sql: "INSERT OR IGNORE INTO users (id, name, email, student_id, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    args: [`pub-demo-${key3}`, name, `${key3}@diu.edu.bd`, studentId, passwordHash, role, now]
+  })), "write");
+}
+
 // src/db/init.ts
 var schemaPromise = null;
 var seedPromise = null;
 var seedRequested = false;
+var showcasePromise = null;
 var SCHEMA_READY_VERSION = "2";
 async function schemaIsReady() {
   let state;
@@ -1947,6 +1968,106 @@ function ordinaryReports(now) {
       status: "OPEN",
       occurredAt: now - 24 * hour,
       createdAt: now - 24 * hour
+    },
+    {
+      id: "CF-1045",
+      photo: "casio-f91w",
+      userId: "usr-finder",
+      title: "Black Digital Watch at Uttara Center",
+      type: "FOUND",
+      category: "Accessories",
+      zone: "Uttara Center Metro Area \xB7 Concourse",
+      locationDetail: "Public bench beside the concourse",
+      description: "Found a black resin digital watch on a public bench near the concourse at Uttara Center Metro Station.",
+      privateVerificationDetail: "A small nick sits beside the third adjustment hole on the strap.",
+      verifyPrompt: "Describe a small distinguishing mark on the strap privately.",
+      custody: "FINDER",
+      sensitive: false,
+      visualType: "watch",
+      step: 1,
+      status: "OPEN",
+      occurredAt: now - 8 * hour,
+      createdAt: now - 8 * hour
+    },
+    {
+      id: "CF-1046",
+      photo: "travel-wallet",
+      userId: "usr-finder",
+      title: "Grey Zip Wallet at Bashundhara City",
+      type: "FOUND",
+      category: "Wallet",
+      zone: "Bashundhara City \xB7 Information desks",
+      locationDetail: "Public seating near the information desk",
+      description: "Found a slim grey nylon wallet with a wrist loop on public seating near an information desk at Bashundhara City.",
+      privateVerificationDetail: "A folded grocery receipt is tucked behind the clear card window.",
+      verifyPrompt: "Describe something inside the wallet privately.",
+      custody: "FINDER",
+      sensitive: false,
+      visualType: "wallet",
+      step: 1,
+      status: "OPEN",
+      occurredAt: now - 6 * hour,
+      createdAt: now - 6 * hour
+    },
+    {
+      id: "CF-1047",
+      photo: "keys-on-ring",
+      userId: "usr-desk",
+      title: "Small Key Set at Dhaka Medical College Hospital",
+      type: "FOUND",
+      category: "Keys",
+      zone: "Dhaka Medical College Hospital \xB7 Outpatient public area",
+      locationDetail: "Public waiting area near the information desk",
+      description: "A small set of keys on a green fabric loop was handed in from the public outpatient waiting area at Dhaka Medical College Hospital.",
+      privateVerificationDetail: "A tiny blue thread is knotted around the inside of the green loop.",
+      verifyPrompt: "Describe a concealed detail on the key loop privately.",
+      custody: "DESK",
+      sensitive: false,
+      visualType: "keys",
+      step: 1,
+      status: "OPEN",
+      occurredAt: now - 5 * hour,
+      createdAt: now - 5 * hour
+    },
+    {
+      id: "CF-1048",
+      photo: "backpack",
+      userId: "usr-finder",
+      title: "Sage-green Canvas Backpack at Farmgate",
+      type: "FOUND",
+      category: "Backpack",
+      zone: "Farmgate Metro Station \xB7 Concourse",
+      locationDetail: "Public seating beside the ticketing area",
+      description: "Found a sage-green canvas backpack with a front zip pocket on public seating near the concourse at Farmgate Metro Station.",
+      privateVerificationDetail: "A folded timetable with a red pen mark is inside the front pocket.",
+      verifyPrompt: "Describe a concealed item inside the backpack privately.",
+      custody: "FINDER",
+      sensitive: false,
+      visualType: "backpack",
+      step: 1,
+      status: "OPEN",
+      occurredAt: now - 7 * hour,
+      createdAt: now - 7 * hour
+    },
+    {
+      id: "CF-1049",
+      photo: "light-powerbank",
+      userId: "usr-desk",
+      title: "Anker PowerCore at Agargaon Metro Station",
+      type: "FOUND",
+      category: "Electronics",
+      zone: "Agargaon Metro Station \xB7 Concourse",
+      locationDetail: "Public bench near the concourse",
+      description: "A dark grey Anker PowerCore power bank was handed in after being found on a public bench at Agargaon Metro Station.",
+      privateVerificationDetail: "A short braided red USB-C cable was connected when it was found.",
+      verifyPrompt: "Describe what was attached to the power bank privately.",
+      custody: "DESK",
+      sensitive: false,
+      visualType: "powerbank",
+      step: 1,
+      status: "OPEN",
+      occurredAt: now - 4 * hour,
+      createdAt: now - 4 * hour
     }
   ];
 }
@@ -1960,7 +2081,7 @@ async function seedIfEmpty() {
     ...item,
     ...await fixturePhoto(photo, item.sensitive)
   })));
-  const demoHash = await bcrypt.hash("demo1234", 10);
+  const demoHash = await bcrypt2.hash("demo1234", 10);
   await db.insert(users).values([
     {
       id: "usr-student",
@@ -2042,6 +2163,13 @@ async function ensureDbReady(seedDefault = !IS_PRODUCTION && process.env.DEMO_MO
     });
   }
   await schemaPromise;
+  if (config.showcaseMode) {
+    showcasePromise ??= ensureShowcaseAccounts().catch((error) => {
+      showcasePromise = null;
+      throw error;
+    });
+    await showcasePromise;
+  }
   if (seedRequested && !seedPromise) {
     seedPromise = seedIfEmpty().catch((error) => {
       seedPromise = null;
@@ -2054,7 +2182,7 @@ async function ensureDbReady(seedDefault = !IS_PRODUCTION && process.env.DEMO_MO
 // src/routes/auth.ts
 init_config();
 import crypto3 from "node:crypto";
-import bcrypt2 from "bcryptjs";
+import bcrypt3 from "bcryptjs";
 import { and as and2, count as count2, eq as eq4, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -2094,6 +2222,7 @@ async function getSessionUser(c) {
     return null;
   }
   const [user2] = await db.select({ id: users.id, name: users.name, email: users.email, studentId: users.studentId, role: users.role }).from(users).where(eq2(users.id, id));
+  if (user2 && !config.demoAccountsEnabled && DEMO_EMAILS.includes(user2.email)) return null;
   return user2 ?? null;
 }
 
@@ -2170,8 +2299,8 @@ async function unreadCount(userId) {
 }
 authRoutes.get("/me", async (c) => {
   const user2 = await getSessionUser(c);
-  if (!user2) return c.json({ user: null, unreadNotifications: 0, allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === "true" });
-  return c.json({ user: user2, unreadNotifications: await unreadCount(user2.id), allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: !IS_PRODUCTION && process.env.DEMO_MODE === "true" });
+  if (!user2) return c.json({ user: null, unreadNotifications: 0, allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: config.demoAccountsEnabled });
+  return c.json({ user: user2, unreadNotifications: await unreadCount(user2.id), allowedEmailDomain: config.allowedEmailDomain || null, demoEnabled: config.demoAccountsEnabled });
 });
 authRoutes.patch("/me", async (c) => {
   const user2 = await getSessionUser(c);
@@ -2188,12 +2317,12 @@ authRoutes.post("/register", async (c) => {
     return c.json({ error: parsed.error.issues.find((issue) => issue.path[0] === "password")?.message || "Enter a valid email address and a name of at least two characters." }, 400);
   }
   const email = parsed.data.email.trim().toLowerCase();
-  if (process.env.DEMO_MODE !== "true" && ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"].includes(email)) return c.json({ error: "Demo accounts are disabled." }, 401);
+  if (IS_PRODUCTION && DEMO_EMAILS.includes(email)) {
+    return c.json({ error: "This address is reserved for demonstrations." }, 400);
+  }
+  if (!config.demoAccountsEnabled && DEMO_EMAILS.includes(email)) return c.json({ error: "Demo accounts are disabled." }, 401);
   const retry = await takeAuthSlot("register:account", email, 5);
   if (retry) return throttled(c, retry);
-  if (IS_PRODUCTION && ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"].includes(email)) {
-    return c.json({ error: "This address is reserved for local demonstrations." }, 400);
-  }
   if (config.allowedEmailDomain && !email.endsWith(`@${config.allowedEmailDomain}`)) {
     return c.json({ error: `Please use your @${config.allowedEmailDomain} email address.` }, 400);
   }
@@ -2202,7 +2331,7 @@ authRoutes.post("/register", async (c) => {
     return c.json({ error: "An account with this email already exists." }, 409);
   }
   const id = `usr-${crypto3.randomUUID()}`;
-  const passwordHash = await bcrypt2.hash(parsed.data.password, 10);
+  const passwordHash = await bcrypt3.hash(parsed.data.password, 10);
   await db.insert(users).values({
     id,
     name: parsed.data.name.trim(),
@@ -2229,14 +2358,14 @@ authRoutes.post("/login", async (c) => {
     return c.json({ error: "Valid email and password are required." }, 400);
   }
   const email = parsed.data.email.trim().toLowerCase();
-  if (process.env.DEMO_MODE !== "true" && ["student@diu.edu.bd", "finder@diu.edu.bd", "desk@diu.edu.bd"].includes(email)) return c.json({ error: "Demo accounts are disabled." }, 401);
+  if (!config.demoAccountsEnabled && DEMO_EMAILS.includes(email)) return c.json({ error: "Demo accounts are disabled." }, 401);
   const retry = await takeAuthSlot("login:account", email, 10);
   if (retry) return throttled(c, retry);
   const [user2] = await db.select().from(users).where(eq4(users.email, email));
   if (!user2) {
     return c.json({ error: "Invalid email or password." }, 401);
   }
-  const ok = await bcrypt2.compare(parsed.data.password, user2.passwordHash);
+  const ok = await bcrypt3.compare(parsed.data.password, user2.passwordHash);
   if (!ok) {
     return c.json({ error: "Invalid email or password." }, 401);
   }

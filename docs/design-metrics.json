@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-04T11:02:28.538Z",
+  "measuredAt": "2026-12-04T17:01:13.064Z",
   "tokenSource": "public/tokens.css",
   "scope": "Unified CampusFind shell, page modules and optional venue assets.",
   "pass": true,
@@ -677,8 +677,8 @@
   },
   "assets": {
     "initialJavaScript": {
-      "bytes": 255278,
-      "gzipBytes": 78500,
+      "bytes": 255117,
+      "gzipBytes": 78551,
       "files": [
         {
           "file": "public/theme-init.js",
@@ -752,8 +752,8 @@
         },
         {
           "file": "public/js/events.js",
-          "bytes": 18826,
-          "gzipBytes": 4434
+          "bytes": 18665,
+          "gzipBytes": 4485
         },
         {
           "file": "public/js/presenter.js",
@@ -806,13 +806,13 @@
       ]
     },
     "lazySceneJavaScript": {
-      "bytes": 921250,
-      "gzipBytes": 232928,
+      "bytes": 921267,
+      "gzipBytes": 232936,
       "files": [
         {
           "file": "public/vendor/scene.js",
-          "bytes": 921250,
-          "gzipBytes": 232928
+          "bytes": 921267,
+          "gzipBytes": 232936
         }
       ],
       "budgetGzipBytes": 256000,
