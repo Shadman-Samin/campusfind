@@ -100,6 +100,24 @@ const distractors = [
     description: "One silver house key with a red plastic cap and no keyring, found below the noticeboard at DIU Gate 01.",
     privateVerificationDetail: "The hidden reverse face of the plastic cap has an embossed crescent.",
   },
+  {
+    id: "CF-DEMO-UTTARA-WATCH", category: "Accessories", visualType: "watch", photo: "casio-f91w",
+    title: "Black digital watch at Uttara Center", zone: "Uttara Center Metro Area · Concourse", locationDetail: "Public bench beside the concourse", ageHours: 18,
+    description: "A black resin digital watch was found on a public bench near the concourse at Uttara Center Metro Station.",
+    privateVerificationDetail: "The strap has a small nick beside its third adjustment hole.",
+  },
+  {
+    id: "CF-DEMO-BASHUNDHARA-WALLET", category: "Wallet", visualType: "wallet", photo: "travel-wallet",
+    title: "Grey zip wallet at Bashundhara City", zone: "Bashundhara City · Information desks", locationDetail: "Public seating near the information desk", ageHours: 14,
+    description: "A slim grey nylon wallet with a wrist loop was found on public seating near an information desk at Bashundhara City.",
+    privateVerificationDetail: "A folded grocery receipt is tucked behind the clear card window.",
+  },
+  {
+    id: "CF-DEMO-HOSPITAL-KEYS", category: "Keys", visualType: "keys", photo: "keys-on-ring",
+    title: "Small key set at Dhaka Medical College Hospital", zone: "Dhaka Medical College Hospital · Outpatient public area", locationDetail: "Public waiting area near the information desk", ageHours: 9,
+    description: "A small set of keys on a green fabric loop was found in the public outpatient waiting area at Dhaka Medical College Hospital.",
+    privateVerificationDetail: "A tiny blue thread is knotted around the inside of the green loop.",
+  },
 ] as const;
 
 function publicMatchItem(item: Item): MatchableItem {

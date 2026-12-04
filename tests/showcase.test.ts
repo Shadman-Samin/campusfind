@@ -34,6 +34,8 @@ const { users, items, matches, claims, notifications } = await import("../src/db
 const { ensureDbReady } = await import("../src/db/init");
 const { buildItemText, computeMatch } = await import("../src/ai/matcher");
 const { getEmbeddingProvider } = await import("../src/ai/provider");
+const { campusPlaceFor } = await import("../src/routes/ui");
+const { places } = await import("../src/network/places");
 
 after(() => {
   client.close();
@@ -58,11 +60,11 @@ const photoReports = {
   "airpods-case": ["CF-1041", "CF-1043"],
   "wallet-front": ["CF-1040", "CF-DEMO-WALLET-F"],
   "wallet-back": ["CF-1044", "CF-DEMO-WALLET-L"],
-  "casio-f91w": ["CF-1039"], "bike-key": ["CF-1038"], "anker-powercore": ["CF-1037"],
-  "keys-on-stone": ["CF-DEMO-KEYS-L"], "keys-on-ring": ["CF-DEMO-KEYS-F"],
+  "casio-f91w": ["CF-1039", "CF-1045", "CF-DEMO-UTTARA-WATCH"], "bike-key": ["CF-1038"], "anker-powercore": ["CF-1037"],
+  "keys-on-stone": ["CF-DEMO-KEYS-L"], "keys-on-ring": ["CF-DEMO-KEYS-F", "CF-1047", "CF-DEMO-HOSPITAL-KEYS"],
   "earbuds-and-case": ["CF-DEMO-EARBUDS-L"], "earbuds-case": ["CF-DEMO-EARBUDS-F"],
-  "backpack": ["CF-DEMO-BACKPACK-L", "CF-DEMO-BACKPACK-F"],
-  "travel-wallet": ["CF-DEMO-NYLON-WALLET"], "light-powerbank": ["CF-DEMO-POWERBANK"], "house-key": ["CF-DEMO-HOUSE-KEY"],
+  "backpack": ["CF-1048", "CF-DEMO-BACKPACK-L", "CF-DEMO-BACKPACK-F"],
+  "travel-wallet": ["CF-DEMO-NYLON-WALLET", "CF-1046", "CF-DEMO-BASHUNDHARA-WALLET"], "light-powerbank": ["CF-DEMO-POWERBANK", "CF-1049"], "house-key": ["CF-DEMO-HOUSE-KEY"],
 };
 
 async function assertBundledPhoto(id: string, privateUrl: string | null) {
@@ -106,7 +108,7 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     await assert.doesNotReject(async () => { showcase = await import("../src/db/showcase"); });
   });
 
-  test("schema-only initialization leaves out the original eight reports", async () => {
+  test("schema-only initialization leaves out the ordinary demo reports", async () => {
     assert.deepEqual(await counts(), { users: 0, items: 0, matches: 0, claims: 0, notifications: 0 });
   });
 
@@ -136,7 +138,7 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     });
     report = await showcase.seedShowcase();
     assert.equal(report.fresh, true);
-    assert.deepEqual(report.inserted, { users: 3, items: 15, matches: 6, claims: 3, notifications: 7 });
+    assert.deepEqual(report.inserted, { users: 3, items: 18, matches: 6, claims: 3, notifications: 7 });
     assert.deepEqual(await counts(), report.inserted);
     const accounts = await db.select().from(users);
     assert.deepEqual(accounts.map((row) => [row.name, row.email, row.role]).sort(), [
@@ -149,6 +151,14 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
       assert.ok(await bcrypt.compare("demo1234", account.passwordHash));
       assert.notEqual(account.passwordHash, "demo1234");
     }
+  });
+
+  test("showcase places reports in every listed location", async () => {
+    const reports = await db.select({ zone: items.zone }).from(items);
+    assert.deepEqual(
+      [...new Set(reports.map((row) => campusPlaceFor(row.zone)))].sort(),
+      places.map((place) => place.id).sort(),
+    );
   });
 
   test("showcase has six distinct typed pairs with valid claim owners and checkpoint states", async () => {
@@ -191,8 +201,8 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
       }
     }
     const unrelated = reports.filter((row) => !/-[LF]$/.test(row.id));
-    assert.equal(unrelated.length, 3);
-    assert.equal(new Set(unrelated.map((row) => row.title)).size, 3);
+    assert.equal(unrelated.length, 6);
+    assert.equal(new Set(unrelated.map((row) => row.title)).size, 6);
     assert.ok(unrelated.every((row) => row.status === "OPEN" && row.step === 1));
     assert.ok(!links.some((link) => unrelated.some((row) => row.id === link.lostItemId || row.id === link.foundItemId)));
     const bilingual = links.find((row) => row.id === "M-DEMO-EARBUDS");
@@ -251,8 +261,8 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     const rows = await db.select().from(items);
     const ownershipClaims = await db.select().from(claims);
     const alerts = await db.select().from(notifications);
-    assert.equal(embeddingInputs.length, 15);
-    assert.equal(new Set(embeddingInputs).size, 15);
+    assert.equal(embeddingInputs.length, 18);
+    assert.equal(new Set(embeddingInputs).size, 18);
     for (const row of rows) assert.ok(embeddingInputs.includes(buildItemText(row)));
     const publicProjection = rows.map(({ title, description, category, zone, locationDetail, verifyPrompt }) => ({ title, description, category, zone, locationDetail, verifyPrompt }));
     const publicText = JSON.stringify([publicProjection, alerts.map(({ title, message }) => ({ title, message })), embeddingInputs, report]);
@@ -343,14 +353,18 @@ function runSeed(url: string, ...args: string[]) {
   });
 }
 
-test("ordinary demo seeds all eight original illustrations, even with disk upload storage", async () => {
+test("ordinary demo seeds reports for every place, even with disk upload storage", async () => {
   const url = fixtureUrl(path.join(root, "ordinary photos.db"));
   const seeded = runSeed(url);
   assert.equal(seeded.status, 0, seeded.stderr);
   const fixture = createClient({ url });
   try {
-    const rows = (await fixture.execute("SELECT id, public_image_url, private_image_url FROM items")).rows;
-    assert.equal(rows.length, 8);
+    const rows = (await fixture.execute("SELECT id, zone, public_image_url, private_image_url FROM items")).rows;
+    assert.equal(rows.length, 13);
+    assert.deepEqual(
+      [...new Set(rows.map((row) => campusPlaceFor(String(row.zone))))].sort(),
+      places.map((place) => place.id).sort(),
+    );
     for (const row of rows) {
       await assertBundledPhoto(String(row.id), row.private_image_url as string | null);
       const privateBytes = imageBytes(row.private_image_url as string);
@@ -402,7 +416,7 @@ test("photo-only CLI updates missing ordinary fixture media explicitly, never ed
     const before = await snapshot();
     const result = refresh(filename);
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(await photoCount(), 6, "only the six untouched fixtures missing both photos should change");
+    assert.equal(await photoCount(), 11, "only untouched demo fixtures missing both photos should change");
     assert.equal((await fixture.execute("SELECT private_image_url FROM items WHERE id='CF-1039'")).rows[0].private_image_url, "private-photo-to-keep");
     assert.equal((await fixture.execute("SELECT public_image_url FROM items WHERE id='CF-1038'")).rows[0].public_image_url, null);
     const refreshed = (await fixture.execute("SELECT * FROM items WHERE id='CF-1042'")).rows[0];
@@ -415,15 +429,15 @@ test("photo-only CLI updates missing ordinary fixture media explicitly, never ed
     await fixture.execute("UPDATE items SET public_image_url=NULL, private_image_url=NULL WHERE id='CF-1042'");
     await fixture.execute("CREATE TABLE deployment_keys (purpose TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)");
     assert.notEqual(refresh(filename).status, 0, "refuse a production-marked database");
-    assert.equal(await photoCount(), 5);
+    assert.equal(await photoCount(), 10);
     await fixture.execute("DROP TABLE deployment_keys");
     await fixture.execute("INSERT INTO items (id,user_id,title,type,category,zone,description,occurred_at,created_at) VALUES ('other','usr-student','New report','LOST','Keys','AB4','Not a fixture',1,1)");
     assert.notEqual(refresh(filename).status, 0, "refuse a database with reports outside the fixture IDs");
-    assert.equal(await photoCount(), 5);
+    assert.equal(await photoCount(), 10);
     await fixture.execute("DELETE FROM items WHERE id='other'");
     await fixture.execute("INSERT INTO users (id,name,email,password_hash,created_at) VALUES ('unrelated','Student','student@example.test','test',1)");
     assert.notEqual(refresh(filename).status, 0, "refuse a mixed/student database");
-    assert.equal(await photoCount(), 5);
+    assert.equal(await photoCount(), 10);
     const missing = path.join(root, "must not create.db");
     assert.notEqual(refresh(missing).status, 0);
     assert.equal(fs.existsSync(missing), false);
@@ -446,14 +460,14 @@ test("showcase prepare-only CLI creates different fresh databases and ignores an
       const output = JSON.parse(result.stdout.trim());
       assert.equal(output.fresh, true);
       assert.equal(output.port, 3107);
-      assert.deepEqual(output.inserted, { users: 3, items: 15, matches: 6, claims: 3, notifications: 7 });
+      assert.deepEqual(output.inserted, { users: 3, items: 18, matches: 6, claims: 3, notifications: 7 });
       assert.notEqual(output.databasePath, originalPath);
       assert.ok(path.relative(presentation, output.databasePath).startsWith("campusfind-demo-"));
       assert.equal(output.databaseUrl, fixtureUrl(output.databasePath));
       assert.ok(fs.existsSync(output.databasePath));
       const prepared = createClient({ url: output.databaseUrl });
       try {
-        assert.equal(Number((await prepared.execute("SELECT COUNT(*) AS count FROM items")).rows[0].count), 15);
+        assert.equal(Number((await prepared.execute("SELECT COUNT(*) AS count FROM items")).rows[0].count), 18);
         const rows = (await prepared.execute("SELECT private_verification_detail FROM items")).rows;
         for (const row of rows) assert.ok(!result.stdout.includes(String(row.private_verification_detail)), "CLI printed a private answer");
         const codes = (await prepared.execute("SELECT handover_code FROM claims WHERE handover_code IS NOT NULL")).rows;
