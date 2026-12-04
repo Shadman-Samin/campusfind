@@ -7,7 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "prebuild": "npm run build:explorer && npm run check:design",
     "build": "esbuild src/start.ts --bundle --packages=external --format=esm --platform=node --target=node20 --outfile=dist/server.js && node -e \"require('node:fs').cpSync('src/db/photos','dist/photos',{recursive:true})\"",
-    "build:vercel": "esbuild api/hono.ts --bundle --packages=external --format=esm --platform=node --target=node20 --outfile=api/index.js",
+    "build:vercel": "esbuild api/hono.ts --bundle --packages=external --format=esm --platform=node --target=node20 --outfile=api/index.js && node -e \"require('node:fs').cpSync('src/db/photos','api/photos',{recursive:true})\"",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.cjs",

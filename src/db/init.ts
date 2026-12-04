@@ -8,7 +8,7 @@ import { config, IS_PRODUCTION } from "../config";
 import { fixturePhoto } from "./fixture-photo";
 import { refreshBundledDemoPhotos } from "./demo-media";
 import { ensureSchemaVersion } from "./migrations";
-import { ensureShowcaseAccounts } from "./showcase-accounts";
+import { ensureShowcaseAccounts, ensureShowcaseReports } from "./showcase-accounts";
 
 let schemaPromise: Promise<void> | null = null;
 let seedPromise: Promise<void> | null = null;
@@ -790,7 +790,10 @@ export async function ensureDbReady(seedDefault = !IS_PRODUCTION && process.env.
   }
   await schemaPromise;
   if (config.showcaseMode) {
-    showcasePromise ??= ensureShowcaseAccounts().catch((error) => {
+    showcasePromise ??= (async () => {
+      await ensureShowcaseAccounts();
+      await ensureShowcaseReports();
+    })().catch((error) => {
       showcasePromise = null;
       throw error;
     });
