@@ -21,7 +21,7 @@ For the orientation scene only, the mapped DIU Cafeteria and Basketball Ground p
 - **AG — DIU Department of Architecture, Architecture Layout Plan:** [PDF](https://daffodilvarsity.edu.bd/charter-guidebook/Arch%20Layout%20Plan%20for%20DIU%20Students%2C%20Guardians%2C%20and%20Visitors-architecture.pdf). This is evidence for the listed office/building and floor relationships below. It is not a campus coordinate map.
 - **LOC — DIU official location page:** [DIU Location](https://daffodilvarsity.edu.bd/location). It identifies the campus address as Daffodil Smart City, Birulia, Savar, Dhaka-1216 and links a general map location; it does not provide a surveyed site plan.
 - **OSM — feature-level OpenStreetMap data.** Coordinate figures below are the coordinates published for the named OSM feature and are cited through Mapcarta pages that identify the corresponding OSM feature ID. These are mapped feature points, not a claim of survey accuracy: [OpenStreetMap contributors and licence](https://www.openstreetmap.org/copyright).
-- **Reference HTML — `diu_campus_map_accuracy_refined.html` in this repository.** It supplies visual style and a hand-authored schematic scene. Its local X/Z values and generated geometry are not authoritative location evidence and are not repeated as real-world measurements here.
+- **Schematic scene — `public/diu-campus.js`, with the original map reference in `tests/fixtures/maps/diuCampus.html`.** These retain the hand-authored scene used for orientation and regression checks. Their local X/Z values and generated geometry are not authoritative location evidence and are not repeated as real-world measurements here.
 
 ## Location inventory
 

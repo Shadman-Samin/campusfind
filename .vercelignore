@@ -16,3 +16,8 @@ presentation/
 .backups/
 .recovery-work/
 .superpowers/
+audit_screenshots/
+icons/
+logo/
+/*.md
+/*.html

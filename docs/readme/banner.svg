@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">CampusFind — One less thing missing.</title>
+  <desc id="banner-desc">A forest-green CampusFind banner with an illustrated campus map connecting lost reports, found reports and a private ownership claim. Public details. Private proof. Human decisions.</desc>
+  <defs>
+    <pattern id="map-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#A8BDB6" opacity="0.44"/>
+    </pattern>
+    <filter id="card-shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#12262B" flood-opacity="0.1"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="420" rx="24" fill="#164D3D"/>
+  <path d="M0 395H630" stroke="#6F8F87" stroke-opacity="0.36"/>
+  <circle cx="30" cy="395" r="5" fill="#FF6A3D"/>
+  <path d="M612 0V420" stroke="#6F8F87" stroke-opacity="0.16"/>
+
+  <g transform="translate(64 48)">
+    <rect width="43" height="43" rx="13" fill="#F4EBC7"/>
+    <path d="M21.5 9C15.1 9 10.5 13.6 10.5 19.5c0 7.4 11 15 11 15s11-7.6 11-15C32.5 13.6 27.9 9 21.5 9Z" fill="none" stroke="#164D3D" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="m17 20 3 3 6-7" fill="none" stroke="#164D3D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g font-family="'Trebuchet MS', 'Segoe UI', sans-serif">
+    <text x="121" y="78" font-size="28" font-weight="700" letter-spacing="-0.9" fill="#FBFDFC">CampusFind</text>
+    <text x="64" y="171" font-size="61" font-weight="700" letter-spacing="-2.3" fill="#FBFDFC">One less thing</text>
+    <text x="64" y="237" font-size="61" font-weight="700" letter-spacing="-2.3" fill="#F4EBC7">missing.</text>
+  </g>
+  <g font-family="'Segoe UI', sans-serif">
+    <text x="66" y="290" font-size="18" fill="#D9E8E1">Public details. Private proof. Human decisions.</text>
+    <g fill="#C5D8CF" font-size="11" font-weight="600" letter-spacing="2.1">
+      <text x="66" y="355">REPORT</text>
+      <text x="182" y="355">COMPARE</text>
+      <text x="317" y="355">RETURN</text>
+    </g>
+    <path d="M143 351h19m-5-4 5 4-5 4M279 351h19m-5-4 5 4-5 4" fill="none" stroke="#94B8A7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <g transform="translate(651 34)">
+    <rect width="515" height="352" rx="28" fill="#EDF2F0"/>
+    <rect x="16" y="16" width="483" height="320" rx="18" fill="url(#map-grid)"/>
+
+    <!-- An original, illustrative campus plan: paths, buildings and green space. -->
+    <path d="M18 250H172V157H284V24M264 336V245H498M25 60H190M404 20V142H497" fill="none" stroke="#FBFDFC" stroke-width="17" stroke-linejoin="round"/>
+    <path d="M18 250H172V157H284V24M264 336V245H498M25 60H190M404 20V142H497" fill="none" stroke="#C5D2CD" stroke-width="1.5" stroke-linejoin="round"/>
+    <rect x="218" y="63" width="118" height="59" rx="9" fill="#C5D8CF" stroke="#94B5A5"/>
+    <path d="M231 79h92M231 90h92M231 101h92" stroke="#EDF2F0" stroke-width="3"/>
+    <rect x="44" y="174" width="81" height="43" rx="8" fill="#D9E5DE" stroke="#A8BDB6"/>
+    <path d="M59 185v21m16-21v21m16-21v21m16-21v21" stroke="#A8BDB6" stroke-width="2"/>
+    <rect x="345" y="271" width="101" height="44" rx="8" fill="#D8E3DC" stroke="#A8BDB6"/>
+    <path d="M359 283h72m-72 12h72" stroke="#A8BDB6" stroke-width="2"/>
+    <rect x="325" y="157" width="53" height="46" rx="12" fill="#F4EBC7" stroke="#D8CEAA"/>
+    <path d="M339 171h25v18h-25zM351.5 171v18" fill="none" stroke="#BAAD7C" stroke-width="2"/>
+    <g fill="#A7C3AE" stroke="#EDF2F0" stroke-width="2">
+      <circle cx="51" cy="286" r="13"/>
+      <circle cx="76" cy="296" r="11"/>
+      <circle cx="55" cy="312" r="10"/>
+      <circle cx="452" cy="61" r="12"/>
+      <circle cx="473" cy="78" r="10"/>
+      <circle cx="455" cy="95" r="12"/>
+    </g>
+
+    <path d="M137 124C137 157 205 165 205 200S295 210 322 240 289 283 251 293" fill="none" stroke="#EDF2F0" stroke-width="9" stroke-linecap="round"/>
+    <path d="M137 124C137 157 205 165 205 200S295 210 322 240 289 283 251 293" fill="none" stroke="#FF6A3D" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 9"/>
+    <circle cx="205" cy="200" r="8" fill="#FF6A3D" stroke="#FBFDFC" stroke-width="4"/>
+
+    <!-- Three public-facing workflow cards; no report or ownership data. -->
+    <g transform="translate(43 39) rotate(-5 100 43)" filter="url(#card-shadow)">
+      <rect width="200" height="86" rx="15" fill="#FBFDFC" stroke="#C5D2CD"/>
+      <circle cx="15" cy="43" r="3.5" fill="#EDF2F0" stroke="#C5D2CD"/>
+      <rect x="30" y="21" width="42" height="45" rx="10" fill="#F8E3DA"/>
+      <path d="M43 37v-3a8 8 0 0 1 16 0v3m-19 0h22v18H40Z" fill="none" stroke="#A93A12" stroke-width="2" stroke-linejoin="round"/>
+      <text x="87" y="35" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#A93A12">LOST</text>
+      <text x="87" y="57" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="600" fill="#12262B">Describe it.</text>
+    </g>
+
+    <g transform="translate(279 155) rotate(4 100 43)" filter="url(#card-shadow)">
+      <rect width="200" height="86" rx="15" fill="#FBFDFC" stroke="#C5D2CD"/>
+      <circle cx="15" cy="43" r="3.5" fill="#EDF2F0" stroke="#C5D2CD"/>
+      <rect x="30" y="21" width="42" height="45" rx="10" fill="#DDEEE4"/>
+      <circle cx="47" cy="38" r="7" fill="none" stroke="#176443" stroke-width="2"/>
+      <path d="m52 43 10 10m-5-5 4-4m-1 7 4-4" fill="none" stroke="#176443" stroke-width="2" stroke-linecap="round"/>
+      <text x="87" y="35" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#176443">FOUND</text>
+      <text x="87" y="57" font-family="'Segoe UI', sans-serif" font-size="14" font-weight="600" fill="#12262B">Compare details.</text>
+    </g>
+
+    <g transform="translate(114 266) rotate(-3 110 33)" filter="url(#card-shadow)">
+      <rect width="221" height="67" rx="15" fill="#164D3D"/>
+      <circle cx="15" cy="33.5" r="3.5" fill="#759A87"/>
+      <circle cx="49" cy="34" r="15" fill="#F4EBC7"/>
+      <path d="m42 34 5 5 9-10" fill="none" stroke="#164D3D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="77" y="28" font-family="'Segoe UI', sans-serif" font-size="10" font-weight="700" letter-spacing="1.6" fill="#C5D8CF">CLAIM</text>
+      <text x="77" y="49" font-family="'Segoe UI', sans-serif" font-size="15" font-weight="600" fill="#FBFDFC">Review privately.</text>
+    </g>
+
+    <g transform="translate(460 289)" fill="none" stroke="#6F8F87" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 17V0m-5 8 5-8 5 8"/>
+      <circle cx="0" cy="25" r="2" fill="#6F8F87" stroke="none"/>
+    </g>
+  </g>
+</svg>

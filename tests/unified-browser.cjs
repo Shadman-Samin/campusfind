@@ -863,7 +863,7 @@ async function campusModel(browser) {
   } finally { await context.close(); }
 }
 async function dmcCampus(browser) {
-  const supplied = fs.readFileSync(path.join(root, 'dmcCampus.html'), 'utf8').replace(/\r\n/g, '\n');
+  const supplied = fs.readFileSync(path.join(root, 'tests/fixtures/maps/dmcCampus.html'), 'utf8').replace(/\r\n/g, '\n');
   const integrated = fs.readFileSync(path.join(root, 'public/dmc-campus.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(integrated.slice(integrated.indexOf('const mat = '), integrated.indexOf('// Connect existing report areas')),
     supplied.slice(supplied.indexOf('const mat = '), supplied.indexOf('// Camera locations / transitions')),

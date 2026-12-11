@@ -1,15 +1,24 @@
+# Dependencies and generated builds
 node_modules/
 dist/
-api/photos/
+/api/index.js
+/api/photos/
+/public/vendor/scene.js
+
+# Local configuration, databases and uploads
+.env
+.env.*
+!.env.example
+.vercel/
 data/
 uploads/
-.env
-.env.local
-.vercel/
 *.db
 *.db-shm
 *.db-wal
+
+# Local tooling and work directories
 .DS_Store
+Thumbs.db
 *.log
 .~lock.*#
 .superpowers/
@@ -18,15 +27,24 @@ uploads/
 .test-tmp/
 .backups/
 
-# Presentation deliverables and authored sources are tracked; disposable capture
-# environments, model caches, and private raw evidence stay local.
-presentation/work/test_app/
-presentation/work/demo_app/
-presentation/work/test_logs/
-presentation/work/demo_tmp/
-presentation/work/lo_profile/
-presentation/work/private_evidence/
-presentation/work/capture_video/
-presentation/work/compressed/
-presentation/work/temp/
-presentation/work/*.png
+# Generated evidence and presentation material
+/audit_screenshots/
+/presentation/
+/matching-*.json
+# Keep only maintained development documentation here.
+/docs/*
+!/docs/UI_ARCHITECTURE.md
+!/docs/DESIGN_SYSTEM.md
+!/docs/DIU_MAP_ACCURACY.md
+!/docs/DEPLOYMENT.md
+!/docs/readme/
+
+# Historical prompts, audits, prototypes and duplicate source artwork
+/*_AGENT_PROMPT.md
+/PROJECT_AUDIT*.md
+/CAMPUSFIND_*BRIEF.md
+/UI_3D_SPEC.md
+/explanation.md
+/*.html
+/icons/
+/logo/

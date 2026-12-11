@@ -76,12 +76,12 @@ test('Farmgate zones stay unchanged while DIU zones expose honest spatial metada
 });
 
 test('the area catalogue covers every clickable landmark in both supplied campus maps', async () => {
-    const diuSource = readFileSync(new URL('../diuCampus.html', import.meta.url), 'utf8');
+    const diuSource = readFileSync(new URL('./fixtures/maps/diuCampus.html', import.meta.url), 'utf8');
     const locations = diuSource.split('const locations = [')[1].split('\n];')[0];
     const poiIds = [...locations.matchAll(/\{id:'([^']+)'/g)].map(match => match[1]).sort();
     assert.equal(poiIds.length, 31, 'The supplied DIU map contains 31 distinct POIs');
     assert.deepEqual(sceneAreas.diu.map(zone => zone.model_id).sort(), poiIds);
-    const dmcSource = readFileSync(new URL('../dmcCampus.html', import.meta.url), 'utf8');
+    const dmcSource = readFileSync(new URL('./fixtures/maps/dmcCampus.html', import.meta.url), 'utf8');
     const landmarkNames = [...dmcSource.matchAll(/(?:userData\.landmark\s*=\s*|createBlock\()\{name:'([^']+)'/g)].map(match => match[1]).sort();
     assert.equal(landmarkNames.length, 24, 'The supplied DMC map contains 24 distinct landmarks');
     assert.deepEqual(sceneAreas.hospital.map(zone => zone.model_id).sort(), landmarkNames);

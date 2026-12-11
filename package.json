@@ -4,6 +4,7 @@
   "description": "University AI Lost & Found Matching System (Hono + TypeScript + Drizzle/libSQL + Cross-Lingual NLP)",
   "type": "module",
   "scripts": {
+    "predev": "npm run build:explorer",
     "dev": "tsx watch src/server.ts",
     "prebuild": "npm run build:explorer && npm run check:design",
     "build": "esbuild src/start.ts --bundle --packages=external --format=esm --platform=node --target=node20 --outfile=dist/server.js && node -e \"require('node:fs').cpSync('src/db/photos','dist/photos',{recursive:true})\"",
@@ -12,9 +13,12 @@
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.cjs",
     "test:local": "node tests/run.cjs --local",
+    "pretest:browser": "npm run build:explorer",
     "test:browser": "node tests/run-browser.cjs",
+    "pretest:browser:local": "npm run build:explorer",
     "test:browser:local": "node tests/run-browser.cjs --local",
     "test:production": "node tests/run-production.cjs",
+    "predemo": "npm run build:explorer",
     "demo": "tsx src/demo.ts",
     "demo:check": "node tests/run.cjs --network",
     "eval:matching": "tsx scripts/eval-matching.ts",
@@ -22,6 +26,7 @@
     "eval:network": "tsx scripts/eval-network.ts",
     "build:explorer": "node scripts/build-explorer.mjs",
     "check:design": "node scripts/check-design.mjs",
+    "pretest:beacon": "npm run build:explorer",
     "test:beacon": "node tests/run-browser.cjs --beacon",
     "test:zones": "node tests/run.cjs --zones",
     "prebuild:vercel": "npm run build:explorer && npm run check:design"
