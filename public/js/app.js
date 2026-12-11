@@ -15,6 +15,8 @@ window.beaconIcon = icon;
 let disposeVenue, disposeHome, disposeMatches;
 export async function render() {
     const generation = ++state.generation;
+    pages.rememberFeed();
+    let scrollTop = 0;
     disposeMatches?.();
     disposeMatches = null;
     disposeVenue?.();
@@ -24,12 +26,18 @@ export async function render() {
     let [name, id = ''] = location.hash.slice(1).split('/');
     name = ({ activity: 'recovery', architecture: 'how', 'report-form': 'report', feed: 'reports' })[name] || name || 'home';
     id = decodeURIComponent(id);
+    const section = name === 'detail' ? (['home', 'reports', 'places', 'matches', 'recovery'].includes(state.navSection) ? state.navSection : state.detailNavSection || 'reports')
+        : ({ place: 'places', explorer: 'places', edit: 'reports', 'report-claim': 'report', saved: 'profile', inbox: 'profile', desk: 'profile', signin: 'profile' })[name] || name;
+    if (name === 'detail') state.detailNavSection = section;
+    state.navSection = section;
     state.view = name;
     state.id = id;
-    document.querySelectorAll('[data-nav]').forEach(a => {
-        a.classList.toggle('active', a.dataset.nav === name);
-        if (a.dataset.nav === name)
-            a.setAttribute('aria-current', 'page');
+    document.querySelectorAll('[data-nav],.bottom-nav .report-tab').forEach(a => {
+        const current = a.closest('.bottom-nav') && section === 'recovery' ? 'profile' : section;
+        const active = (a.dataset.nav || 'report') === current;
+        a.classList.toggle('active', active);
+        if (active)
+            a.setAttribute('aria-current', (a.dataset.nav || 'report') === name ? 'page' : 'location');
         else
             a.removeAttribute('aria-current');
     });
@@ -45,7 +53,7 @@ export async function render() {
     wizard.dispose();
     try {
         let html;
-        if (['report', 'edit'].includes(name) && !state.user) {
+        if (['report', 'report-claim', 'edit'].includes(name) && !state.user) {
             state.returnTo = name + (id ? '/' + id : '');
             html = account.auth();
         }
@@ -70,8 +78,9 @@ export async function render() {
                     html = await places.explorer(id);
                     break;
                 case 'report':
+                case 'report-claim':
                 case 'edit':
-                    html = await wizard.wizard(name === 'edit' ? id : null, name === 'report' ? id : '');
+                    html = await wizard.wizard(name === 'edit' ? id : null, name === 'report' ? id : '', name === 'report-claim' ? id : '');
                     break;
                 case 'matches':
                     html = await pages.matches();
@@ -102,31 +111,24 @@ export async function render() {
         if (generation !== state.generation)
             return;
         screen.innerHTML = html;
-        screen.setAttribute('aria-busy', 'false');
         if (name === 'home') disposeHome = mountHome();
         if (name === 'matches') disposeMatches = pages.mountMatches();
         if (name === 'reports') {
-            pages.resetFeed();
-            if (state.pendingSearch) {
-                const f = $('feed-form');
-                for (const key of ['q', 'type', 'category', 'zone', 'sort'])
-                    if (f.elements.namedItem(key))
-                        f.elements.namedItem(key).value = state.pendingSearch[key] || (['type', 'category', 'zone'].includes(key) ? 'ALL' : key === 'sort' ? 'newest' : '');
-                f.querySelectorAll('[data-action=feed-type]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === f.elements.type.value)));
-                const expanded = ['category', 'zone'].some(key => f.elements[key].value !== 'ALL') || f.elements.sort.value !== 'newest';
-                $('feed-filters').hidden = !expanded;
-                f.querySelector('[data-action=filters]').setAttribute('aria-expanded', String(expanded));
-                state.pendingSearch = null;
-            }
+            scrollTop = pages.restoreFeed();
             await pages.filterFeed(false, true);
         }
-        if (['report', 'edit'].includes(name) && state.user)
+        if (['report', 'report-claim', 'edit'].includes(name) && state.user)
             wizard.mountWizard();
         if (name === 'explorer')
             disposeVenue = await places.mountVenue(id);
         if (name === 'recovery')
             recovery.countdown();
         account.afterRender();
+        if (name === 'detail' && state.pendingClaim?.itemId === id) {
+            const pending = state.pendingClaim;
+            state.pendingClaim = null;
+            await pages.claim(id, pending.lostItemId).catch(error => toast(error.message));
+        }
     }
     catch (error) {
         if (generation !== state.generation)
@@ -136,8 +138,10 @@ export async function render() {
 <p>${esc(error.message)}</p>${btn(s.retry, 'retry', '', 'primary')}</div>`;
         screen.setAttribute('aria-busy', 'false');
     }
-    window.scrollTo(0, 0);
-    $('content').focus({ preventScroll: true });
+    if (generation !== state.generation) return;
+    window.scrollTo(0, scrollTop);
+    screen.setAttribute('aria-busy', 'false');
+    if (!$('modal').open) $('content').focus({ preventScroll: true });
 }
 export function navigate(hash) {
     if (location.hash === '#' + hash)

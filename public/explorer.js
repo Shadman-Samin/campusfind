@@ -16,8 +16,8 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     link.dataset.venueStyles = '';
     document.head.append(link);
   }
-  let disposed = false, generation = 0, scene = null, sceneVersion = 0;
-  let mode = '3d', selectedZone = null, selectedItem = null, expanded = null, separated = false, dusk = false;
+  let disposed = false, generation = 0, scene = null, venueMap = null, sceneVersion = 0;
+  let mode = '2d', selectedZone = null, selectedItem = null, expanded = null, separated = false, dusk = false;
   let type = '', range = '', category = '', statusFilter = '', search = '', fromDate = '', toDate = '', data = null, sourceData = null, lastError = '';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const el = name => container.querySelector(`[data-venue="${name}"]`);
@@ -37,7 +37,7 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     <p class="venue-status" data-venue="status" role="status">${s.copyLoadingZonesAndRealReportActivity}</p>
     <div class="venue-layout"><div class="venue-spatial-column">
       <div class="venue-stage" data-venue="stage" aria-busy="true"><div class="venue-skeleton" role="status"><span></span><p>${s.copyPreparingTheLocalVenueModel}</p></div></div>
-      <div class="venue-scene-controls"><button type="button" data-venue-command="zoom-in" aria-label="${s.mapZoomIn}" title="${s.mapZoomIn}">+</button><button type="button" data-venue-command="zoom-out" aria-label="${s.mapZoomOut}" title="${s.mapZoomOut}">&#8722;</button><button type="button" data-venue-command="reset">${s.copyResetView}</button><button type="button" data-venue-command="levels" aria-pressed="false" data-venue="levels-control">${s.copySeparateLevels}</button><button type="button" data-venue-command="dusk" aria-pressed="false">${s.copyDaylight}</button><span class="small muted" data-venue="help">${s.mapNavigationHelp}</span></div>
+      <div class="venue-scene-controls"><div class="venue-view-switch" role="group" aria-label="Map view"><button type="button" data-venue-command="2d" aria-pressed="true">${s.mapView2D}</button><button type="button" data-venue-command="3d" aria-pressed="false">${s.mapView3D}</button></div><button type="button" data-venue-command="zoom-in" aria-label="${s.mapZoomIn}" title="${s.mapZoomIn}">+</button><button type="button" data-venue-command="zoom-out" aria-label="${s.mapZoomOut}" title="${s.mapZoomOut}">&#8722;</button><button type="button" data-venue-command="reset">${s.copyResetView}</button><button type="button" data-venue-command="levels" aria-pressed="false" data-venue="levels-control">${s.copySeparateLevels}</button><button type="button" data-venue-command="dusk" aria-pressed="false">${s.copyDaylight}</button><span class="small muted" data-venue="help">${s.mapNavigationHelp}</span></div>
       <div class="venue-legend" aria-label="${s.copySceneSignals}"><span class="venue-type lost">${icon('lost',16)} ${s.lost}</span><span class="venue-type found">${icon('found',16)} ${s.found}</span><span class="venue-type sighting">${icon('sighting',16)} ${s.sighting}</span><span class="venue-type match">${icon('match',16)} ${s.possible}</span><span class="small muted" data-venue="scene-note">${s.copy3DScenePositionsAreIllustrative}</span></div>
       <section class="venue-report-panel" data-venue="panel" aria-label="${s.copySelectedReport}"><h3>${s.copyAPlaceForEveryLead}</h3><p class="muted">${s.copySelectAZoneOrAReportOnlyPublicDetails}</p></section>
       <button type="button" data-venue-command="new-report">${s.copyReportAtThisPlace}</button>
@@ -47,6 +47,7 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
 
   function groups() { return data ? [...data.zones, data.unspecified].filter(Boolean) : []; }
   function findItem(key) { return groups().flatMap(z => z.items).find(i => itemKey(i) === key); }
+  function publicItems() { return [...new Map(groups().flatMap(z => z.items).map(item => [item.id, item])).values()]; }
   function applyFilters() {
     if (!sourceData) return;
     const start = fromDate ? Date.parse(`${fromDate}T00:00:00+06:00`) : -Infinity;
@@ -75,7 +76,7 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     const zoneSelect = el('zone');
     zoneSelect.innerHTML = `<option value="">${s.copyAllAreas}</option>` + sourceData.zones.map(z => `<option value="${escape(z.id)}">${escape(localizeValue(z.name))}</option>`).join('') + `<option value="unspecified">${s.copyUnspecifiedArea}</option>`;
     zoneSelect.value = selectedZone || '';
-    el('accuracy').textContent = s.copy3DSceneForOrientationOnly;
+    el('accuracy').textContent = mode === '2d' ? 'OpenStreetMap · public report points and approximate areas' : s.copy3DSceneForOrientationOnly;
     el('levels-control').hidden = !sourceData.zones.some(z => z.level > 0);
     el('stage').dataset.environment = venues.find(v => v.id === placeId)?.scene || 'venue';
   }
@@ -123,13 +124,49 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
       el('panel').innerHTML=`<h3>${s.copyAPlaceForEveryLead}</h3><p class="muted">${s.copySelectAZoneOrReportOnlyPublicDetailsAppear}</p>`;
     }
   }
+  function updateViewButtons() {
+    container.querySelectorAll('[data-venue-command="2d"],[data-venue-command="3d"]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.venueCommand === mode)));
+  }
+  async function loadMap() {
+    if (disposed || !data) return;
+    const viewRequest = ++sceneVersion;
+    updateViewButtons();
+    scene?.dispose(); scene = null;
+    el('stage').setAttribute('aria-busy', 'true');
+    status('Loading 2D OpenStreetMap…');
+    try {
+      const { createPublicMap } = await import('/venue-map.js');
+      if (disposed || viewRequest !== sceneVersion) return;
+      const place = venues.find(v => v.id === placeId);
+      venueMap = await createPublicMap(el('stage'), {
+        place, items: publicItems(), selectedItem: findItem(selectedItem),
+        onItem: item => chooseItem(itemKey(item), false),
+        onNearby: async (origin, radius) => {
+          const query = new URLSearchParams({ lat: String(origin.lat), lng: String(origin.lng), radius: String(radius), originRadius: String(origin.radiusMeters || 0) });
+          const response = await api(`/nearby?${query}`);
+          return response.results || [];
+        },
+      });
+      el('stage').setAttribute('aria-busy', 'false');
+      el('help').textContent = s.mapPanZoomHelp;
+      status(s.mapAccuracyLegend);
+      updateViewButtons();
+    } catch {
+      if (!disposed && viewRequest === sceneVersion) {
+        venueMap = null;
+        el('stage').setAttribute('aria-busy', 'false');
+        el('stage').innerHTML = `<div class="venue-error"><h3>${s.mapUnavailableTitle}</h3><p>${s.mapUnavailableBody}</p><button type="button" data-venue-command="3d">${s.mapView3D}</button></div>`;
+        status(s.mapUnavailableTitle);
+      }
+    }
+  }
   function chooseZone(id, focusCamera = true) {
     selectedZone = id || null;
     el('zone').value = selectedZone || '';
     selectedItem = null;
     if (expanded && expanded !== selectedZone) expanded = null;
     renderList(true); renderPanel();
-    scene?.selectItem(null); scene?.selectZone(selectedZone, focusCamera);
+    venueMap?.selectItem(null); scene?.selectItem(null); scene?.selectZone(selectedZone, focusCamera);
     const zone = groups().find(z => (z.id || 'unspecified') === selectedZone);
     announce(selectedZone ? `${zone?.name || s.copyUnspecifiedArea} ${s.selectedComma} ${zone ? count(zone) : 0} ${s.recordsPeriod}` : s.copyVenueViewReset);
   }
@@ -141,6 +178,7 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     el('zone').value = selectedZone;
     expanded = selectedZone;
     renderList(zoneChanged); renderPanel();
+    venueMap?.selectItem(item);
     scene?.setActivity(data.zones, expanded); scene?.selectItem(key); if (focusCamera) scene?.selectZone(selectedZone);
     announce(`${({lost:s.lost,found:s.found,sighting:s.sighting})[typeOf(item)]}: ${itemTitle(item)}, ${groups().find(z => z.id === selectedZone)?.name || s.copyUnspecifiedArea}.`);
   }
@@ -148,9 +186,10 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     if (disposed || !data) return;
     const sceneRequest = ++sceneVersion;
     mode = '3d';
+    updateViewButtons();
     el('help').textContent = s.copyDragToOrbitScrollToZoomRightDragTo;
     el('stage').setAttribute('aria-busy', 'true');
-    scene?.dispose(); scene = null;
+      scene?.dispose(); scene = null; venueMap?.dispose(); venueMap = null;
 
     el('stage').innerHTML = `<div class="venue-skeleton" role="status"><span></span><p>${s.copyLoadingTheLocal3DEngine}</p></div>`;
     status(s.copyLoading3DViewReportsAndZonesRemainAvailableIn);
@@ -197,8 +236,10 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
       lastError = '';
       if (selectedItem && !findItem(selectedItem)) selectedItem = null;
       renderList(); renderPanel();
-      if (scene) { scene.setActivity(data.zones,expanded); scene.setMatches(data.matches); status(s.copy3DExplorerRealZoneActivityRefreshed); el('stage').setAttribute('aria-busy','false'); }
-      else await loadScene();
+      if (mode === '3d' && scene) { scene.setActivity(data.zones,expanded); scene.setMatches(data.matches); status(s.copy3DExplorerRealZoneActivityRefreshed); el('stage').setAttribute('aria-busy','false'); }
+      else if (mode === '2d' && venueMap) { venueMap.setItems(publicItems()); el('stage').setAttribute('aria-busy','false'); }
+      else if (mode === '3d') await loadScene();
+      else await loadMap();
     } catch (error) {
       if (disposed || version !== generation) return;
       lastError = error.message;
@@ -219,10 +260,11 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     const match = data?.matches.find(m => m.id === matchId);
     if (command === 'place') onPlace(placeId);
     else if (command === 'refresh') refresh();
+    else if (command === '2d' || command === '3d') { mode = command; updateFilterOptions(); command === '2d' ? loadMap() : loadScene(); }
     else if (command === 'new-report') onNewReport?.(placeId, event.target.closest('[data-venue-zone-id]')?.dataset.venueZoneId || selectedZone);
     else if (command === 'dusk') { dusk=!dusk;event.target.closest('button').setAttribute('aria-pressed',String(dusk));event.target.closest('button').textContent=dusk?s.dusk:s.copyDaylight;scene?.setDusk(dusk);announce(dusk?s.copyDuskLightingSelected:s.copyDaylightSelected); }
-    else if (command === 'zoom-in' || command === 'zoom-out') scene?.zoom(command === 'zoom-in' ? -1 : 1);
-    else if (command === 'reset') { expanded=null; chooseZone(null, false); scene?.reset(); }
+    else if (command === 'zoom-in' || command === 'zoom-out') (mode === '2d' ? venueMap : scene)?.zoom(command === 'zoom-in' ? -1 : 1);
+    else if (command === 'reset') { expanded=null; chooseZone(null, false); (mode === '2d' ? venueMap : scene)?.reset(); }
     else if (command === 'levels') { separated=!separated; event.target.closest('button').setAttribute('aria-pressed',String(separated)); scene?.setSeparated(separated); announce(separated?s.copyPlatformLevelSeparated:s.copyPlatformLevelRestored); }
     else if (match) onMatch?.(match.match_id || match.id, match.source || 'network');
     else if (zone) chooseZone(zone);
@@ -241,12 +283,12 @@ export async function mountExplorer(container, { placeId, venues = [], api, onRe
     if (event.target === el('search')) return;
     applyFilters();renderList();renderPanel();
     if(selectedItem&&!findItem(selectedItem)){selectedItem=null;scene?.selectItem(null);}
-    scene?.setActivity(data.zones,expanded); scene?.setMatches(data.matches);
+    if (mode === '2d') venueMap?.setItems(publicItems()); else { scene?.setActivity(data.zones,expanded); scene?.setMatches(data.matches); }
   };
-  const onInput = event => {if(event.target===el('search')){search=event.target.value;applyFilters();renderList();renderPanel();scene?.setActivity(data.zones,expanded);scene?.setMatches(data.matches);}};
-  const onReduced = () => loadScene();
+  const onInput = event => {if(event.target===el('search')){search=event.target.value;applyFilters();renderList();renderPanel();if(mode==='2d')venueMap?.setItems(publicItems());else{scene?.setActivity(data.zones,expanded);scene?.setMatches(data.matches);}}};
+  const onReduced = () => mode === '3d' ? loadScene() : loadMap();
   container.addEventListener('click',onClick); container.addEventListener('change',onChange);container.addEventListener('input',onInput); reduced.addEventListener('change',onReduced);
-  container.__venueExplorer = { selectZone:chooseZone, setView:loadScene, refresh, getMetrics:()=>({mode, lastError, ...(scene?.getMetrics() || {draws:0,triangles:0}),records:groups().reduce((n,z)=>n+count(z),0)}) };
+  container.__venueExplorer = { selectZone:chooseZone, setView: mode === '2d' ? loadMap : loadScene, refresh, getMetrics:()=>({mode, lastError, ...(scene?.getMetrics() || {draws:0,triangles:0}),records:groups().reduce((n,z)=>n+count(z),0)}) };
   await refresh();
-  return () => { disposed=true; generation++; scene?.dispose(); container.removeEventListener('click',onClick); container.removeEventListener('change',onChange);container.removeEventListener('input',onInput); reduced.removeEventListener('change',onReduced); delete container.__venueExplorer; };
+  return () => { disposed=true; generation++; scene?.dispose(); venueMap?.dispose(); container.removeEventListener('click',onClick); container.removeEventListener('change',onChange);container.removeEventListener('input',onInput); reduced.removeEventListener('change',onReduced); delete container.__venueExplorer; };
 }

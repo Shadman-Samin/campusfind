@@ -1,18 +1,31 @@
 // Delegated actions keep templates free of inline handlers.
 // Forms show local validation and server errors without losing entered text.
 // Mutations reload the shared data before returning to a case or report.
-import { state, $, api, esc, s, icon, toast, modal, refresh } from './core.js';
-import { filterFeed, filterMatches, claim, selectPhoto, openPhoto } from './pages.js';
-import { advance, removePhoto, publish } from './wizard.js';
+import { state, $, api, esc, s, icon, toast, modal, refresh, number, busy } from './core.js';
+import { filterFeed, clearFeedFilter, filterMatches, claim, selectPhoto, openPhoto } from './pages.js';
+import { advance, removePhoto, publish, clearMapLocation } from './wizard.js';
 import { review, messages, changeTab } from './recovery.js';
 import { presenter, presentAction } from './presenter.js';
 import { applyStrings, getLanguage, setLanguage } from './strings.js';
 export function installEvents({ render, navigate, themeState, languageState }) {
+    const pendingActions = new Set();
     document.addEventListener('click', async (event) => {
         const el = event.target.closest('[data-action]');
-        if (!el)
+        if (!el || el.disabled)
             return;
         const a = el.dataset.action, id = el.dataset.id;
+        const label = ({ rescore: s.polishChecking, 'refresh-recovery': s.polishChecking, retry: s.polishChecking,
+            claim: s.polishWorking, messages: s.polishWorking, notification: s.polishWorking,
+            watch: s.polishSaving, 'save-search': s.polishSaving, 'apply-search': s.polishWorking,
+            'remove-search': s.polishSaving, 'remove-watch': s.polishSaving,
+            approve: s.polishSaving, reject: s.polishSaving, renew: s.polishSaving,
+            dismiss: s.polishSaving, 'read-all': s.polishSaving, 'resolve-problem': s.polishSaving,
+            'custody-intake': s.polishSaving, 'custody-store': s.polishSaving, 'custody-release': s.polishSaving })[a];
+        const pendingKey = (['approve', 'reject', 'renew'].includes(a) ? 'review' : a) + ':' + (id || '');
+        if (pendingActions.has(pendingKey)) return;
+        if (label) pendingActions.add(pendingKey);
+        const restoreBusy = label ? busy(el, label) : () => {};
+        let replacementLabel;
         try {
             if (a === 'language') {
                 const scrollTop = window.scrollY;
@@ -24,6 +37,7 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                 setLanguage(getLanguage() === 'en' ? 'bn' : 'en');
                 applyStrings();
                 languageState();
+                $('unread').textContent = state.unreadNotifications ? number(state.unreadNotifications) : '';
                 await render();
                 if (authMode) document.querySelector(`#auth-form [data-action=auth-mode][data-id=${authMode}]`)?.click();
                 savedForms.forEach((saved, formIndex) => saved.forEach(value => {
@@ -71,7 +85,7 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                 const input = el.previousElementSibling, show = input.type === 'password';
                 input.type = show ? 'text' : 'password';
                 el.innerHTML = icon(show ? 'eye-off' : 'eye');
-                el.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                el.setAttribute('aria-label', show ? s.polishHidePassword : s.polishShowPassword);
                 return;
             }
             if (a === 'logout') {
@@ -104,6 +118,10 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                 await filterFeed();
                 return;
             }
+            if (a === 'clear-feed-filter') {
+                await clearFeedFilter(id);
+                return;
+            }
             if (a === 'more') {
                 await filterFeed(true);
                 return;
@@ -118,6 +136,10 @@ export function installEvents({ render, navigate, themeState, languageState }) {
             }
             if (a === 'remove-photo') {
                 removePhoto(id);
+                return;
+            }
+            if (a === 'clear-map-location') {
+                clearMapLocation();
                 return;
             }
             if (a === 'select-photo') {
@@ -138,7 +160,8 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                     navigate('signin');
                     return;
                 }
-                await claim(id);
+                const match = state.matches?.find(row => row.id === el.closest('[data-match-id]')?.dataset.matchId);
+                await claim(id, match?.lostReport.id, el);
                 return;
             }
             if (a === 'approve' || a === 'reject' || a === 'renew') {
@@ -161,7 +184,7 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                 return;
             }
             if (a === 'messages') {
-                await messages(id);
+                await messages(id, el);
                 return;
             }
             if (a === 'sighting' || a === 'problem') {
@@ -185,8 +208,12 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                 return;
             }
             if (a === 'watch') {
-                await api('/api/watchlists/items/' + encodeURIComponent(id), {});
-                toast(s.copyReportAddedToYourWatchlist);
+                const watching = el.getAttribute('aria-pressed') === 'true';
+                await api('/api/watchlists/items/' + encodeURIComponent(id), watching ? undefined : {}, watching ? 'DELETE' : 'POST');
+                state.detailWatching = !watching;
+                replacementLabel = watching ? s.copyWatchThisReport : s.polishWatching;
+                el.setAttribute('aria-pressed', String(!watching));
+                toast(watching ? s.polishWatchStopped : s.copyReportAddedToYourWatchlist);
                 return;
             }
             if (a === 'save-search') {
@@ -195,7 +222,7 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                     return;
                 }
                 const d = Object.fromEntries(new FormData($('feed-form')));
-                await api('/api/watchlists/searches', { name: d.q || s.copyCampusReports, q: d.q, type: d.type, zone: d.zone === 'ALL' ? '' : d.zone, category: d.category === 'ALL' ? '' : d.category, sort: d.sort });
+                await api('/api/watchlists/searches', { name: d.q || s.copyCampusReports, q: d.q, type: d.type, zone: d.zone === 'ALL' ? '' : d.zone, category: d.category === 'ALL' ? '' : d.category, colour: d.colour, since: d.since, sort: d.sort });
                 toast(s.copySearchSavedFindItInYourAccountMenu);
                 return;
             }
@@ -221,21 +248,33 @@ export function installEvents({ render, navigate, themeState, languageState }) {
             }
             if (a === 'dismiss') {
                 await api('/api/items/matches/' + encodeURIComponent(id) + '/dismiss', { dismissed: true }, 'PATCH');
-                toast(s.copyLeadHiddenFromYourMatches);
+                const filter = state.matchFilter, scrollTop = window.scrollY;
                 await render();
+                if (state.view === 'matches') { filterMatches(filter); window.scrollTo(0, scrollTop); }
+                toast(s.copyLeadHiddenFromYourMatches, { label: s.polishUndo, run: async () => {
+                    await api('/api/items/matches/' + encodeURIComponent(id) + '/dismiss', { dismissed: false }, 'PATCH');
+                    if (state.view === 'matches') {
+                        const scrollTop = window.scrollY;
+                        await render();
+                        filterMatches(filter);
+                        window.scrollTo(0, scrollTop);
+                    }
+                    toast(s.polishLeadRestored);
+                } });
                 return;
             }
             if (a === 'rescore') {
+                const generation = state.generation;
                 await api('/api/items/matches/rescore', {});
                 toast(s.copyYourPossibleMatchesAreUpToDate);
-                await render();
+                if (generation === state.generation) await render();
                 return;
             }
             if (a === 'notification') {
                 const n = state.notifications.find(n => n.id === id);
                 await api('/api/notifications/read', { ids: [id] });
                 await refresh();
-                navigate(/claim|handover|pickup|return/i.test(n.title) ? 'recovery' : n.itemId ? 'detail/' + encodeURIComponent(n.itemId) : 'matches');
+                navigate(n.destination);
                 return;
             }
             if (a === 'read-all') {
@@ -274,14 +313,26 @@ export function installEvents({ render, navigate, themeState, languageState }) {
         catch (error) {
             toast(error.message);
         }
+        finally {
+            pendingActions.delete(pendingKey);
+            restoreBusy(replacementLabel);
+        }
     });
     document.addEventListener('submit', async (event) => {
         const f = event.target;
         if (f.method === 'dialog')
             return;
         event.preventDefault();
+        if (f.getAttribute('aria-busy') === 'true') return;
+        f.setAttribute('aria-busy', 'true');
         const controls = [...f.querySelectorAll('button[type=submit],button:not([type])')];
-        controls.forEach(b => b.disabled = true);
+        const label = f.id === 'report-form' ? (state.editId ? s.polishSaving : s.polishPublishing)
+            : ['claim-form', 'message-form', 'problem-form'].includes(f.id) ? s.polishSending
+            : f.id === 'sighting-form' ? s.polishPublishing
+            : ['home-search', 'feed-form'].includes(f.id) ? s.polishSearching : s.polishSaving;
+        const restoreButtons = controls.map(button => busy(button, label));
+        const alert = f.querySelector('.form-error');
+        if (alert) alert.textContent = '';
         try {
             const data = () => Object.fromEntries(new FormData(f));
             if (f.id === 'auth-form') {
@@ -369,7 +420,8 @@ export function installEvents({ render, navigate, themeState, languageState }) {
                 toast(error.message);
         }
         finally {
-            controls.forEach(b => b.disabled = false);
+            f.removeAttribute('aria-busy');
+            restoreButtons.forEach(restore => restore());
         }
     });
     document.addEventListener('input', event => {

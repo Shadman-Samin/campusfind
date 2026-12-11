@@ -1,0 +1,243 @@
+{
+  "error": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.venue-canvas') to be visible\u001b[22m\n",
+  "manifest": [
+    {
+      "file": "01-home.png",
+      "label": "Place-first home search",
+      "slide": 1,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 380,
+        "top": 300,
+        "width": 1260,
+        "height": 1200
+      },
+      "raw": "work/private_evidence/01-home.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible.",
+      "box": {
+        "x": 190,
+        "y": 150,
+        "width": 630,
+        "height": 600
+      }
+    },
+    {
+      "file": "02-reports.png",
+      "label": "Real Farmgate search results; item illustration excluded in selected crop",
+      "slide": 6,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 402,
+        "top": 1633,
+        "width": 764,
+        "height": 520
+      },
+      "raw": "work/private_evidence/02-reports.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "03-report.png",
+      "label": "Lost Farmgate backpack: public details",
+      "slide": 7,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 1867,
+        "top": 520,
+        "width": 933,
+        "height": 1337
+      },
+      "raw": "work/private_evidence/03-report.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "04-matches.png",
+      "label": "Public descriptions and plain-language ranking; no illustration region",
+      "slide": 7,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 400,
+        "top": 1880,
+        "width": 2400,
+        "height": 1757
+      },
+      "raw": "work/private_evidence/04-matches.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible.",
+      "box": {
+        "x": 200,
+        "y": 940.21875,
+        "width": 1200,
+        "height": 878.546875
+      },
+      "matchId": "M-DEMO-FARMGATE"
+    },
+    {
+      "file": "05-found-detail.png",
+      "label": "Found Farmgate backpack: public details",
+      "slide": 6,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 1867,
+        "top": 632,
+        "width": 933,
+        "height": 1169
+      },
+      "raw": "work/private_evidence/05-found-detail.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "06-claim-proof.png",
+      "label": "Authenticated private claim form; proof answer redacted",
+      "slide": 7,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 960,
+        "top": 282,
+        "width": 1280,
+        "height": 1235
+      },
+      "raw": "work/private_evidence/06-claim-proof.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "07-claim-pending.png",
+      "label": "Student awaits human review",
+      "slide": 6,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 450,
+        "top": 1744,
+        "width": 2300,
+        "height": 515
+      },
+      "raw": "work/private_evidence/07-claim-pending.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "08-finder-review.png",
+      "label": "Finder compares private proof; identifying strings redacted",
+      "slide": 7,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 450,
+        "top": 1744,
+        "width": 2300,
+        "height": 850
+      },
+      "raw": "work/private_evidence/08-finder-review.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "09-approved.png",
+      "label": "Human-approved claim ready for handover; private proof redacted",
+      "slide": 7,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 450,
+        "top": 1744,
+        "width": 2300,
+        "height": 992
+      },
+      "raw": "work/private_evidence/09-approved.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "10-pickup-code.png",
+      "label": "Authenticated pickup-code panel with digits redacted",
+      "slide": 7,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 450,
+        "top": 1744,
+        "width": 2300,
+        "height": 515
+      },
+      "raw": "work/private_evidence/10-pickup-code.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "11-resolved.png",
+      "label": "Farmgate handover completed; linked lost report returned",
+      "slide": 7,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 400,
+        "top": 862,
+        "width": 2400,
+        "height": 1755
+      },
+      "raw": "work/private_evidence/11-resolved.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    },
+    {
+      "file": "12-multilingual.png",
+      "label": "Seeded Bangla lost report matched to an English found report",
+      "slide": 6,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 400,
+        "top": 8353,
+        "width": 2400,
+        "height": 1762
+      },
+      "raw": "work/private_evidence/12-multilingual.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible.",
+      "box": {
+        "x": 200,
+        "y": 4176.265625,
+        "width": 1200,
+        "height": 880.953125
+      }
+    },
+    {
+      "file": "13-diu-explorer.png",
+      "label": "Running DIU 3D venue explorer",
+      "slide": 6,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 400,
+        "top": 610,
+        "width": 2400,
+        "height": 2275
+      },
+      "raw": "work/private_evidence/13-diu-explorer.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    }
+  ],
+  "marks": [
+    {
+      "stage": "Report",
+      "persona": "owner",
+      "seconds": 33.567
+    },
+    {
+      "stage": "Match",
+      "persona": "owner",
+      "seconds": 42.435
+    },
+    {
+      "stage": "Private claim",
+      "persona": "owner",
+      "seconds": 62.249
+    },
+    {
+      "stage": "Human review",
+      "persona": "finder",
+      "seconds": 84.643
+    },
+    {
+      "stage": "Approved",
+      "persona": "finder",
+      "seconds": 99.831
+    },
+    {
+      "stage": "Pickup code",
+      "persona": "owner",
+      "seconds": 111.742
+    },
+    {
+      "stage": "Returned",
+      "persona": "owner",
+      "seconds": 128.333
+    }
+  ]
+}

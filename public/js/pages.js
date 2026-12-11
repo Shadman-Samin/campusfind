@@ -1,7 +1,7 @@
 // Public home, searchable feed, report details and personal match comparisons.
 // Every report card reads the same campus records, including place views.
 // Private claim questions are requested only after the user starts a claim.
-import { state, $, api, esc, text, icon, s, englishStrings, localizeValue, btn, link, heading, empty, card, art, chip, date, reporterLabel, timeline, gated, modal, toast } from './core.js';
+import { state, $, api, esc, text, icon, s, englishStrings, localizeValue, btn, link, heading, empty, card, art, chip, date, reporterLabel, timeline, gated, modal, toast, number } from './core.js';
 import { explorerHighlights } from './places.js';
 import { homeHeadline, homeActivity } from './home.js';
 import { getLanguage } from './strings.js';
@@ -44,7 +44,7 @@ ${explorerHighlights()}</section>
 <time>${date(r.createdAt)}</time>${icon('arrow')}</a>`).join('') || `<p class="muted">${s.copyYourCommunitySUpdatesWillAppearHere}</p>`}</div></section>`;
 }
 export function reports() {
-    return heading(s.copyTheCampusNoticeboard, s.copySmallDetailsNewPossibilities, s.copySearchInEnglishবলOrBanglishKeepAn) + `<form id="feed-form">
+    return heading(s.copyTheCampusNoticeboard, s.copyBrowseReports, s.copySearchInEnglishবলOrBanglishKeepAn) + `<form id="feed-form">
 <div class="toolbar feed-search">
 <label class="sr-only" for="feed-q">${s.copySearchReports}</label>
 <input id="feed-q" name="q" type="search" placeholder="${s.copyAGreyBagKeysAFamiliarDetail}">
@@ -61,38 +61,76 @@ export function reports() {
 <label>${s.copySort}<select name="sort">
 <option value="newest">${s.copyNewestFirst}</option>
 <option value="oldest">${s.copyOldestFirst}</option></select></label></div></form>
+<div id="feed-applied" class="applied-filters" role="group" aria-label="${s.polishActiveFilters}" hidden></div>
 <div class="section-head">
 <p id="feed-count" class="muted small"></p>${btn(s.copySaveThisSearch, 'save-search', '', 'ghost')}</div>
 <div id="feed-results" class="report-grid"></div>
 <div class="load-more">${btn(s.copyShowMore, 'more')}</div>`;
 }
 let limit = 12;
-export function resetFeed() {
-    limit = 12;
+let feedRequest = 0;
+const feedDefaults = { q: '', type: 'ALL', category: 'ALL', zone: 'ALL', colour: '', since: '', sort: 'newest' };
+export function rememberFeed() {
+    const form = $('feed-form');
+    if (form) state.feed = { values: Object.fromEntries(new FormData(form)), limit, expanded: !$('feed-filters').hidden, scroll: window.scrollY };
+}
+export function restoreFeed() {
+    const form = $('feed-form'), pending = state.pendingSearch;
+    const saved = pending ? { values: pending, limit: 12, scroll: 0 } : state.feed;
+    limit = saved?.limit || 12;
+    for (const [key, fallback] of Object.entries(feedDefaults)) form.elements.namedItem(key).value = saved?.values[key] || fallback;
+    const expanded = saved?.expanded ?? ['category', 'zone', 'colour', 'since', 'sort'].some(key => form.elements.namedItem(key).value !== feedDefaults[key]);
+    $('feed-filters').hidden = !expanded;
+    form.querySelector('[data-action=filters]').setAttribute('aria-expanded', String(expanded));
+    form.querySelectorAll('[data-action=feed-type]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.id === form.elements.type.value)));
+    state.pendingSearch = null;
+    return saved?.scroll || 0;
+}
+export async function clearFeedFilter(key) {
+    const form = $('feed-form');
+    for (const name of key === 'all' ? Object.keys(feedDefaults) : [key]) {
+        if (Object.hasOwn(feedDefaults, name)) form.elements.namedItem(name).value = feedDefaults[name];
+    }
+    form.querySelectorAll('[data-action=feed-type]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.id === form.elements.type.value)));
+    await filterFeed();
 }
 export async function filterFeed(more = false, initial = false) {
+    const request = ++feedRequest;
     if (more)
         limit += 12;
+    else if (!initial)
+        limit = 12;
     const f = $('feed-form');
     if (!f)
         return;
     const data = Object.fromEntries(new FormData(f)), params = new URLSearchParams(data);
     const unfiltered = !data.q && !data.colour && !data.since && data.sort === 'newest' && ['type', 'category', 'zone'].every(key => data[key] === 'ALL');
     const result = initial && unfiltered ? { items: state.items } : await api('/api/items?' + params);
-    if (!f.isConnected)
+    if (!f.isConnected || request !== feedRequest)
         return;
     const list = result.items.filter(r => (!data.colour || `${r.title} ${r.description}`.toLowerCase().includes(data.colour.toLowerCase())) && (!data.since || (r.occurredAt || r.createdAt) >= Date.parse(data.since + 'T00:00:00+06:00')));
+    const labels = { q: s.copySearch, type: s.copyReportType, category: s.copyCategory, zone: s.copyPlace, colour: s.copyColour, since: s.copySince, sort: s.copySort };
+    const active = Object.keys(feedDefaults).filter(key => data[key] && data[key] !== feedDefaults[key]);
+    const applied = $('feed-applied');
+    applied.hidden = !active.length;
+    applied.innerHTML = active.map(key => {
+        const value = key === 'type' ? (data[key] === 'LOST' ? s.lost : s.found) : key === 'sort' ? s.copyOldestFirst : key === 'since' ? new Intl.DateTimeFormat(getLanguage() === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Dhaka' }).format(new Date(data[key] + 'T00:00:00+06:00')) : localizeValue(data[key]);
+        return btn(`<span class="sr-only">${s.polishRemoveFilter}: </span>${esc(labels[key])}: ${esc(value)} ${icon('close', 16)}`, 'clear-feed-filter', key, 'ghost');
+    }).join('') + (active.length ? btn(s.polishClearFilters, 'clear-feed-filter', 'all', 'ghost') : '');
     $('feed-results').innerHTML = list.slice(0, limit).map(card).join('') || empty(s.copyNoFamiliarDetailsYet, s.copyTryABroaderSearchOrLeaveAReportSo, link(s.report, 'report', 'primary'));
-    $('feed-count').textContent = `${list.length} ${list.length === 1 ? s.copyReport : s.copyReports} ${s.copyPublicDetailsOnly}`;
+    $('feed-count').textContent = `${number(list.length)} ${list.length === 1 ? s.copyReport : s.copyReports} ${s.copyPublicDetailsOnly}`;
     document.querySelector('[data-action=more]').hidden = list.length <= limit;
 }
 export async function detail(id) {
-    const [{ item: r }, { sightings }] = await Promise.all([api('/api/items/' + encodeURIComponent(id)), api('/api/ui/items/' + encodeURIComponent(id) + '/sightings')]);
+    const [{ item: r }, { sightings }, watched] = await Promise.all([api('/api/items/' + encodeURIComponent(id)), api('/api/ui/items/' + encodeURIComponent(id) + '/sightings'), state.user ? api('/api/watchlists') : null]);
     state.detail = r;
+    state.detailWatching = Boolean(watched?.watchlists.some(row => row.itemId === r.id && row.active));
     return heading(s.copyASmallSignal, text(r.title)) + `<div class="detail-layout">
 ${itemGallery(r)}
-<section class="card detail-facts">${chip(r)}<h2>${text(r.title)}</h2>
+<section class="card detail-facts" aria-label="${esc(s.polishReportDetails)}">${chip(r)}
 <p>${text(r.description)}</p>
+<div class="toolbar detail-actions">${r.type === 'FOUND' && r.status === 'OPEN' && !r.isOwn ? btn(s.copyThisMightBeMine, 'claim', r.id, 'primary') : ''}${r.type === 'LOST' && r.status === 'OPEN' ? btn(s.copyAddASighting, 'sighting', r.id) : ''}${state.user ? !r.isOwn ? `<button type="button" class="button secondary" data-action="watch" data-id="${esc(r.id)}" aria-pressed="${state.detailWatching}">${state.detailWatching ? s.polishWatching : s.copyWatchThisReport}</button>` : '' : btn(s.copySignInForUpdates, 'auth')}${r.canEdit ? link(s.copyEditReport, 'edit/' + encodeURIComponent(id), 'ghost') : ''}${r.isOwn && r.status === 'OPEN' ? btn(s.copyWithdrawReport, 'withdraw', r.id, 'ghost') : ''}</div>
+<p class="privacy-note">${icon('shield')} ${s.copyOwnershipProofIsAlwaysSharedPrivately}</p>
 <dl>
 <dt>${s.postedBy}</dt>
 <dd>${reporterLabel(r, true)}</dd>
@@ -103,9 +141,7 @@ ${itemGallery(r)}
 <dt>${s.copyCategory}</dt>
 <dd>${esc(localizeValue(r.category || s.copyOther))}</dd>
 <dt>${s.copySafeKeeping}</dt>
-<dd>${r.custody === 'DESK' ? s.copyHeldAtTheDesk : s.copyHeldByFinder}</dd></dl>
-<div class="toolbar">${r.type === 'FOUND' && r.status === 'OPEN' && !r.isOwn ? btn(s.copyThisMightBeMine, 'claim', r.id, 'primary') : ''}${r.type === 'LOST' && r.status === 'OPEN' ? btn(s.copyAddASighting, 'sighting', r.id) : ''}${state.user ? btn(s.copyWatchThisReport, 'watch', r.id) : btn(s.copySignInForUpdates, 'auth')}${r.canEdit ? link(s.copyEditReport, 'edit/' + encodeURIComponent(id), 'ghost') : ''}${r.isOwn && r.status === 'OPEN' ? btn(s.copyWithdrawReport, 'withdraw', r.id, 'ghost') : ''}</div>
-<p class="privacy-note">${icon('shield')} ${s.copyOwnershipProofIsAlwaysSharedPrivately}</p></section></div>
+<dd>${r.custody === 'DESK' ? s.copyHeldAtTheDesk : s.copyHeldByFinder}</dd></dl></section></div>
 <section>
 <h2>${s.copyEveryStepBringsItCloser}</h2>${timeline(r.step)}<p class="muted">${s.statuses[r.status] || s.copyACommunityLead}</p></section><section id="report-sightings"><h2>${s.pages.sightingsTitle}</h2><p class="small muted">${s.pages.sightingsHint}</p>${sightings.map(n => `<article class="card"><p>${text(n.text)}</p><time class="small muted">${date(Number(n.createdAt))}</time></article>`).join('') || `<p class="muted">${s.pages.sightingsEmpty}</p>`}</section>`;
 }
@@ -113,14 +149,14 @@ function itemPhotos(item) {
     return item.publicImageUrls?.length ? item.publicImageUrls : item.publicImageUrl ? [item.publicImageUrl] : [];
 }
 function photoPosition(index, count) {
-    return s.itemPhotoCount.replace('{index}', index + 1).replace('{count}', count);
+    return s.itemPhotoCount.replace('{index}', number(index + 1)).replace('{count}', number(count));
 }
 function itemGallery(item) {
     const photos = itemPhotos(item);
     if (!photos.length) return `<figure class="detail-media"><div class="detail-art report-art">${art(item, true)}</div></figure>`;
     return `<figure class="detail-media item-gallery" data-index="0" aria-label="${s.itemPhotos}">
 <button type="button" class="detail-art report-art gallery-open" data-action="open-photo" aria-label="${s.enlargePhoto}"><img id="gallery-image" src="${esc(photos[0])}" alt="${esc(item.title)} — ${photoPosition(0, photos.length)}" width="800" height="600"></button>
-<figcaption><p id="gallery-count" class="small muted" aria-live="polite">${photoPosition(0, photos.length)}</p>${photos.length > 1 ? `<div class="gallery-thumbnails" role="group" aria-label="${s.itemPhotos}">${photos.map((url, index) => `<button type="button" class="gallery-thumbnail" data-action="select-photo" data-id="${index}" aria-label="${s.viewPhoto} ${index + 1}" aria-pressed="${index === 0}"><img src="${esc(url)}" alt="" width="96" height="72" loading="lazy"></button>`).join('')}</div>` : ''}<p class="small muted">${s.enlargePhotoHint}</p></figcaption></figure>`;
+<figcaption><p id="gallery-count" class="small muted" aria-live="polite">${photoPosition(0, photos.length)}</p>${photos.length > 1 ? `<div class="gallery-thumbnails" role="group" aria-label="${s.itemPhotos}">${photos.map((url, index) => `<button type="button" class="gallery-thumbnail" data-action="select-photo" data-id="${index}" aria-label="${s.viewPhoto} ${number(index + 1)}" aria-pressed="${index === 0}"><img src="${esc(url)}" alt="" width="96" height="72" loading="lazy"></button>`).join('')}</div>` : ''}<p class="small muted">${s.enlargePhotoHint}</p></figcaption></figure>`;
 }
 export function selectPhoto(value) {
     const gallery = document.querySelector('.item-gallery');
@@ -181,14 +217,6 @@ function matchTimeGap(m) {
     }
     return `<p class="small muted match-time-gap">${esc(label)}</p>`;
 }
-function matchTranslationLink(m) {
-    const language = value => /[\u0980-\u09ff]/.test(value || '') ? 'bn' : /[a-z]/i.test(value || '') ? 'en' : '';
-    const mismatched = ['title', 'description'].some(key => {
-        const lost = language(m.lostReport[key]), found = language(m.foundCandidate[key]);
-        return lost && found && lost !== found;
-    });
-    return mismatched ? `<a class="match-translate small muted" role="link" tabindex="0" aria-disabled="true" title="${s.matchComingSoon}" aria-label="${s.matchTranslate}: ${s.matchComingSoon}">${s.matchTranslate}</a>` : '';
-}
 function matchReason(reason) {
     const keys = {
         'The public descriptions have details in common.': 'matchReasonDescriptions',
@@ -207,8 +235,7 @@ export async function matches() {
     state.matchesLastChecked = Date.now();
     state.matchFilter = 'all';
     const strongCount = rows.filter(isStrongMatch).length;
-    const number = value => new Intl.NumberFormat(getLanguage() === 'bn' ? 'bn-BD' : 'en-GB').format(value);
-    return (state.demo ? `<div class="banner matches-demo-banner">${s.matchDemoPreview}</div>` : '') + heading(s.copyFollowAFamiliarDetail, s.copyALeadNotAPromise, s.copyTheseConnectionsInvolveYourReportsCompareTheDetailsThen) + `<div class="section-head matches-toolbar">
+    return (state.demo ? `<div class="banner matches-demo-banner">${s.matchDemoPreview}</div>` : '') + heading(s.copyALeadNotAPromise, s.copyPossibleMatches, s.copyTheseConnectionsInvolveYourReportsCompareTheDetailsThen) + `<div class="section-head matches-toolbar">
 <div class="match-controls"><span class="chip found">${number(rows.length)} ${rows.length === 1 ? s.copyMatch : s.copyMatches}</span>
 <div class="match-filters" role="group" aria-label="${s.matchFilterLabel}">${[['all', s.matchAll, rows.length], ['strong', s.matchStrong, strongCount], ['possible', s.matchPossible, rows.length - strongCount]].map(([value, label, count]) => `<button type="button" class="chip" data-action="match-filter" data-id="${value}" aria-pressed="${value === 'all'}">${label} (${number(count)})</button>`).join('')}</div></div><div class="match-refresh">${btn(s.copyCheckForUpdates, 'rescore')}<span class="small muted" id="matches-last-checked">${lastChecked()}</span></div></div><div id="match-results" aria-live="polite">${matchResults()}</div>`;
 }
@@ -241,35 +268,37 @@ function matchCard(m, i) {
     return `<article class="lead-card" data-match-id="${esc(m.id)}">
 <div class="section-head">
 <div>
-<p class="eyebrow">${s.copyConnection} ${i + 1}</p>
+<p class="eyebrow">${s.copyConnection} ${number(i + 1)}</p>
 <h2>${isStrongMatch(m) ? s.strong : s.possible}</h2></div>
 <div class="strength-meter" data-strength="${isStrongMatch(m) ? 'strong' : 'possible'}" role="img" aria-label="${isStrongMatch(m) ? s.matchStrengthStrong : s.matchStrengthPossible}">${[0, 1, 2].map(index => `<span data-filled="${index < (isStrongMatch(m) ? 3 : 2)}" aria-hidden="true"></span>`).join('')}</div></div>
-<div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r, 'matches')}<p class="small">${text(r.description)}</p>${matchTranslationLink(m)}</div>`).join(`<span class="connection-badge" role="img" aria-label="${s.matchConnectedReports}">${icon('match', 16)}</span>`)}</div>
+<div class="compare-grid">${[m.lostReport, m.foundCandidate].map(r => `<div>${card(r, 'matches')}<details class="match-description"><summary>${s.polishReadDescription}</summary><p class="small">${text(r.description)}</p></details></div>`).join(`<span class="connection-badge" role="img" aria-label="${s.matchConnectedReports}">${icon('match', 16)}</span>`)}</div>
 ${matchSignals(m)}
 ${matchDifferences(m)}
 ${matchTimeGap(m)}
+<div class="toolbar">${!m.foundCandidate.isOwn ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div>${!m.foundCandidate.isOwn ? `<p class="small muted claim-helper">${s.matchClaimHelper}</p>` : ''}
 <details>
 <summary>${s.copyHowThisWasRanked}</summary>
 <p>${s.rankNote}</p>
 ${['category', 'zone'].filter(key => m.lostReport[key]?.toLowerCase() !== m.foundCandidate[key]?.toLowerCase()).map(key => `<p>${key === 'zone' ? s.copyPlace : s.copyCategory}: ${esc(localizeValue(m.lostReport[key] || s.copyNotShared))} / ${esc(localizeValue(m.foundCandidate[key] || s.copyNotShared))}</p>`).join('')}
 ${(m.plainReasons || []).map(reason => `<p>${esc(matchReason(reason))}</p>`).join('')}
-<p>${s.copySimilarity} ${Math.min(m.score, 99)}. ${s.copyRankingExplanation}</p></details>
-<div class="toolbar">${!m.foundCandidate.isOwn ? btn(s.copyStartAClaim, 'claim', m.foundCandidate.id, 'primary') : link(s.copyReviewMyRecovery, 'recovery', 'primary')}${btn(s.copyNotMine, 'dismiss', m.id, 'ghost')}</div>${!m.foundCandidate.isOwn ? `<p class="small muted claim-helper">${s.matchClaimHelper}</p>` : ''}</article>`;
+<p>${s.copySimilarity} ${number(Math.min(m.score, 99))}. ${s.copyRankingExplanation}</p></details></article>`;
 }
 
-export async function claim(id) {
+export async function claim(id, lostItemId = '', opener) {
     if (!state.user) {
         location.hash = 'signin';
         return;
     }
-    const [question] = await Promise.all([api('/api/items/' + encodeURIComponent(id) + '/claim-question')]);
-    const lost = state.items.filter(r => r.type === 'LOST' && r.isOwn && r.status !== 'RETURNED');
+    const generation = state.generation;
+    const question = await api('/api/items/' + encodeURIComponent(id) + '/claim-question');
+    if (generation !== state.generation) return;
+    const lost = state.items.filter(r => r.type === 'LOST' && r.isOwn && !['RETURNED', 'WITHDRAWN'].includes(r.status));
     modal(s.copyADetailOnlyYouWouldKnow, lost.length ? `<p class="privacy-note">${icon('shield')} ${s.privacy}</p>
 <form id="claim-form">
 <input type="hidden" name="itemId" value="${esc(id)}">
-<label>${s.copyYourLostReport}<select name="lostItemId" required>${lost.map(r => `<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('')}</select></label>
+<label>${s.copyYourLostReport}<select name="lostItemId" required>${lost.map(r => `<option value="${esc(r.id)}"${r.id === lostItemId ? ' selected' : ''}>${esc(r.title)}</option>`).join('')}</select></label>
 <label>${esc(question.question)}<textarea name="proofText" minlength="3" maxlength="1000" required rows="4" placeholder="${s.copyShareAHiddenMarkOrSomethingInside}"></textarea></label>
 <p class="small muted">${s.copyNeverShareYourPasswordFullIDNumberOrBank}</p>
 <p class="form-error" role="alert"></p>
-<button class="button primary">${s.copySendPrivateProof} ${icon('arrow')}</button></form>` : empty(s.copyFirstTellUsWhatYouLost, s.copyLinkYourOwnLostReportSoBothItemsCan, link(s.copyReportMyLoss, 'report', 'primary')));
+<button class="button primary">${s.copySendPrivateProof} ${icon('arrow')}</button></form>` : empty(s.copyFirstTellUsWhatYouLost, s.copyLinkYourOwnLostReportSoBothItemsCan, link(s.copyReportMyLoss, 'report-claim/' + encodeURIComponent(id), 'primary')), opener);
 }

@@ -16,3 +16,17 @@ uploads/
 .recovery-work/
 .agent-work/
 .test-tmp/
+.backups/
+
+# Presentation deliverables and authored sources are tracked; disposable capture
+# environments, model caches, and private raw evidence stay local.
+presentation/work/test_app/
+presentation/work/demo_app/
+presentation/work/test_logs/
+presentation/work/demo_tmp/
+presentation/work/lo_profile/
+presentation/work/private_evidence/
+presentation/work/capture_video/
+presentation/work/compressed/
+presentation/work/temp/
+presentation/work/*.png

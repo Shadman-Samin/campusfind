@@ -10,3 +10,9 @@ dist/
 tests/
 docs/
 explanation.md
+presentation/
+.agent-work/
+.test-tmp/
+.backups/
+.recovery-work/
+.superpowers/

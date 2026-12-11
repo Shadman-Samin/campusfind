@@ -2,19 +2,22 @@
 // Only public draft fields survive refresh; photos and private proof never do.
 // Native validation runs per step and the server validates the final submission.
 import { state, $, api, esc, icon, illustration, s, englishStrings, localizeValue, btn, heading, card, date, toast, refresh } from './core.js';
-let step = 0, previewTimer, previewVersion = 0, subplaceVersion = 0;
+let step = 0, previewTimer, previewVersion = 0, subplaceVersion = 0, locationPicker = null, mapLocation = null, mapLocationCleared = false;
 let photoPreviews = [];
 let photoSelectionError = '';
+let claimTarget = '';
 const maxPhotos = 5, maxPhotoBytes = 4 * 1024 * 1024;
 const key = () => `campusfind-draft-${state.user?.id || 'guest'}`;
 const field = (label, name, extra = '', type = 'input') => `<label class="field">${label}<${type} name="${name}" ${extra}>${type === 'textarea' ? '</textarea>' : ''}</label>`;
-export async function wizard(editId, context = '') {
+export async function wizard(editId, context = '', foundItemId = '') {
+    claimTarget = foundItemId;
     let draft = { type: state.reportType, category: 'Backpack', zone: englishStrings.zones[0] };
     try {
         draft = { ...draft, ...JSON.parse(sessionStorage.getItem(key()) || '{}') };
     }
     catch {
     }
+    if (claimTarget) draft.type = 'LOST';
     if (!editId && context) {
         const [placeId, zoneId] = context.split('~');
         const place = state.places.find(p => p.id === placeId);
@@ -32,10 +35,13 @@ export async function wizard(editId, context = '') {
     }
     else
         state.editId = null;
+    mapLocation = draft.mapLocation ? { ...draft.mapLocation } : null;
+    mapLocationCleared = false;
+    delete draft.mapLocation;
     state.draft = draft;
     step = 0;
     return heading(s.copyLeaveALittleSignal, editId ? s.copyAClearerPicture : s.copyLetSHelpItFindItsWayHome, s.copyShareWhatOthersCanRecogniseSaveTheDetailOnly) + `<div class="wizard-layout">
-<section>
+<section>${claimTarget ? `<div class="banner"><p>${s.polishReportThenClaim}</p><a href="#detail/${encodeURIComponent(claimTarget)}">${s.polishBackToFoundReport}</a></div>` : ''}
 <ol class="wizard-steps">${[s.copyWhat, s.copyWhereWhen, s.copyPhotos, s.copyPrivateProof].map((t, i) => `<li data-step-label="${i}"${!i ? ' aria-current="step"' : ''}>
 <span>${i + 1}</span>${t}</li>`).join('')}</ol>
 <form id="report-form" enctype="multipart/form-data">
@@ -50,7 +56,7 @@ export async function wizard(editId, context = '') {
 <legend>${s.copyAPlaceToStartLooking}</legend>
 <label>${s.copyPlace}<select name="zone">${[...new Set([...state.places.map(p => p.name), ...englishStrings.zones, draft.zone])].filter(Boolean).map(z => `<option value="${esc(z)}">${esc(localizeValue(z))}</option>`).join('')}</select></label>
 <label class="field">${s.copyPublicSubplace}<input name="publicSubplace" list="report-subplaces" maxlength="120" placeholder="${s.copyPublicSubplaceExample}" aria-describedby="subplace-hint"><datalist id="report-subplaces"></datalist></label>
-<p id="subplace-hint" class="small muted">${s.copyPublicSubplaceHint}</p>${field(s.copyWhereExactlyPrivate, 'locationDetail', `maxlength="200" placeholder="${s.copyNearTheTicketCounterOrARoomNumber}"`)}${field(s.copyWhenDidItHappenDhakaTime, 'occurredAt', 'type="datetime-local" required')}<p id="formatted-date" class="small muted"></p></fieldset>
+<p id="subplace-hint" class="small muted">${s.copyPublicSubplaceHint}</p><section class="report-map-picker" aria-labelledby="report-map-title"><h3 id="report-map-title">${s.reportMapTitle}</h3><p class="small muted">${s.reportMapIntro}</p><div role="group" aria-label="${s.reportMapPrecision}" class="map-precision-options"><label><input type="radio" name="mapPrecisionChoice" value="approximate" checked> ${s.reportMapApproximate}</label><label><input type="radio" name="mapPrecisionChoice" value="exact"> ${s.reportMapExact}</label></div><p class="small muted" data-map-exact-note hidden>${s.reportMapExactOnly}</p><label class="field map-radius-field">${s.reportMapRadius}<select name="mapRadiusChoice"><option value="100">100 m</option><option value="250">250 m</option><option value="500">500 m</option></select></label><p class="small muted" data-picker-status role="status">${s.reportMapChooseLocation}</p><div class="report-location-map" data-report-map aria-label="${s.reportMapTitle}"></div><button type="button" class="button ghost" data-action="clear-map-location">${s.reportMapClear}</button></section><input type="hidden" name="mapLatitude"><input type="hidden" name="mapLongitude"><input type="hidden" name="mapPrecision"><input type="hidden" name="mapRadiusMeters">${field(s.copyWhereExactlyPrivate, 'locationDetail', `maxlength="200" placeholder="${s.copyNearTheTicketCounterOrARoomNumber}"`)}${field(s.copyWhenDidItHappenDhakaTime, 'occurredAt', 'type="datetime-local" required')}<p id="formatted-date" class="small muted"></p></fieldset>
 <fieldset data-step="2" hidden>
 <legend>${s.copyAPictureCanHelp}</legend>
 <p>${s.uploadPhotosIntro}</p>
@@ -96,16 +102,62 @@ export function mountWizard() {
     }
     if (!f.elements.occurredAt.value)
         f.elements.occurredAt.value = new Date(Date.now() + 21600000).toISOString().slice(0, 16);
+    if (claimTarget) f.elements.type.querySelector('[value=FOUND]').disabled = true;
     f.addEventListener('input', event => { if (event.target !== f.elements.photo) update(); });
     f.addEventListener('change', event => event.target === f.elements.photo ? choosePhotos() : update());
+    [...f.querySelectorAll('[name="mapPrecisionChoice"]')].forEach(control => control.addEventListener('change', () => { if (control.checked) setMapPrecision(control.value); }));
+    f.elements.mapRadiusChoice.addEventListener('change', () => locationPicker?.setRadius(Number(f.elements.mapRadiusChoice.value)));
     f.elements.zone.addEventListener('change', () => {
         f.elements.publicSubplace.value = '';
+        mapLocationCleared = true;
+        locationPicker?.dispose(); locationPicker = null;
+        syncMapFields(null);
         populateSubplaces(f);
         update();
     });
     populateSubplaces(f);
     setStep(0, false);
     update();
+}
+function syncMapFields(location) {
+    const form = $('report-form');
+    if (!form) return;
+    mapLocation = location ? { ...location } : null;
+    if (location) mapLocationCleared = false;
+    form.elements.mapLatitude.value = location ? String(location.lat) : '';
+    form.elements.mapLongitude.value = location ? String(location.lng) : '';
+    form.elements.mapPrecision.value = location?.precision || '';
+    form.elements.mapRadiusMeters.value = location ? String(location.radiusMeters || 0) : '';
+    const status = form.querySelector('[data-picker-status]');
+    if (status) status.textContent = !location ? 'Click the map to choose a public area.' : `${location.precision === 'approximate' ? `Approximate ${location.radiusMeters} m area` : 'Exact public point'} selected.`;
+    update();
+}
+function setMapPrecision(precision) {
+    const form = $('report-form');
+    if (!form) return;
+    form.querySelector('.map-radius-field').hidden = precision !== 'approximate';
+    form.querySelector('[data-map-exact-note]').hidden = precision !== 'exact';
+    locationPicker?.setMode(precision);
+}
+async function mountLocationPicker() {
+    const container = document.querySelector('[data-report-map]');
+    if (!container || locationPicker) return;
+    const parent = $('report-form').elements.zone.value.split('·')[0].trim().toLowerCase();
+    const place = state.places.find(candidate => candidate.name.toLowerCase() === parent)
+        || state.places.find(candidate => candidate.id === (/farmgate/.test(parent) ? 'metro-farmgate' : /agargaon/.test(parent) ? 'metro-agargaon' : /uttara/.test(parent) ? 'metro-uttara-center' : /bashundhara|panthapath/.test(parent) ? 'bashundhara' : /medical|hospital/.test(parent) ? 'hospital' : 'diu'));
+    const form = $('report-form');
+    const choice = mapLocation?.precision || form.querySelector('[name="mapPrecisionChoice"]:checked')?.value || 'approximate';
+    form.elements.mapRadiusChoice.value = String(mapLocation?.radiusMeters || 100);
+    form.querySelector(`[name="mapPrecisionChoice"][value="${choice}"]`).checked = true;
+    setMapPrecision(choice);
+    try {
+        const { createLocationPicker } = await import('/venue-map.js');
+        if (!container.isConnected) return;
+        locationPicker = await createLocationPicker(container, { place, initial: mapLocation, precision: choice, radiusMeters: Number(form.elements.mapRadiusChoice.value) || 100, onChange: syncMapFields });
+    } catch {
+        const status = form.querySelector('[data-picker-status]');
+        if (status) status.textContent = 'The map could not load. This optional public pin can be left blank.';
+    }
 }
 async function populateSubplaces(form) {
     const version = ++subplaceVersion;
@@ -127,6 +179,8 @@ export function dispose() {
     photoPreviews.forEach(photo => URL.revokeObjectURL(photo.url));
     photoPreviews = [];
     photoSelectionError = '';
+    locationPicker?.dispose();
+    locationPicker = null;
 }
 function existingPhotos() {
     return state.editId ? state.draft.publicImageUrls || (state.draft.publicImageUrl ? [state.draft.publicImageUrl] : []) : [];
@@ -184,6 +238,7 @@ export function setStep(next, validate = true) {
     document.querySelector('[data-action=wizard-back]').hidden = step === 0;
     document.querySelector('[data-action=wizard-next]').hidden = step === 3;
     $('publish-report').hidden = step !== 3;
+    if (step === 1) mountLocationPicker();
 }
 export function advance(delta) {
     setStep(step + delta, delta > 0);
@@ -198,6 +253,11 @@ export function removePhoto(index) {
     const buttons = $('photo-preview').querySelectorAll('button');
     (buttons[Math.min(Number(index), buttons.length - 1)] || $('report-photo')).focus();
 }
+export function clearMapLocation() {
+    mapLocationCleared = true;
+    locationPicker?.clear();
+    syncMapFields(null);
+}
 function update() {
     const f = $('report-form');
     if (!f)
@@ -207,6 +267,7 @@ function update() {
     const safe = {};
     for (const k of ['title', 'description', 'type', 'category', 'zone', 'publicSubplace', 'occurredAt', 'anonymous'])
         safe[k] = d[k];
+    if (mapLocation) Object.assign(safe, { mapLocation: { ...mapLocation } });
     sessionStorage.setItem(key(), JSON.stringify(safe));
     $('proof-count').textContent = `${String(d.privateVerificationDetail || '').length} / 1000`;
     $('formatted-date').textContent = d.occurredAt ? date(Date.parse(d.occurredAt + '+06:00')) : '';
@@ -254,11 +315,19 @@ export async function publish(form) {
         body.delete('photo');
     body.set('sensitive', String(form.elements.sensitive.checked));
     body.set('anonymous', String(form.elements.anonymous.checked));
+    if (mapLocation) {
+        body.set('mapLatitude', String(mapLocation.lat));
+        body.set('mapLongitude', String(mapLocation.lng));
+        body.set('mapPrecision', mapLocation.precision);
+        body.set('mapRadiusMeters', String(mapLocation.radiusMeters || 0));
+    } else if (mapLocationCleared) body.set('mapClear', 'true');
     const id = state.editId;
+    const returnToClaim = !id && claimTarget;
     if (id) body.set('expectedUpdatedAt', String(state.draft.editedAt || 0));
     const result = await api('/api/items' + (id ? '/' + encodeURIComponent(id) : ''), body, id ? 'PATCH' : 'POST');
     sessionStorage.removeItem(key());
     await refresh();
     toast(id ? s.copyYourReportIsUpdated : s.copyYourSignalIsOutThereWeLlHelpYou);
-    location.hash = 'detail/' + encodeURIComponent(result.item.id);
+    if (returnToClaim) state.pendingClaim = { itemId: returnToClaim, lostItemId: result.item.id };
+    location.hash = 'detail/' + encodeURIComponent(returnToClaim || result.item.id);
 }

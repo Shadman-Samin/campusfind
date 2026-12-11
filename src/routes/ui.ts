@@ -2,7 +2,7 @@
  * Campus reports and recovery remain the only source of truth for this UI.
  * No reports are copied, and a return is visible immediately in every view.
  */
-import { desc, eq, gte, getTableColumns } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, inArray, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { db, client } from "../db";
 import { items, matches, matchDismissals, users } from "../db/schema";
@@ -14,10 +14,42 @@ import { sanitizePublicItem } from "./items";
 import { reporterFields, reporterIdentity } from "../services/report-identity";
 import { uiCaseRoutes } from "./ui-cases";
 import { ensureNetwork } from "../network/store";
+import { distanceMeters } from "../services/map-location";
 
 export const uiRoutes = new Hono();
 uiRoutes.use("*", async (_c, next) => { await ensureNetwork(); await next(); });
 uiRoutes.route("/", uiCaseRoutes);
+
+uiRoutes.get("/nearby", async (c) => {
+  const parse = (name: string) => {
+    const raw = c.req.query(name);
+    if (raw === undefined || !raw.trim()) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : NaN;
+  };
+  const lat = parse("lat"), lng = parse("lng"), requestedRadius = parse("radius");
+  const originRadius = parse("originRadius") ?? parse("originRadiusMeters");
+  if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180)
+    return c.json({ error: "Choose a valid nearby search point." }, 400);
+  const radius = requestedRadius === null ? 500 : requestedRadius;
+  if (![250, 500, 1000].includes(radius)) return c.json({ error: "Choose a search radius of 250, 500 or 1,000 metres." }, 400);
+  const uncertainty = originRadius === null ? 0 : originRadius;
+  if (!Number.isInteger(uncertainty) || uncertainty < 0 || uncertainty > 500) return c.json({ error: "Invalid origin uncertainty." }, 400);
+  const excludeId = c.req.query("excludeId") || "";
+  const rows = await db.select({ ...getTableColumns(items), ...reporterFields }).from(items).leftJoin(users, eq(users.id, items.userId))
+    .where(and(eq(items.type, "FOUND"), inArray(items.status, ["OPEN", "CLAIMED"]), ...(excludeId ? [ne(items.id, excludeId)] : [])));
+  const origin = { lat, lng };
+  const results = rows.flatMap(row => {
+    const publicItem = sanitizePublicItem(row);
+    const mapLocation = publicItem.mapLocation;
+    if (!mapLocation) return [];
+    const distance = distanceMeters(origin, mapLocation);
+    if (distance > radius + uncertainty + mapLocation.radiusMeters) return [];
+    return [{ ...publicItem, distanceMeters: Math.round(distance) }];
+  }).sort((a, b) => a.distanceMeters - b.distanceMeters || b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+  return c.json({ results: results.slice(0, 100), total: results.length, hasMore: results.length > 100,
+    radius, origin: { lat, lng, radiusMeters: uncertainty } });
+});
 
 export function campusPlaceFor(zone: string) {
   const name = zone.split("·", 1)[0].trim().toLowerCase();
@@ -115,6 +147,7 @@ uiRoutes.get("/places/:id/zone-activity", async (c) => {
     const publicRow = sanitizePublicItem(row);
     return { ...reporterIdentity(row, user?.id, user?.role), id: row.id, report_id: row.id, source: "campus", type: row.type.toLowerCase(), state: row.status.toLowerCase(), title: row.title,
       description: row.description, category: row.category, place_id: placeId, zone_id: venueZone(row.zone, placeId, row.publicSubplace), source_zone: row.zone, public_subplace: row.publicSubplace,
+      mapLocation: publicRow.mapLocation,
       created_at: row.createdAt, occurred_at: row.occurredAt || row.createdAt, photo_url: publicRow.publicImageUrl, has_photo: Boolean(publicRow.publicImageUrl) };
   });
   const sightings = (await client.execute("SELECT id,item_id,text,created_at FROM ui_case_notes WHERE kind='sighting' ORDER BY created_at DESC,id")).rows;

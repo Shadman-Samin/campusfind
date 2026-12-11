@@ -4,6 +4,10 @@ import { config, IS_PRODUCTION } from "../config";
 import { buildItemText, computeMatch, getEmbedding, type MatchableItem } from "../ai/matcher";
 import { fixturePhoto } from "./fixture-photo";
 import { issuePickupCode } from "../services/pickup-code";
+import { places } from "../network/places";
+import { zonesForPlace } from "../network/zones";
+import { normalizeMapLocation } from "../routes/items";
+import { publicMapLocation } from "../services/map-location";
 import { db } from "./index";
 import { claims, items, matches, matchDismissals, notifications, users, type Item } from "./schema";
 
@@ -120,6 +124,34 @@ const distractors = [
   },
 ] as const;
 
+const nearbyExamples: Array<{ key: string; title: string; category: string; visualType: string; metres: number; bearing: number; radius?: number; type?: string; status?: string; hidden?: boolean; noPin?: boolean }> = [
+  { key: "CENTER", title: "Blue zip pencil case", category: "Other", visualType: "generic", metres: 0, bearing: 0 },
+  { key: "COLOCATED", title: "Orange folded umbrella", category: "Umbrella", visualType: "umbrella", metres: 0, bearing: 0 },
+  { key: "CLOSE", title: "Teal insulated bottle", category: "Bottle", visualType: "bottle", metres: 60, bearing: 90 },
+  { key: "INSIDE-250", title: "Red fabric key loop", category: "Keys", visualType: "keys", metres: 249, bearing: 45 },
+  { key: "OUTSIDE-250", title: "Grey charger pouch", category: "Electronics", visualType: "powerbank", metres: 251, bearing: 45 },
+  { key: "INSIDE-500", title: "Purple reading glasses case", category: "Glasses", visualType: "glasses", metres: 499, bearing: 135 },
+  { key: "OUTSIDE-500", title: "Green lunch bag", category: "Other", visualType: "generic", metres: 501, bearing: 135 },
+  { key: "INSIDE-1000", title: "Navy document sleeve", category: "Other", visualType: "generic", metres: 999, bearing: 225 },
+  { key: "OUTSIDE-1000", title: "Blue sports cap", category: "Accessories", visualType: "generic", metres: 1001, bearing: 225 },
+  { key: "APPROX-100", title: "Cream headphones pouch", category: "Electronics", visualType: "airpods", metres: 180, bearing: 270, radius: 100 },
+  { key: "APPROX-250", title: "Maroon notebook", category: "Books", visualType: "book", metres: 380, bearing: 315, radius: 250 },
+  { key: "APPROX-500", title: "Silver steel flask", category: "Bottle", visualType: "bottle", metres: 700, bearing: 180, radius: 500 },
+  { key: "LOST", title: "Yellow canvas tote", category: "Backpack", visualType: "backpack", metres: 35, bearing: 180, type: "LOST" },
+  { key: "RETURNED", title: "Black wristwatch with a cloth strap", category: "Accessories", visualType: "watch", metres: 40, bearing: 270, status: "RETURNED" },
+  { key: "HIDDEN", title: "Violet coin purse", category: "Wallet", visualType: "wallet", metres: 0, bearing: 0, hidden: true },
+  { key: "NO-PIN", title: "White charging cable", category: "Electronics", visualType: "generic", metres: 0, bearing: 0, noPin: true },
+  { key: "WITHDRAWN", title: "Striped shopping bag", category: "Other", visualType: "generic", metres: 45, bearing: 90, status: "WITHDRAWN" },
+];
+
+function offsetPoint(center: { lat: number; lng: number }, metres: number, bearing: number) {
+  const latitude = center.lat * Math.PI / 180, longitude = center.lng * Math.PI / 180;
+  const angle = metres / 6_371_000, direction = bearing * Math.PI / 180;
+  const lat = Math.asin(Math.sin(latitude) * Math.cos(angle) + Math.cos(latitude) * Math.sin(angle) * Math.cos(direction));
+  const lng = longitude + Math.atan2(Math.sin(direction) * Math.sin(angle) * Math.cos(latitude), Math.cos(angle) - Math.sin(latitude) * Math.sin(lat));
+  return { lat: Number((lat * 180 / Math.PI).toFixed(6)), lng: Number((lng * 180 / Math.PI).toFixed(6)) };
+}
+
 function publicMatchItem(item: Item): MatchableItem {
   return {
     title: item.title, description: item.description, category: item.category, zone: item.zone,
@@ -155,7 +187,8 @@ export async function seedShowcase() {
           id, anonymous: false, userId: type === "LOST" ? STUDENT : pair.foundOwner, type,
           title: type === "LOST" ? pair.lostTitle : pair.foundTitle,
           description: type === "LOST" ? pair.lostDescription : pair.foundDescription,
-           category: pair.category, zone: pair.zone, publicSubplace: "", locationDetail: pair.locationDetail, privateLocationDetail: pair.locationDetail,
+          category: pair.category, zone: pair.zone, publicSubplace: "", mapLatitude: null, mapLongitude: null, mapPrecision: null, mapRadiusMeters: null, mapLocationHidden: false,
+          locationDetail: pair.locationDetail, privateLocationDetail: pair.locationDetail,
           privateVerificationDetail: pair.privateDetail, verifyPrompt: pair.verifyPrompt,
           custody: type === "FOUND" ? pair.custody : "FINDER", sensitive: pair.family === "ID",
           visualType: pair.visualType,
@@ -167,10 +200,35 @@ export async function seedShowcase() {
       }
     }
     for (const { photo, ageHours, ...distractor } of distractors) {
-       reports.push({ ...distractor, publicSubplace: "", anonymous: false, privateLocationDetail: distractor.locationDetail, userId: FINDER, type: "FOUND", custody: "FINDER", sensitive: false,
+       reports.push({ ...distractor, publicSubplace: "", mapLatitude: null, mapLongitude: null, mapPrecision: null, mapRadiusMeters: null, mapLocationHidden: false,
+        anonymous: false, privateLocationDetail: distractor.locationDetail, userId: FINDER, type: "FOUND", custody: "FINDER", sensitive: false,
         verifyPrompt: "Describe a concealed identifying detail privately.", status: "OPEN", step: 1,
         ...await fixturePhoto(photo, false), embeddingJson: null,
         occurredAt: now - ageHours * HOUR, createdAt: now - ageHours * HOUR, updatedAt: 0 });
+    }
+    for (const place of places) {
+      const center = publicMapLocation({ zone: place.name })!;
+      const zones = zonesForPlace(place.id);
+      for (const [index, example] of nearbyExamples.entries()) {
+        const point = offsetPoint(center, example.metres, example.bearing);
+        const type = example.type || "FOUND", status = example.status || "OPEN";
+        const publicSubplace = example.metres < 100 ? zones[index % zones.length].name : "";
+        const mapLocation = normalizeMapLocation(example.hidden || example.noPin ? {} : {
+          mapLatitude: point.lat, mapLongitude: point.lng, mapPrecision: example.radius ? "approximate" : "exact", mapRadiusMeters: example.radius || 0,
+        }, undefined, example.hidden);
+        const occurredAt = now - (index < 2 ? 3 : 4 + index / 3) * HOUR;
+        reports.push({
+          id: `CF-DEMO-MAP-${place.id.toUpperCase()}-${example.key}`, userId: type === "LOST" ? STUDENT : FINDER,
+          type, status, step: status === "RETURNED" ? 4 : 1, anonymous: example.key === "APPROX-500",
+          title: `${example.title} near ${place.name}`,
+          description: `${example.title}, ${type === "LOST" ? "last seen" : "found"} in the public area around ${place.name}. ${example.radius ? "Only an approximate area is shared." : example.hidden ? "The reporter has chosen not to share a map location." : "Please describe a concealed identifying detail to arrange a return."}`,
+          category: example.category, visualType: example.visualType, zone: place.name, publicSubplace, ...mapLocation,
+          locationDetail: "", privateLocationDetail: "", sensitive: false, custody: "FINDER",
+          privateVerificationDetail: `The concealed maker mark is ${place.id}-${example.key.toLowerCase()}.`,
+          verifyPrompt: "Describe a concealed identifying detail privately.",
+          publicImageUrl: null, privateImageUrl: null, embeddingJson: null, occurredAt, createdAt: occurredAt, updatedAt: 0,
+        });
+      }
     }
     const ownerIds = new Set(demoUsers.map((user) => user.id));
     if (new Set(reports.map((item) => item.id)).size !== reports.length || reports.some((item) => !ownerIds.has(item.userId) || !["LOST", "FOUND"].includes(item.type))) {

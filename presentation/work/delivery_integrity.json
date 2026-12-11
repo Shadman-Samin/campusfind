@@ -1,0 +1,50 @@
+{
+  "CampusFind_Final_Presentation.pptx": {
+    "bytes": 963197,
+    "sha256": "4691e1046e0a2ba45c12178bf16dd2688cf34faa8592efc9f97986f668507b27"
+  },
+  "CampusFind_Final_Presentation.pdf": {
+    "bytes": 634081,
+    "sha256": "08321aa30bf00198876840711a29765916203950b65cccecb38eae808adb0c66"
+  },
+  "backup/demo.webm": {
+    "bytes": 946780,
+    "sha256": "14fe554cbcc68d26d57cf49b5aecc63caeb3aa34d707ee1d9f24591d86acd778"
+  },
+  "QA_PREP.md": {
+    "bytes": 10099,
+    "sha256": "875a8890f0e348169d788f85fcb9e0d1d0768c15cea976a31e1d7a9321e1aa0b"
+  },
+  "CREDITS.md": {
+    "bytes": 2464,
+    "sha256": "ffe60e1581847b8f074aeb73434db089c607f9eb2801996910c0ba703d61d26b"
+  },
+  "work/speaker_plan.md": {
+    "bytes": 839,
+    "sha256": "fe786a74ebbefdb3905acc1c1fb521bcac9d29d85149a100fd9d6ce5e36afdb6"
+  },
+  "work/placeholders.md": {
+    "bytes": 533,
+    "sha256": "8e8a66c8145594c5f3b146d9654469464832f8e98211deba33416610009b7604"
+  },
+  "work/test_evidence.md": {
+    "bytes": 9319,
+    "sha256": "7dfc252de9c5f5584e5a15dfde859b9f97454afb8015206a1d09ce52f14c22f7"
+  },
+  "work/shots_manifest.md": {
+    "bytes": 3419,
+    "sha256": "e4eee4436f64f914478533eea9eb4958dfe181ab1b1669ff4c43e2ea7d303488"
+  },
+  "DELIVERY_REPORT.md": {
+    "bytes": 7365,
+    "sha256": "09d0a576e29c532dbe849a15b3c6c03326120be53417b94cdc6925c07a958925"
+  },
+  "QA_CHECKLIST.md": {
+    "bytes": 1880,
+    "sha256": "8b771d80f557e12a8d27cf54280a01af3e16fbc06b64c9e722de53f4d3d4deb9"
+  },
+  "work/qa_visual.md": {
+    "bytes": 1647,
+    "sha256": "3d037f846ad8eabb387930bc977ab87acefc1c99a3c6fbbf630e091d1dbbd81b"
+  }
+}

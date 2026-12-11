@@ -7,7 +7,7 @@ import { getSessionUser } from "../services/auth";
 import { addWatchlistEntry, canonicalizeSavedSearch, createSavedSearch } from "../services/watchlists";
 
 export const watchlistRoutes = new Hono();
-const searchInput = z.object({ name: z.string().trim().max(80).optional(), q: z.string().max(120).optional(), type: z.enum(["ALL", "LOST", "FOUND"]).optional(), category: z.string().max(80).optional(), zone: z.string().max(120).optional(), sort: z.enum(["newest", "oldest"]).optional(), timeWindowDays: z.number().int().positive().max(365).nullable().optional() });
+const searchInput = z.object({ name: z.string().trim().max(80).optional(), q: z.string().max(120).optional(), type: z.enum(["ALL", "LOST", "FOUND"]).optional(), category: z.string().max(80).optional(), zone: z.string().max(120).optional(), colour: z.string().trim().max(80).optional(), since: z.union([z.literal(''), z.iso.date()]).optional(), sort: z.enum(["newest", "oldest"]).optional(), timeWindowDays: z.number().int().positive().max(365).nullable().optional() });
 
 async function user(c: Parameters<typeof getSessionUser>[0]) {
   return getSessionUser(c);

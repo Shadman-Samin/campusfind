@@ -1,0 +1,122 @@
+{
+  "recordedAt": "2026-12-05T22:55:19.5740068+06:00",
+  "root": "presentation/work/test_app",
+  "status": "complete_with_failures",
+  "suites": [
+    {
+      "failed": 2,
+      "notes": "2 production SHOWCASE_MODE assertion failures; extra report seeding and reserved-email login500 SQLITE_CONSTRAINT; 0skipped",
+      "passed": 261,
+      "name": "Unit/integration",
+      "status": "failed",
+      "total": 263
+    },
+    {
+      "failed": 0,
+      "notes": "tsc --noEmit exit 0",
+      "passed": null,
+      "name": "TypeScript",
+      "status": "passed",
+      "total": null
+    },
+    {
+      "failed": 0,
+      "notes": "Token contrast pairs; 0 raw colors; asset budgets passed",
+      "passed": 58,
+      "name": "Design",
+      "status": "passed",
+      "total": 58
+    },
+    {
+      "failed": 0,
+      "notes": "esbuild production artifact; exit 0",
+      "passed": null,
+      "name": "Build",
+      "status": "passed",
+      "total": null
+    },
+    {
+      "failed": null,
+      "notes": "Full3D suite stopped by runner20minute watchdog; exit1; incomplete, not proven app assertion failure",
+      "passed": null,
+      "name": "Browser",
+      "status": "timeout",
+      "total": null
+    },
+    {
+      "failed": 0,
+      "notes": "1 artifact lifecycle gate including restart and handover; not assertion count",
+      "passed": 1,
+      "name": "Production restart",
+      "status": "passed",
+      "total": 1
+    },
+    {
+      "failed": 0,
+      "notes": "8 tests; 0 skipped; 45445.6ms",
+      "passed": 8,
+      "name": "Recovery zones",
+      "status": "passed",
+      "total": 8
+    },
+    {
+      "failed": 0,
+      "name": "Cached local ONNX + matcher",
+      "passed": 37,
+      "notes": "test:local with copied cache and allowRemoteModels=false; includes genuine normalized384D inference+Sharp; overlaps36 matcher tests, do not sum as unique cases",
+      "status": "passed",
+      "total": 37
+    },
+    {
+      "failed": 0,
+      "passed": 4,
+      "notes": "4/4coreflows C+F at1280/360,4gallery+4customizationgroups;28axe scans0serious/critical;7Firefox unusedfontpreloadwarnings fail strictwarninggate; exit1",
+      "status": "failed_warning_gate",
+      "total": 4,
+      "seriousCritical": 0,
+      "pageErrors": 0,
+      "externalRequests": 0,
+      "name": "Browser reports subset",
+      "captures": 20,
+      "warningCount": 7,
+      "axeScans": 28
+    }
+  ],
+  "evaluation": {
+    "network": {
+      "queries": 40,
+      "top1Hits": 22,
+      "synthetic": true,
+      "result": "presentation/work/test_app/docs/network-matching-results.json",
+      "top3Hits": 30,
+      "status": "passed",
+      "foundRecords": 25,
+      "precision": 0.4225352112676056,
+      "top1": 0.7333333333333333,
+      "correctCandidates": 30,
+      "source": "scripts/eval-network.ts; docs/MATCHING.md",
+      "top3": 1,
+      "positiveQueries": 30,
+      "returnedCandidates": 71
+    },
+    "campusLexical": {
+      "queries": 40,
+      "noNeuralInference": true,
+      "synthetic": true,
+      "recallAt5": 1,
+      "result": "presentation/work/test_logs/matching-lexical.json",
+      "status": "passed",
+      "correctFirst": 20,
+      "foundRecords": 25,
+      "precisionAt5": 0.2,
+      "noMatchFalsePositiveQueries55": 6,
+      "noMatchQueries": 10,
+      "positiveQueries": 30,
+      "source": "scripts/eval-matching.ts; docs/phase34-readiness.md"
+    }
+  },
+  "skipped": [
+    "test:browser:local not rerun; browser verification uses lexical provider; no optional model download performed"
+  ],
+  "logs": "presentation/work/test_logs"
+}

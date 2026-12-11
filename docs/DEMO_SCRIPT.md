@@ -9,11 +9,26 @@ npm ci
 npm run demo
 ```
 
+The default lexical matcher needs no model download or external AI service. To present local multilingual ONNX embeddings instead, use:
+
+```powershell
+$env:AI_PROVIDER = 'local'
+npm run demo
+```
+
+The optional Transformers runtime is required. First use may download the model; later launches reuse its cache. Before presenting semantic inference, check `http://localhost:3001/api/health` reports `aiProvider: "local-onnx"` and `aiStatus: "ready"`. Set `$env:AI_PROVIDER = 'lexical'` to switch back. The 2D map basemap separately needs network access.
+
 Open `http://localhost:3001/`. Every launch creates a new disposable database. It never uses the ordinary campus database. Keep the terminal open; stop with Ctrl+C. Open a second browser profile or private window for the finder. Accounts: `student@diu.edu.bd`, `finder@diu.edu.bd`, `desk@diu.edu.bd`; password `demo1234`. These shortcuts work only in explicitly enabled local demo mode.
 
 The prepared live story is the **open light-grey canvas backpack pair at Farmgate**. The **sage-green backpack at Central Library** is already returned and is a separate fallback example. Before projecting, read the prepared Farmgate identifying detail locally as described in step 5; keep that source and all codes off the shared screen.
 
 Rehearsal status: the scripted manual walkthrough below is pending a recorded end-to-end run. Browser automation and screenshot capture alone do not mark it complete. The final report records verification results and any later rehearsal evidence.
+
+## Nearby report checks
+
+The fresh demo contains 120 reports across all six places. Each place has exact pins near its centre, co-located reports, points just inside and outside 250 m, 500 m and 1 km, and approximate public areas. Hidden pins, a report without a shared pin, Lost reports, and Returned/Withdrawn Found reports exercise the exclusions and venue-level fallback.
+
+Open a place's 2D explorer, select its centre report, then choose **Find close findings** at each radius. An exact point just outside the selected radius is excluded; an approximate area can still overlap it. Nearby results include active Found reports only. Pan elsewhere and click the map to try an empty search; the previous result pins should clear. Reset restores the close view of the venue.
 
 ## Walkthrough
 

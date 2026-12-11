@@ -1,5 +1,5 @@
 // The place directory and each local 3D explorer read the same campus records.
-import { state, $, api, esc, icon, heading, link, card, empty, s, localizeValue } from './core.js';
+import { state, $, api, esc, icon, heading, link, card, empty, s, localizeValue, number } from './core.js';
 
 function placeArtwork(place, variant = 'hero') {
     const wrapper = variant === 'row' ? 'place-row-art' : 'hero-place-art';
@@ -17,14 +17,14 @@ export function explorerHighlights() {
 
 export function places() {
     const ranked = [...state.places].sort((a, b) => b.reportCount - a.reportCount);
-    return heading(s.copyAFamiliarPlace, s.copyEveryPlaceHoldsAPossibility, s.copyFromCampusPathsToCityStations)
-        + `<section><div class="section-head"><h2>${s.copyFollowTheActivity}</h2><span class="muted small">${s.copyPlacesWithReportsFirst}</span></div><div class="place-list">${ranked.map(p => `<article class="place-row"><a class="place-row-main" href="#place/${encodeURIComponent(p.id)}">${placeArtwork(p, 'row')}<span class="place-row-copy"><p class="eyebrow">${esc(localizeValue(p.category))} · ${esc(localizeValue(p.area))}</p><h3>${esc(localizeValue(p.name))}</h3><p class="small muted">${p.reportCount ? `${p.reportCount} ${s.copyCommunityReports}` : s.copyBeTheFirstToLeaveASignal}</p></span></a>${p.has_zones ? link(`${s.copyExploreThisPlace} ${icon('arrow')}`, `explorer/${p.id}`, 'ghost') : ''}</article>`).join('')}</div></section>`;
+    return heading(s.copyEveryPlaceHoldsAPossibility, s.shellPlaces, s.copyFromCampusPathsToCityStations)
+        + `<section><div class="section-head"><h2>${s.copyFollowTheActivity}</h2><span class="muted small">${s.copyPlacesWithReportsFirst}</span></div><div class="place-list">${ranked.map(p => `<article class="place-row"><a class="place-row-main" href="#place/${encodeURIComponent(p.id)}">${placeArtwork(p, 'row')}<span class="place-row-copy"><p class="eyebrow">${esc(localizeValue(p.category))} · ${esc(localizeValue(p.area))}</p><h3>${esc(localizeValue(p.name))}</h3><p class="small muted">${p.reportCount ? `${number(p.reportCount)} ${s.copyCommunityReports}` : s.copyBeTheFirstToLeaveASignal}</p></span></a>${p.has_zones ? link(`${s.copyExploreThisPlace} ${icon('arrow')}`, `explorer/${p.id}`, 'ghost') : ''}</article>`).join('')}</div></section>`;
 }
 
 export async function place(id) {
     const { place: p, reports } = await api('/api/ui/places/' + encodeURIComponent(id) + '/activity');
     return heading(esc(localizeValue(p.category)), esc(localizeValue(p.name)), s.copyCommunityListedPlaceNoOfficialPartnershipIs)
-        + `<div class="toolbar">${state.places.find(x => x.id === p.id)?.has_zones ? link(s.copyExploreThisPlace + icon('arrow'), 'explorer/' + p.id, 'primary') : ''}${link(s.report, 'report/' + p.id)}${link(s.copyAllPlaces, 'places', 'ghost')}</div><section><div class="section-head"><h2>${s.copySignalsFromHere}</h2><span class="small muted">${reports.length} ${s.copyReports}</span></div><div class="report-grid">${reports.map(card).join('') || empty(s.copyAQuietCornerForNow, s.copyLeaveAReportAtThisPlaceAnd, link(s.report, 'report/' + p.id, 'primary'))}</div></section>`;
+        + `<div class="toolbar">${state.places.find(x => x.id === p.id)?.has_zones ? link(s.copyExploreThisPlace + icon('arrow'), 'explorer/' + p.id, 'primary') : ''}${link(s.report, 'report/' + p.id)}${link(s.copyAllPlaces, 'places', 'ghost')}</div><section><div class="section-head"><h2>${s.copySignalsFromHere}</h2><span class="small muted">${number(reports.length)} ${s.copyReports}</span></div><div class="report-grid">${reports.map(card).join('') || empty(s.copyAQuietCornerForNow, s.copyLeaveAReportAtThisPlaceAnd, link(s.report, 'report/' + p.id, 'primary'))}</div></section>`;
 }
 
 export async function explorer(id) {

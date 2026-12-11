@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-04T17:01:13.064Z",
+  "measuredAt": "2026-12-11T16:41:29.506Z",
   "tokenSource": "public/tokens.css",
   "scope": "Unified CampusFind shell, page modules and optional venue assets.",
   "pass": true,
@@ -677,8 +677,8 @@
   },
   "assets": {
     "initialJavaScript": {
-      "bytes": 255117,
-      "gzipBytes": 78551,
+      "bytes": 287066,
+      "gzipBytes": 85934,
       "files": [
         {
           "file": "public/theme-init.js",
@@ -687,13 +687,13 @@
         },
         {
           "file": "public/js/app.js",
-          "bytes": 7426,
-          "gzipBytes": 2291
+          "bytes": 7697,
+          "gzipBytes": 2336
         },
         {
           "file": "public/js/core.js",
-          "bytes": 6585,
-          "gzipBytes": 2758
+          "bytes": 8243,
+          "gzipBytes": 3190
         },
         {
           "file": "public/js/art.js",
@@ -702,8 +702,8 @@
         },
         {
           "file": "public/js/strings.js",
-          "bytes": 50562,
-          "gzipBytes": 17464
+          "bytes": 55499,
+          "gzipBytes": 19001
         },
         {
           "file": "public/js/bn-strings-part1.js",
@@ -712,23 +712,23 @@
         },
         {
           "file": "public/js/strings-bn-forms.js",
-          "bytes": 31903,
-          "gzipBytes": 7894
+          "bytes": 33391,
+          "gzipBytes": 8159
         },
         {
           "file": "public/js/strings-bn-rest.js",
-          "bytes": 29467,
-          "gzipBytes": 7193
+          "bytes": 39075,
+          "gzipBytes": 8823
         },
         {
           "file": "public/js/pages.js",
-          "bytes": 21891,
-          "gzipBytes": 7113
+          "bytes": 24467,
+          "gzipBytes": 7849
         },
         {
           "file": "public/js/places.js",
-          "bytes": 4574,
-          "gzipBytes": 1806
+          "bytes": 4591,
+          "gzipBytes": 1813
         },
         {
           "file": "public/js/home.js",
@@ -737,23 +737,23 @@
         },
         {
           "file": "public/js/wizard.js",
-          "bytes": 16515,
-          "gzipBytes": 5545
+          "bytes": 22245,
+          "gzipBytes": 6869
         },
         {
           "file": "public/js/recovery.js",
-          "bytes": 7669,
-          "gzipBytes": 3052
+          "bytes": 9017,
+          "gzipBytes": 3392
         },
         {
           "file": "public/js/account.js",
-          "bytes": 9317,
-          "gzipBytes": 3367
+          "bytes": 10208,
+          "gzipBytes": 3647
         },
         {
           "file": "public/js/events.js",
-          "bytes": 18665,
-          "gzipBytes": 4485
+          "bytes": 22090,
+          "gzipBytes": 5272
         },
         {
           "file": "public/js/presenter.js",
@@ -765,18 +765,18 @@
       "pass": true
     },
     "lazyExplorerJavaScript": {
-      "bytes": 182469,
-      "gzipBytes": 53728,
+      "bytes": 203146,
+      "gzipBytes": 58232,
       "files": [
         {
           "file": "public/explorer.js",
-          "bytes": 25903,
-          "gzipBytes": 7288
+          "bytes": 28889,
+          "gzipBytes": 7928
         },
         {
           "file": "public/js/strings.js",
-          "bytes": 50562,
-          "gzipBytes": 17464
+          "bytes": 55499,
+          "gzipBytes": 19001
         },
         {
           "file": "public/js/bn-strings-part1.js",
@@ -785,13 +785,13 @@
         },
         {
           "file": "public/js/strings-bn-forms.js",
-          "bytes": 31903,
-          "gzipBytes": 7894
+          "bytes": 33391,
+          "gzipBytes": 8159
         },
         {
           "file": "public/js/strings-bn-rest.js",
-          "bytes": 29467,
-          "gzipBytes": 7193
+          "bytes": 39075,
+          "gzipBytes": 8823
         },
         {
           "file": "public/js/art.js",
@@ -800,19 +800,19 @@
         },
         {
           "file": "public/js/core.js",
-          "bytes": 6585,
-          "gzipBytes": 2758
+          "bytes": 8243,
+          "gzipBytes": 3190
         }
       ]
     },
     "lazySceneJavaScript": {
-      "bytes": 921267,
-      "gzipBytes": 232936,
+      "bytes": 945796,
+      "gzipBytes": 236720,
       "files": [
         {
           "file": "public/vendor/scene.js",
-          "bytes": 921267,
-          "gzipBytes": 232936
+          "bytes": 945796,
+          "gzipBytes": 236720
         }
       ],
       "budgetGzipBytes": 256000,
@@ -821,8 +821,8 @@
     "stylesheets": [
       {
         "file": "public/tokens.css",
-        "bytes": 4595,
-        "gzipBytes": 1838
+        "bytes": 4645,
+        "gzipBytes": 1861
       },
       {
         "file": "public/base.css",
@@ -831,28 +831,28 @@
       },
       {
         "file": "public/components.css",
-        "bytes": 17145,
-        "gzipBytes": 3730
+        "bytes": 16789,
+        "gzipBytes": 3670
       },
       {
         "file": "public/pages.css",
-        "bytes": 40851,
-        "gzipBytes": 7355
+        "bytes": 43803,
+        "gzipBytes": 8020
       },
       {
         "file": "public/explorer.css",
-        "bytes": 14141,
-        "gzipBytes": 2989
+        "bytes": 15784,
+        "gzipBytes": 3284
       }
     ],
     "cssTotal": {
-      "bytes": 81434,
-      "gzipBytes": 17553,
+      "bytes": 85723,
+      "gzipBytes": 18476,
       "files": [
         {
           "file": "public/tokens.css",
-          "bytes": 4595,
-          "gzipBytes": 1838
+          "bytes": 4645,
+          "gzipBytes": 1861
         },
         {
           "file": "public/base.css",
@@ -861,18 +861,18 @@
         },
         {
           "file": "public/components.css",
-          "bytes": 17145,
-          "gzipBytes": 3730
+          "bytes": 16789,
+          "gzipBytes": 3670
         },
         {
           "file": "public/pages.css",
-          "bytes": 40851,
-          "gzipBytes": 7355
+          "bytes": 43803,
+          "gzipBytes": 8020
         },
         {
           "file": "public/explorer.css",
-          "bytes": 14141,
-          "gzipBytes": 2989
+          "bytes": 15784,
+          "gzipBytes": 3284
         }
       ]
     },

@@ -44,6 +44,27 @@ before(async () => {
 });
 after(() => { client.close(); process.chdir(previous); });
 
+test("saved searches retain colour and a Dhaka start date for restoration and notifications", async () => {
+  const { matchesSavedSearch } = await import("../src/services/watchlists");
+  const search = { name: "Turquoise bottles", category: "Bottle", colour: "  Turquoise  ", since: "2026-11-29" };
+  const created = await request("POST", "/api/watchlists/searches", stranger, search);
+  assert.equal(created.status, 201);
+  const saved = (await request("GET", "/api/watchlists", stranger)).data.searches.find((row: any) => row.id === created.data.search.id);
+  const query = JSON.parse(saved.queryJson);
+  assert.equal(query.colour, "turquoise");
+  assert.equal(query.since, "2026-11-29");
+  assert.equal((await request("POST", "/api/watchlists/searches", stranger, { ...search, colour: "TURQUOISE" })).status, 409);
+  assert.equal((await request("POST", "/api/watchlists/searches", stranger, { ...search, colour: "blue" })).status, 201);
+  assert.equal((await request("POST", "/api/watchlists/searches", stranger, { ...search, since: "2026-02-30" })).status, 400);
+  const report = { type: "FOUND", category: "Bottle", title: "Turquoise insulated bottle", description: "Copper cap", zone: "Farmgate", occurredAt: Date.parse("2026-11-29T00:00:00+06:00") };
+  assert.equal(matchesSavedSearch(report, query), true);
+  assert.equal(matchesSavedSearch({ ...report, occurredAt: report.occurredAt - 1 }, query), false);
+  assert.equal(matchesSavedSearch({ ...report, title: "Blue insulated bottle" }, query), false);
+  assert.equal(matchesSavedSearch({ ...report, occurredAt: 0, createdAt: report.occurredAt }, query), true);
+  assert.equal((await request("POST", "/api/watchlists/searches", stranger, { q: "polish compatibility" })).status, 201);
+  assert.equal((await request("POST", "/api/watchlists/searches", stranger, { q: "polish compatibility", colour: "", since: "" })).status, 409, "empty added filters keep existing saved-search identity");
+});
+
 test("verification questions never appear in public listings or details", async () => {
   for (const cookie of ["", owner, finder, staff]) {
     const detail = (await request("GET", `/api/items/${foundId}`, cookie)).data.item;
@@ -320,6 +341,59 @@ test("public subplaces support free text, search, saved searches and edits witho
   assert.equal((await request("PATCH", `/api/items/${id}`, owner, { publicSubplace: "x".repeat(121) })).status, 400);
   assert.equal((await request("POST", "/api/items", owner, { ...fields, publicSubplace: "x".repeat(121) })).status, 400);
   assert.equal((await request("PATCH", `/api/items/${id}`, owner, { publicSubplace: "" })).data.item.publicSubplace, "");
+});
+
+test("report map pins are explicit, approximate pins are snapped, edits retain or clear, and nearby filters safely", async () => {
+  const exact = await request("POST", "/api/items", owner, {
+    type: "LOST", title: "Map exact point item", category: "Other", zone: "Farmgate Metro Station",
+    mapLatitude: 23.75849, mapLongitude: 90.39049, mapPrecision: "exact", mapRadiusMeters: 500,
+    locationDetail: "Private stairwell code 9842",
+  });
+  assert.equal(exact.status, 201);
+  assert.deepEqual(exact.data.item.mapLocation, { lat: 23.75849, lng: 90.39049, precision: "exact", radiusMeters: 0, source: "report" });
+  assert.equal((await request("GET", `/api/items/${exact.data.item.id}`, stranger)).data.item.locationDetail, undefined);
+  const exactRow = (await client.execute({ sql: "SELECT map_latitude, map_longitude, map_precision, map_radius_meters FROM items WHERE id=?", args: [exact.data.item.id] })).rows[0];
+  assert.equal(exactRow.map_radius_meters, 0);
+
+  const approximate = await request("POST", "/api/items", owner, {
+    type: "LOST", title: "Map approximate point item", category: "Other", zone: "Farmgate Metro Station",
+    mapLatitude: 23.75849, mapLongitude: 90.39049, mapPrecision: "approximate", mapRadiusMeters: 250,
+    locationDetail: "Private locker code 7319",
+  });
+  assert.equal(approximate.status, 201);
+  assert.deepEqual(approximate.data.item.mapLocation, { lat: 23.758085, lng: 90.390391, precision: "approximate", radiusMeters: 250, source: "report" });
+  const publicFeed = JSON.stringify((await request("GET", "/api/items")).data);
+  assert.match(publicFeed, /23\.75849|90\.39049/, "an exact point is public only after the explicit exact choice");
+  assert.doesNotMatch(publicFeed, /7319|9842/, "private written location details remain hidden");
+  const stored = (await client.execute({ sql: "SELECT map_latitude, map_longitude, map_precision, map_radius_meters FROM items WHERE id=?", args: [approximate.data.item.id] })).rows[0];
+  assert.equal(stored.map_latitude, 23.758085);
+  assert.equal(stored.map_longitude, 90.390391);
+
+  const retained = await request("PATCH", `/api/items/${approximate.data.item.id}`, owner, { title: "Map point retained" });
+  assert.equal(retained.status, 200);
+  assert.deepEqual(retained.data.item.mapLocation, approximate.data.item.mapLocation);
+  const cleared = await request("PATCH", `/api/items/${approximate.data.item.id}`, owner, { mapClear: true });
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.data.item.mapLocation, null);
+
+  for (const pin of [
+    { mapLatitude: 91, mapLongitude: 10, mapPrecision: "exact" },
+    { mapLatitude: 23, mapPrecision: "exact" },
+    { mapLatitude: 23, mapLongitude: 90, mapPrecision: "approximate", mapRadiusMeters: 140 },
+  ]) assert.equal((await request("POST", "/api/items", owner, { type: "LOST", title: "Invalid map pin", ...pin })).status, 400);
+
+  const nearby = await request("GET", "/api/ui/nearby?lat=23.758&lng=90.39&radius=250");
+  assert.equal(nearby.status, 200);
+  assert.ok(nearby.data.results.some((row: any) => row.id === foundId), "a mapped legacy venue report appears within its venue estimate");
+  assert.ok(nearby.data.results.every((row: any) => row.type === "FOUND" && ["OPEN", "CLAIMED"].includes(row.status)));
+  assert.ok(nearby.data.results.every((row: any) => row.locationDetail === undefined && row.privateLocationDetail === undefined));
+  assert.ok(nearby.data.results.every((row: any) => row.id !== exact.data.item.id));
+  assert.equal((await request("GET", "/api/ui/nearby?lat=91&lng=90")).status, 400);
+  assert.equal((await request("GET", "/api/ui/nearby?lat=23&lng=90&radius=750")).status, 400);
+  assert.equal((await request("GET", "/api/ui/nearby?lat=23&lng=90&originRadius=501")).status, 400);
+  const excluded = await request("GET", `/api/ui/nearby?lat=23.758&lng=90.39&radius=250&excludeId=${foundId}`);
+  assert.equal(excluded.status, 200);
+  assert.ok(!excluded.data.results.some((row: any) => row.id === foundId));
 });
 
 test("venue grouping uses the parent place even when an area names another venue", async () => {

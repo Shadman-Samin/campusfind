@@ -1,0 +1,3 @@
+const fs=require('fs');
+const {chromium}=require('./demo_app/node_modules/playwright');
+(async()=>{const b=await chromium.launch({executablePath:'C:/Users/PC/AppData/Local/ms-playwright/chromium-1254/chrome-win64/chrome.exe',args:['--enable-unsafe-swiftshader']}); const c=await b.newContext({viewport:{width:1600,height:900},deviceScaleFactor:2});const p=await c.newPage();await p.goto('http://localhost:3001/');await p.waitForLoadState('networkidle');await p.screenshot({path:'E:/campusfind/presentation/work/capture_home.png'});console.log((await p.locator('body').innerText()).slice(0,1800));await b.close()})();

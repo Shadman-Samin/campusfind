@@ -13,6 +13,7 @@ import { assertReportEditable, disposeOldGallery, isReportEditable, prepareEditG
 import { config } from "../config";
 import { can } from "../domain/authorization";
 import { privateLocation } from "../services/location";
+import { publicMapLocation as resolvePublicMapLocation } from "../services/map-location";
 import { evaluateWatchersForReport } from "../services/watchlists";
 import { reporterFields, reporterIdentity } from "../services/report-identity";
 
@@ -38,7 +39,42 @@ const publicFields = z.object({
   category: textField, zone: textField,
   publicSubplace: z.string().trim().max(120).default(""),
   anonymous: z.union([z.boolean(), z.enum(["true", "false"])]).transform(value => value === true || value === "true").default(false),
+  mapLatitude: z.union([z.number(), z.string()]).optional(),
+  mapLongitude: z.union([z.number(), z.string()]).optional(),
+  mapPrecision: z.union([z.enum(["exact", "approximate"]), z.literal("")]).transform(value => value || undefined).optional(),
+  mapRadiusMeters: z.union([z.number(), z.string()]).optional(),
 });
+
+function parsedNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const number = typeof value === "number" ? value : Number(String(value).trim());
+  return Number.isFinite(number) ? number : NaN;
+}
+
+export function normalizeMapLocation(input: { mapLatitude?: unknown; mapLongitude?: unknown; mapPrecision?: unknown; mapRadiusMeters?: unknown }, previous?: { mapLatitude?: number | null; mapLongitude?: number | null; mapPrecision?: string | null; mapRadiusMeters?: number | null; mapLocationHidden?: boolean | null }, clear = false) {
+  if (clear) return { mapLatitude: null, mapLongitude: null, mapPrecision: null, mapRadiusMeters: null, mapLocationHidden: true };
+  const supplied = [input.mapLatitude, input.mapLongitude, input.mapPrecision, input.mapRadiusMeters].some(value => value !== undefined && value !== null && value !== "");
+  if (!supplied && previous) return { mapLatitude: previous.mapLatitude ?? null, mapLongitude: previous.mapLongitude ?? null, mapPrecision: previous.mapPrecision ?? null, mapRadiusMeters: previous.mapRadiusMeters ?? null, mapLocationHidden: previous.mapLocationHidden ?? false };
+  if (!supplied) return { mapLatitude: null, mapLongitude: null, mapPrecision: null, mapRadiusMeters: null, mapLocationHidden: false };
+  const lat = parsedNumber(input.mapLatitude), lng = parsedNumber(input.mapLongitude);
+  if (lat === undefined || lng === undefined || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) throw new HTTPException(400, { message: "Choose a valid map location." });
+  const precision = input.mapPrecision === "approximate" ? "approximate" : input.mapPrecision === "exact" ? "exact" : null;
+  if (!precision) throw new HTTPException(400, { message: "Choose whether the map location is exact or approximate." });
+  const rawRadius = parsedNumber(input.mapRadiusMeters);
+  const radius = precision === "exact" ? 0 : Math.round(rawRadius ?? 100);
+  if (precision === "approximate" && ![100, 250, 500].includes(radius)) throw new HTTPException(400, { message: "Choose an approximate area of 100, 250 or 500 metres." });
+  // Approximate coordinates are snapped before persistence so the original click is never retained.
+  const latitudeGrid = precision === "approximate" ? radius / 111_320 : 0;
+  const longitudeGrid = precision === "approximate" ? radius / Math.max(1, 111_320 * Math.cos(lat * Math.PI / 180)) : 0;
+  return { mapLatitude: latitudeGrid ? Number((Math.round(lat / latitudeGrid) * latitudeGrid).toFixed(6)) : lat,
+    mapLongitude: longitudeGrid ? Number((Math.round(lng / longitudeGrid) * longitudeGrid).toFixed(6)) : lng,
+    mapPrecision: precision, mapRadiusMeters: radius, mapLocationHidden: false };
+}
+
+function publicMapLocation(item: { mapLatitude?: number | null; mapLongitude?: number | null; mapPrecision?: string | null; mapRadiusMeters?: number | null }) {
+  if (!Number.isFinite(item.mapLatitude) || !Number.isFinite(item.mapLongitude) || !item.mapPrecision) return null;
+  return { lat: Number(item.mapLatitude), lng: Number(item.mapLongitude), precision: item.mapPrecision === "exact" ? "exact" : "approximate", radiusMeters: item.mapPrecision === "exact" ? 0 : Number(item.mapRadiusMeters || 100), source: "report" };
+}
 
 // Campus times are entered in Asia/Dhaka (UTC+06:00). Date-only and zone-less
 // values are treated as campus local time; explicit Z/offset values are honored.
@@ -70,7 +106,9 @@ async function readReport(c: Context, previous?: typeof items.$inferSelect) {
   if (occurredAt === null) throw new HTTPException(400, { message: "Enter a valid occurrence date and time." });
   const parsed = publicFields.safeParse(previous ? {
      type: previous.type, title: previous.title, description: previous.description, category: previous.category,
-     anonymous: previous.anonymous, zone: previous.zone, publicSubplace: previous.publicSubplace, locationDetail: previous.privateLocationDetail || previous.locationDetail, ...body,
+     anonymous: previous.anonymous, zone: previous.zone, publicSubplace: previous.publicSubplace, locationDetail: previous.privateLocationDetail || previous.locationDetail,
+     mapLatitude: previous.mapLatitude ?? undefined, mapLongitude: previous.mapLongitude ?? undefined, mapPrecision: previous.mapPrecision ?? undefined,
+     mapRadiusMeters: previous.mapRadiusMeters ?? undefined, ...body,
    } : body);
   return { body, multipart, occurredAt, fields: parsed.success ? parsed.data : null };
 }
@@ -126,6 +164,7 @@ export function sanitizePublicItem(item: PublicItemRow, viewerId?: string | null
     step: item.step,
     status: item.status,
     occurredAt: item.occurredAt,
+    mapLocation: item.mapLocationHidden ? null : publicMapLocation(item) ?? resolvePublicMapLocation(item),
     createdAt: item.createdAt,
     // Private verification answer is ONLY visible to the poster or campus staff
      ...(canSeePrivate ? {
@@ -367,6 +406,8 @@ itemRoutes.patch("/:id", async (c) => {
   }
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
   const { title, description, category, zone, publicSubplace, locationDetail } = fields;
+  const mapInputProvided = ["mapLatitude", "mapLongitude", "mapPrecision", "mapRadiusMeters"].some(key => Object.hasOwn(body, key));
+  const mapLocation = normalizeMapLocation(mapInputProvided ? fields : {}, item, body.mapClear === true || String(body.mapClear || "") === "true");
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
   const photos = multipart ? uploadedPhotos(body.photo) : [];
   const custody = String(body.custody ?? item.custody).toUpperCase() === "DESK" ? "DESK" : "FINDER";
@@ -382,7 +423,7 @@ itemRoutes.patch("/:id", async (c) => {
       const result = await db.transaction(async (tx) => {
       const now = Date.now();
       const write = await tx.update(items).set({
-        title, description, category, zone, publicSubplace, locationDetail, privateLocationDetail: locationDetail, custody,
+        title, description, category, zone, publicSubplace, locationDetail, privateLocationDetail: locationDetail, ...mapLocation, custody,
         privateVerificationDetail, sensitive, anonymous: fields.anonymous, occurredAt, visualType: visualMap[category] || "generic",
         embeddingJson: embedding ? JSON.stringify(embedding) : null, updatedAt: Math.max(now, item.updatedAt + 1),
         ...(media ? media[0] : {}),
@@ -442,6 +483,7 @@ itemRoutes.post("/", async (c) => {
   const { body, multipart, occurredAt, fields } = await readReport(c);
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
   const { title, description, category, zone, publicSubplace, locationDetail } = fields;
+  const mapLocation = normalizeMapLocation(fields, undefined, String(body.mapClear || "") === "true");
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
   const type = fields.type.toUpperCase() === "FOUND" ? "FOUND" : "LOST";
   const privateVerificationDetail = String(body.privateVerificationDetail || "").trim();
@@ -469,6 +511,7 @@ itemRoutes.post("/", async (c) => {
     category,
      zone,
      publicSubplace,
+     ...mapLocation,
      locationDetail,
      privateLocationDetail: locationDetail,
      description: description || "No additional public details provided.",

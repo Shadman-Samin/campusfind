@@ -1,0 +1,429 @@
+{
+  "status": "Final content synchronized to builder and terminal measured evidence; full browser timeout and focused warning-gate failure disclosed.",
+  "slides": [
+    {
+      "number": 1,
+      "title": "Title Slide",
+      "speaker": "SS",
+      "seconds": 20,
+      "on_slide": {
+        "product": "CampusFind",
+        "subtitle": "AI-Based Lost and Found Matching System",
+        "occasion": "Capstone Project · Final Presentation",
+        "group": "Team 3 · Section 44_B2",
+        "institution": "Daffodil International University",
+        "department": "Department of Software Engineering",
+        "members": [
+          [
+            "Shadman Samin",
+            "251-35-536"
+          ],
+          [
+            "Nusrat Jahan Neha",
+            "251-35-418"
+          ],
+          [
+            "Jannatul Ferdous Mim",
+            "251-35-079"
+          ]
+        ],
+        "hero_caption": "Start with a place. Follow a lead.",
+        "thread_labels": [
+          "LOST",
+          "FOUND"
+        ],
+        "tagline": [
+          "PUBLIC DETAILS.",
+          "PRIVATE PROOF.",
+          "HUMAN DECISIONS."
+        ]
+      },
+      "notes": "[SS · 0:20] We are Team 3, Section 44_B2. CampusFind helps people compare multilingual lost and found reports, then turns a possible lead into private ownership review and a human-confirmed return.\nTransition: I will begin with the problem and our objectives.",
+      "source_files": [
+        "README.md",
+        "CAMPUSFIND_PRESENTATION_AGENT_PROMPT.md"
+      ]
+    },
+    {
+      "number": 2,
+      "title": "Problem Statement & Objectives",
+      "speaker": "SS",
+      "seconds": 55,
+      "on_slide": {
+        "problem_label": "The recovery gap",
+        "headline": "Finding a lead is only the start.",
+        "problem": [
+          "Related reports are difficult to compare.",
+          "English, Bangla and Banglish describe objects differently.",
+          "Public proof risks privacy; similar items invite false claims."
+        ],
+        "objectives": [
+          "Unify place-first reporting and search",
+          "Rank plausible multilingual leads",
+          "Explain shared and different details",
+          "Keep ownership proof private",
+          "Require human approval and safe pickup"
+        ]
+      },
+      "notes": "[SS · 0:55] A lost report and a found report may describe the same object using different languages or everyday terms. CampusFind accepts English, Bangla and Banglish so those differences do not automatically hide a useful lead. But retrieving a similar description creates another problem: two black wallets can look equally plausible. Public details help discovery, while hidden identifying details help a person establish ownership. Our objectives follow that distinction. We bring reporting and search into one place-first interface, explain the public evidence behind a lead, keep proof private, and support a human-reviewed handover. We do not claim that matching alone prevents every false claim.\nTransition: These objectives define our users and the scope of the system.",
+      "source_files": [
+        "README.md",
+        "explanation.md",
+        "src/ai/matcher.ts",
+        "src/routes/claims.ts"
+      ]
+    },
+    {
+      "number": 3,
+      "title": "Requirements & Scope",
+      "speaker": "SS",
+      "seconds": 50,
+      "on_slide": {
+        "users": "Students / report owners     Finders     Campus desk staff",
+        "functional": [
+          "Authenticate user accounts",
+          "Publish and search reports",
+          "Suggest and explain matches",
+          "Submit private ownership claims",
+          "Review and approve ownership",
+          "Confirm pickup and returned status"
+        ],
+        "quality": [
+          "Privacy",
+          "Multilingual",
+          "Accessibility",
+          "Deployability"
+        ],
+        "in_scope": "Reports → claims → return",
+        "out_of_scope": "Image AI / full Bangla UI"
+      },
+      "notes": "[SS · 0:50] We support three practical users: the student who lost something, the finder who holds it, and campus desk staff who can help review and return it. The essential functions are account access, report publication and search, understandable match suggestions, private claims, ownership review, and confirmed pickup. The quality requirements are privacy, multilingual input, accessible use and deployable builds. Our delivered scope also includes the minimum staff desk and an illustrative place explorer. We explicitly exclude semantic image matching, institutional identity verification and a complete Bangla interface. Supporting Bengali report content does not mean the whole interface is translated.\nTransition: Next I will show the components behind these requirements.",
+      "source_files": [
+        "README.md",
+        "docs/IMPLEMENTED_VS_SIMULATED.md",
+        "docs/DESIGN_SYSTEM.md",
+        "src/routes/ui-cases.ts"
+      ]
+    },
+    {
+      "number": 4,
+      "title": "System Architecture",
+      "speaker": "SS",
+      "seconds": 55,
+      "on_slide": {
+        "placeholder": "System Architecture Diagram: insert here",
+        "components": [
+          [
+            "Browser",
+            "Vanilla modules + Three.js"
+          ],
+          [
+            "API",
+            "Hono routes + Zod"
+          ],
+          [
+            "Data",
+            "Drizzle + libSQL/SQLite"
+          ],
+          [
+            "Matching",
+            "Pluggable text providers"
+          ],
+          [
+            "Media",
+            "Private originals / sensitive blur"
+          ],
+          [
+            "Deployment",
+            "Node / Vercel / Docker"
+          ]
+        ],
+        "stack": "TypeScript / Hono / Zod / Drizzle / libSQL / Sharp / Three.js"
+      },
+      "notes": "[SS · 0:55] The frontend is a framework-free application with small ES modules. Hono exposes the APIs, and Drizzle models records stored in libSQL or local SQLite. The campus API remains the system of record across reports, places and recovery, so the explorer does not create a second lifecycle. The matcher combines public text and context. Its provider interface supports cloud embeddings, optional local ONNX or the lexical fallback used today. Sharp processes media and blurs sensitive public variants. The local Three.js bundle loads only for the explorer. Node and Vercel entry points share the backend. The diagram slot is intentionally reserved.\nTransition: Neha will explain the design decisions behind consistent, private recovery.",
+      "source_files": [
+        "package.json",
+        "src/app.ts",
+        "src/db/schema.ts",
+        "src/ai/provider.ts",
+        "src/services/media.ts",
+        "docs/UI_ARCHITECTURE.md"
+      ]
+    },
+    {
+      "number": 5,
+      "title": "System Design",
+      "speaker": "NJN",
+      "seconds": 45,
+      "on_slide": {
+        "placeholders": [
+          "UML Use Case Diagram: insert here",
+          "Data Flow Diagram (Level 1): insert here",
+          "ERD: insert here",
+          "Sequence Diagram (claim-to-return): insert here"
+        ],
+        "decisions": [
+          [
+            "Hybrid signals",
+            "Context supports public text."
+          ],
+          [
+            "One lost + one found",
+            "One claim links both reports."
+          ],
+          [
+            "Public ≠ private",
+            "Proof stays outside scoring."
+          ],
+          [
+            "24-hour pickup code",
+            "Expiry and lockout limit risk."
+          ]
+        ]
+      },
+      "notes": "[NJN · 0:45] Four decisions matter. Hybrid matching adds context to public text, while missing metadata earns no points. Every claim links the claimant’s own lost report to one found report. Transactions and unique winner indexes prevent conflicting approvals and close both reports together. Public comparisons and private proof stay separate; photos and proof do not contribute to the campus score. The pickup code expires after twenty-four hours and locks after five wrong attempts. Renewal requires the finder or staff. These slots remain empty for the team’s diagrams.\nTransition: I will connect those decisions to the implemented modules.",
+      "source_files": [
+        "src/ai/matcher.ts",
+        "src/db/schema.ts",
+        "src/routes/claims.ts",
+        "src/services/pickup-code.ts"
+      ]
+    },
+    {
+      "number": 6,
+      "title": "Implementation",
+      "speaker": "NJN",
+      "seconds": 30,
+      "on_slide": {
+        "screens": [
+          {
+            "key": "matches",
+            "caption": "matcher.ts · Plain-language matching explanations"
+          },
+          {
+            "key": "explorer",
+            "caption": "places.js · Illustrative DIU place explorer"
+          },
+          {
+            "key": "desk",
+            "caption": "account.js · Staff ownership review"
+          },
+          {
+            "key": "dark",
+            "caption": "recovery.js · Private recovery workflow"
+          }
+        ],
+        "modules": "Also implemented: auth.ts / claims.ts / media.ts / provider.ts"
+      },
+      "notes": "[NJN · 0:30] These are captures of the running application. Report pages explain public match evidence. Recovery handles private claims and reviewer actions through protected routes. Places loads the illustrative explorer, while the account module exposes the staff desk. These screens use real records in the disposable demo. The seeded item artwork is illustrative, as disclosed in our report.\nTransition: I will now demonstrate one complete recovery.",
+      "source_files": [
+        "public/js/pages.js",
+        "src/ai/matcher.ts",
+        "public/js/recovery.js",
+        "src/routes/claims.ts",
+        "public/js/places.js",
+        "public/explorer.js",
+        "public/js/account.js",
+        "src/routes/ui-cases.ts"
+      ]
+    },
+    {
+      "number": 7,
+      "title": "System Demonstration",
+      "speaker": "NJN",
+      "seconds": 120,
+      "on_slide": {
+        "story": "Farmgate / light-grey canvas backpack",
+        "steps": [
+          [
+            "01  REPORT",
+            "Lost and found pair"
+          ],
+          [
+            "02  MATCH",
+            "Compare public details"
+          ],
+          [
+            "03  CLAIM",
+            "Submit private proof"
+          ],
+          [
+            "04  REVIEW",
+            "Finder decides ownership"
+          ],
+          [
+            "05  APPROVE + CODE",
+            "Private pickup code"
+          ],
+          [
+            "06  PICKUP / RETURN",
+            "Both reports returned"
+          ]
+        ],
+        "cue": "LIVE DEMO",
+        "commands": "npm ci → npm run demo | http://localhost:3001/",
+        "fallback": "2 minutes live · backup/demo.webm · private values redacted"
+      },
+      "notes": "[NJN · 2:00, including interaction pauses] Before presenting, start a fresh demo and sign in with separate student and finder browser profiles. Keep the student’s private proof and code off the shared screen.\n0:00–0:15: Show the Farmgate grey canvas backpack reports. Say: Here are the lost and found descriptions of one prepared demo case. The grey Farmgate case is separate from the already-returned library backpack.\n0:15–0:35: Open Matches and compare public details. Say: The explanation supports a possible lead, not a verdict about ownership.\n0:35–0:55: In the private student profile, select the corresponding lost report and submit the prepared ownership detail. Say: The claimant provides a detail that is absent from public matching.\n0:55–1:20: In the finder profile, compare the private details and approve. Say: This is a human decision; the matching engine cannot approve it.\n1:20–1:40: Refresh the student profile privately to obtain the code, then project the finder view. Say: Only the approved claimant receives an active code.\n1:40–2:00: Enter that code in the finder profile and confirm both reports are Returned. Say: One completed handover closes the loop for both people. If anything breaks, play the backup recording immediately and narrate the same steps.\nTransition: Mim will explain what we measured and where the evidence stops.",
+      "source_files": [
+        "docs/DEMO_SCRIPT.md",
+        "src/db/showcase.ts",
+        "src/routes/claims.ts",
+        "README.md"
+      ]
+    },
+    {
+      "number": 8,
+      "title": "Testing & Results",
+      "speaker": "JFM",
+      "seconds": 70,
+      "on_slide": {
+        "table": [
+          [
+            "Unit / integration",
+            "FAIL",
+            "261/263 passed"
+          ],
+          [
+            "Recovery zones",
+            "PASS",
+            "8/8 passed"
+          ],
+          [
+            "TypeScript",
+            "PASS",
+            "No errors"
+          ],
+          [
+            "Browser flow",
+            "PARTIAL",
+            "C+F / 28 axe"
+          ],
+          [
+            "Design",
+            "PASS",
+            "58/58 pairs"
+          ],
+          [
+            "Production",
+            "PASS",
+            "Restart + pickup"
+          ],
+          [
+            "Lexical eval.",
+            "RUN",
+            "40 queries"
+          ]
+        ],
+        "metric": "30 / 30",
+        "metric_label": "Positive queries with a relevant top-five lead",
+        "findings": [
+          "20/30 ranked the correct item first.",
+          "6/10 no-match queries still received leads."
+        ],
+        "failure_caption": "2 showcase tests failed; Firefox font warnings failed browser gate.",
+        "source_caption": "Fresh lexical run; docs/phase34-readiness.md describes evaluation.",
+        "browser_slide_note": "Full 3D gate timed out (20 min). Synthetic results are not field accuracy."
+      },
+      "notes": "[JFM · 1:10] Fresh verification passed 261 of 263 unit checks; two production showcase provisioning regressions remain. Zones, TypeScript, build, and static contrast checks passed. The local restart-and-handover gate passed separately; it does not cover showcase provisioning. The full 3D browser gate timed out after twenty minutes. A separate Chromium and Firefox subset completed all four desktop/mobile recovery flows and twenty-eight axe scans with no serious or critical violations. However, seven Firefox font-preload warnings failed its strict warning gate, so browser acceptance remains partial. Cached offline ONNX checks passed thirty-seven tests, verifying runtime integration rather than neural accuracy. In lexical evaluation, all thirty positive queries found a relevant top-five lead; twenty ranked it first. Six of ten absent-item queries still received leads. These small synthetic, correlated descriptions do not establish field accuracy.\nTransition: Those limits guide our conclusion and future work.",
+      "source_files": [
+        "work/test_evidence.md",
+        "work/slide_evidence.json",
+        "work/test_logs/01-unit.log",
+        "work/test_logs/05-zones.log",
+        "work/test_logs/02-check-design.log",
+        "work/test_logs/04-production.log",
+        "work/test_logs/06-browser-reports.log",
+        "work/test_logs/browser-reports-metrics.json",
+        "work/test_logs/07-local-offline.log",
+        "work/test_logs/matching-lexical.json",
+        "docs/phase34-readiness.md"
+      ]
+    },
+    {
+      "number": 9,
+      "title": "Conclusion & Future Work",
+      "speaker": "JFM",
+      "seconds": 55,
+      "on_slide": {
+        "delivered": [
+          "Place-first, multilingual leads",
+          "Private review and safe handover",
+          "One coherent recovery lifecycle"
+        ],
+        "current_limits": [
+          "Synthetic evaluation only",
+          "No semantic image matching",
+          "Illustrated demo item fixtures"
+        ],
+        "next_priorities": [
+          "Independent bilingual pilot",
+          "Calibrate unseen / no-match cases",
+          "Bangla UI and delivery retries"
+        ],
+        "closing": "A lead starts the recovery. Private proof and people complete it."
+      },
+      "notes": "[JFM · 0:55] CampusFind demonstrates a complete loop: multilingual reporting, understandable lead comparison, private proof review and a handover that resolves both reports. The matcher assists discovery while a person decides ownership. Evaluation is synthetic and similar objects still produce wrong leads. Semantic image matching is not delivered. Current seeded item images are illustrations, so the brief’s requested real-photo screenshots could not be supplied without changing fixtures. Next, we would run an independent bilingual student pilot using unseen objects and absent-item cases. That evidence would guide matcher and alert calibration. Other priorities are complete Bangla translation and reliable notification retries. These are future improvements.\nTransition: I will finish with our proposed work areas and shared contribution.",
+      "source_files": [
+        "README.md",
+        "docs/showcase.md",
+        "docs/IMPLEMENTED_VS_SIMULATED.md",
+        "docs/UI_REDESIGN_REPORT.md"
+      ]
+    },
+    {
+      "number": 10,
+      "title": "Individual Contributions",
+      "speaker": "JFM",
+      "seconds": 60,
+      "on_slide": {
+        "qualifier": "PROPOSED WORK AREAS — CONFIRM WITH TEAM",
+        "cards": [
+          {
+            "name": "Shadman Samin",
+            "id": "251-35-536",
+            "role": "Interface & places",
+            "bullets": [
+              "App shell and reports",
+              "Report wizard previews",
+              "Places and 3D explorer",
+              "Responsive UI and docs"
+            ]
+          },
+          {
+            "name": "Nusrat Jahan Neha",
+            "id": "251-35-418",
+            "role": "API & recovery",
+            "bullets": [
+              "API and authentication",
+              "Claims and review",
+              "Pickup and return",
+              "Schema and docs"
+            ]
+          },
+          {
+            "name": "Jannatul Ferdous Mim",
+            "id": "251-35-079",
+            "role": "Matching & quality",
+            "bullets": [
+              "Multilingual matching",
+              "Embedding providers",
+              "Media privacy and tests",
+              "Evaluation and docs"
+            ]
+          }
+        ],
+        "shared": "All members contributed equally across design, implementation and testing."
+      },
+      "notes": "[JFM · 1:00] These cards show balanced proposed presentation work areas. The repository confirms that the modules and deliverables exist, but it does not independently establish who authored each one. The team should confirm the personal assignments before presenting this as a historical authorship record. Shadman’s proposed area covers the interface, reporting, places and responsive design. Neha’s covers the API, authentication, claims, pickup protection and data model. My proposed area covers multilingual matching, provider integration, media privacy and verification evidence. Each card has four deliverables and equal visual weight. All members contributed equally across design, implementation and testing, as required by the brief. Our speaking blocks are also balanced. Thank you; we are ready to discuss the design and its limitations.\nTransition: All members are available for the five-minute question-and-answer discussion.",
+      "source_files": [
+        "work/contribution_split.md",
+        "CAMPUSFIND_PRESENTATION_AGENT_PROMPT.md",
+        "public/js/",
+        "src/routes/",
+        "src/ai/",
+        "tests/"
+      ]
+    }
+  ]
+}

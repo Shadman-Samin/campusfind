@@ -53,6 +53,7 @@ function migrate(root: string) {
     try {
       await ensureDbReady();
       const columns = (await client.execute('PRAGMA table_info(claims)')).rows.map(row => row.name);
+      const itemColumns = (await client.execute('PRAGMA table_info(items)')).rows.map(row => row.name);
       const { handover_code: stored, ...claim } = (await client.execute("SELECT * FROM claims WHERE id = 'C1'")).rows[0];
       let pickup = null;
       if (stored !== null) {
@@ -66,7 +67,8 @@ function migrate(root: string) {
       const dismissed = Number((await client.execute("SELECT dismissed FROM matches WHERE id = 'M1'")).rows[0].dismissed);
       const reports = (await client.execute('SELECT id, status, step FROM items ORDER BY id')).rows;
       const claims = (await client.execute('SELECT id, status FROM claims ORDER BY id')).rows;
-      console.log(JSON.stringify({ columns, claim, pickup, counts, dismissed, reports, claims }));
+      const readyVersion = (await client.execute("SELECT value FROM application_meta WHERE meta_key='schema_ready'")).rows[0]?.value;
+      console.log(JSON.stringify({ columns, itemColumns, readyVersion, claim, pickup, counts, dismissed, reports, claims }));
     } finally { client.close(); }
   `;
   return spawnSync(process.execPath, ["--import", loader, "--input-type=module", "-e", script], {
@@ -139,6 +141,26 @@ test("migration protects an expired approval without extending its deadline or r
     const after = JSON.parse(restart.stdout.trim());
     assert.equal(after.claim.handover_code_expires_at, null, "a missing deadline in a modern row already means expired");
     assert.deepEqual(after.pickup, pickup);
+  } finally { await removeFixture(root); }
+});
+
+test("ready version 2 database receives additive public map columns", async () => {
+  const root = fs.mkdtempSync(path.join(process.env.CAMPUSFIND_TEST_TMP || os.tmpdir(), "campusfind-migration-"));
+  try {
+    await legacyDatabase(root);
+    const client = createClient({ url: pathToFileURL(path.join(root, "legacy.db")).href });
+    try {
+      await client.execute("CREATE TABLE application_meta (meta_key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+      await client.execute("INSERT INTO application_meta VALUES ('schema_ready','2')");
+    } finally { client.close(); }
+    const result = migrate(root);
+    assert.equal(result.status, 0, result.stderr);
+    const data = JSON.parse(result.stdout.trim());
+    for (const column of ["map_latitude", "map_longitude", "map_precision", "map_radius_meters", "map_location_hidden"]) assert.ok(data.itemColumns.includes(column));
+    assert.equal(data.readyVersion, "3");
+    const restarted = migrate(root);
+    assert.equal(restarted.status, 0, restarted.stderr);
+    assert.deepEqual(JSON.parse(restarted.stdout.trim()).itemColumns, data.itemColumns);
   } finally { await removeFixture(root); }
 });
 

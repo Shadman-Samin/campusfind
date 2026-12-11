@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
@@ -22,6 +22,11 @@ export const items = sqliteTable("items", {
   category: text("category").notNull(),
   zone: text("zone").notNull(),
   publicSubplace: text("public_subplace").notNull().default(""),
+  mapLatitude: real("map_latitude"),
+  mapLongitude: real("map_longitude"),
+  mapPrecision: text("map_precision"),
+  mapRadiusMeters: integer("map_radius_meters"),
+  mapLocationHidden: integer("map_location_hidden", { mode: "boolean" }).notNull().default(false),
   // Legacy storage retained only for additive migration/backfill compatibility.
   locationDetail: text("location_detail").notNull().default(""),
   privateLocationDetail: text("private_location_detail").notNull().default(""),

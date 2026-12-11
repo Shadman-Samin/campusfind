@@ -11,15 +11,35 @@ const currentWord = page => page.locator('.home-headline__word.is-current').text
 const currentReport = page => page.locator('.home-activity__link').getAttribute('href');
 const reportHref = report => '#detail/' + encodeURIComponent(report.id);
 let navigation = 0;
+const decodedImages = new WeakMap();
+
+async function settleImages(page) {
+  await page.evaluate(() => [...document.images].forEach(image => { image.loading = 'eager'; }));
+  await page.waitForLoadState('networkidle');
+  await page.waitForFunction(() => [...document.images].every(image => image.complete));
+  const broken = await page.evaluate(() => [...document.images]
+    .filter(image => !image.naturalWidth).map(image => image.currentSrc || image.src));
+  assert.deepEqual(broken, [], 'Every homepage image loads before navigation');
+  await page.evaluate(() => Promise.all([...document.images].map(image => image.decode())));
+  const evidence = await page.evaluate(() => [...document.images].map(image => ({
+    url: image.currentSrc || image.src, responsiveLogo: image.matches('.masthead picture img'),
+    width: image.naturalWidth,
+  })));
+  decodedImages.set(page, [...(decodedImages.get(page) || []), ...evidence.map(image => ({ ...image, verifiedAt: Date.now() }))]);
+}
 
 async function ready(page) {
   await page.waitForFunction(() => document.querySelector('#screen')?.getAttribute('aria-busy') === 'false');
   await page.locator('.home-title').waitFor();
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForLoadState('networkidle');
+  await settleImages(page);
 }
 
 async function open(page, base, language = 'en', theme = 'light') {
+  // A viewport change can start a new <picture> source request in the old document.
+  // Let it finish before navigation so our own reload does not abort a valid asset.
+  await settleImages(page);
+  page.__homeTestPhase = `navigate ${language} ${page.viewportSize().width}px ${theme}`;
   await page.evaluate(({ language, theme }) => {
     localStorage.setItem('campusfind-language', language);
     localStorage.setItem('campusfind-network-theme', theme);
@@ -64,7 +84,13 @@ module.exports = async function homeMotion(browser, base, shots) {
     if (message.type() === 'error') result.errors.push(message.text());
     if (message.type() === 'warning') result.warnings.push(message.text());
   });
-  page.on('requestfailed', request => result.resourceFailures.push({ url: request.url(), error: request.failure()?.errorText }));
+  page.__homeTestPhase = 'initial home load';
+  page.on('requestfailed', request => {
+    const failure = { url: request.url(), error: request.failure()?.errorText, resourceType: request.resourceType(),
+      method: request.method(), phase: page.__homeTestPhase, width: page.viewportSize().width, page: page.url(), failedAt: Date.now() };
+    result.resourceFailures.push(failure);
+    console.log(`Homepage request failure: ${JSON.stringify(failure)}`);
+  });
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
@@ -82,6 +108,7 @@ module.exports = async function homeMotion(browser, base, shots) {
     await ready(page);
 
     for (const language of ['en', 'bn']) for (const width of [320, 360, 768, 1280]) for (const theme of ['light', 'dark']) {
+      page.__homeTestPhase = `resize ${language} ${width}px ${theme}`;
       await page.setViewportSize({ width, height: 1000 });
       await open(page, base, language, theme);
       assert.equal(await page.evaluate(() => document.documentElement.lang), language);
@@ -93,25 +120,43 @@ module.exports = async function homeMotion(browser, base, shots) {
         const lead = document.querySelector('.home-headline__lead'), line = document.querySelector('.home-headline__line');
         const copy = document.querySelector('.hero-copy').getBoundingClientRect(), slot = document.querySelector('.home-headline__words').getBoundingClientRect();
         const word = document.querySelector('.home-headline__word.is-current'), css = getComputedStyle(word);
+        const brush = getComputedStyle(word, '::before'), wordBox = word.getBoundingClientRect();
+        const highlightProbe = document.createElement('span');
+        highlightProbe.style.backgroundColor = 'var(--home-highlight)';
+        document.body.append(highlightProbe);
+        const highlightToken = getComputedStyle(highlightProbe).backgroundColor;
+        highlightProbe.remove();
         return {
           overflow: document.documentElement.scrollWidth > innerWidth,
           sameSize: getComputedStyle(lead).fontSize === getComputedStyle(line).fontSize,
           fits: [lead, line].every(element => element.getBoundingClientRect().right <= copy.right + 1),
           slotFits: [...document.querySelectorAll('.home-headline__word')].every(element => element.getBoundingClientRect().width <= slot.width + 1),
-          underline: css.textDecorationLine, underlineOffset: parseFloat(css.textUnderlineOffset) / (css.textUnderlineOffset.endsWith('em') ? 1 : parseFloat(css.fontSize)),
+          underline: css.textDecorationLine, highlight: brush.backgroundColor, highlightImage: brush.backgroundImage, highlightToken, color: css.color,
+          textClip: css.clipPath,
+          brush: {
+            content: brush.content, shape: brush.clipPath,
+            visible: brush.display !== 'none' && brush.visibility === 'visible' && Number(brush.opacity) > 0,
+            coversWord: parseFloat(brush.width) >= wordBox.width * .95 && parseFloat(brush.height) >= wordBox.height * .75,
+            behindText: Number(brush.zIndex) < 0 && css.isolation === 'isolate',
+          },
           pseudo: getComputedStyle(word, '::after').content,
         };
       });
       assert.equal(layout.overflow, false, `${language} ${width}px ${theme}: no horizontal overflow`);
       assert.equal(layout.sameSize, true, 'Both heading lines share the same responsive type size');
       assert.equal(layout.fits && layout.slotFits, true, 'The longest heading variant fits the reserved word slot');
-      assert.ok(layout.underline.includes('underline') && layout.underlineOffset >= .14, 'The underline has a safe offset below the letters');
+      assert.ok(['none', 'initial'].includes(layout.underline), 'The rotating highlight has no underline');
+      assert.ok(layout.brush.visible && !['none', 'normal'].includes(layout.brush.content), 'The brush highlight is visible');
+      assert.match(layout.brush.shape, /^polygon\(/, 'The brush has irregular sketched edges');
+      assert.equal(layout.brush.coversWord, true, 'The brush covers nearly the full word instead of only its lower edge');
+      assert.equal(layout.brush.behindText, true, 'The brush sits behind the green text');
+      assert.equal(layout.textClip, 'none', 'The brush shape does not clip the letters or descenders');
+      assert.equal(layout.highlightImage, 'none', 'The brush uses a solid pastel wash');
+      assert.match(layout.highlight, /^rgb\(/, 'The brush highlight color is opaque');
+      assert.equal(layout.highlight, layout.highlightToken, 'The brush uses the theme highlight color');
+      assert.equal(layout.color, theme === 'dark' ? 'rgb(143, 227, 176)' : 'rgb(23, 100, 67)', 'The green word color preserves contrast across themes');
       assert.ok(['none', 'normal'].includes(layout.pseudo), 'No old pseudo underline crosses the letters');
       await checkReport(page, reports[0]);
-      await page.evaluate(() => Promise.all([...document.images].map(async image => {
-        image.loading = 'eager';
-        try { await image.decode(); } catch {}
-      })));
       const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
       const violations = scan.violations.filter(violation => ['serious', 'critical'].includes(violation.impact));
       assert.deepEqual(violations.map(violation => ({ id: violation.id, nodes: violation.nodes.map(node => node.target) })), [], `${language} ${width}px ${theme}: accessibility`);
@@ -122,6 +167,7 @@ module.exports = async function homeMotion(browser, base, shots) {
       result.responsive.push({ engine, language, width, theme, ...layout });
     }
 
+    page.__homeTestPhase = 'resize for timed motion checks';
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await open(page, base);
@@ -226,6 +272,21 @@ module.exports = async function homeMotion(browser, base, shots) {
       if (items.length) await checkReport(page, items[0]);
       await page.unroute('**/api/items');
     }
+    await settleImages(page);
+    const expectedResponsiveAborts = [];
+    result.resourceFailures = result.resourceFailures.filter(failure => {
+      const laterDecode = (decodedImages.get(page) || []).find(image => image.url === failure.url
+        && image.responsiveLogo && image.width > 0 && image.verifiedAt > failure.failedAt);
+      if (failure.url === new URL('/logo/campusfind-mark.svg', base).href
+        && failure.error === 'net::ERR_ABORTED' && failure.resourceType === 'image'
+        && failure.method === 'GET' && laterDecode) {
+        expectedResponsiveAborts.push({ ...failure, verifiedLaterAt: laterDecode.verifiedAt,
+          reason: 'The responsive picture request was canceled; the same selected image subsequently loaded and decoded.' });
+        return false;
+      }
+      return true;
+    });
+    if (expectedResponsiveAborts.length) result.states.push({ engine, expectedResponsiveAborts });
     assert.deepEqual(result.errors, [], 'Homepage emits no browser errors');
     assert.deepEqual(result.warnings, [], 'Homepage emits no console warnings');
     assert.deepEqual(result.resourceFailures, [], 'All homepage resources load');

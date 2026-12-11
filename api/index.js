@@ -187,7 +187,7 @@ __export(schema_exports, {
   watchlists: () => watchlists
 });
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 var users = sqliteTable("users", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -209,6 +209,11 @@ var items = sqliteTable("items", {
   category: text("category").notNull(),
   zone: text("zone").notNull(),
   publicSubplace: text("public_subplace").notNull().default(""),
+  mapLatitude: real("map_latitude"),
+  mapLongitude: real("map_longitude"),
+  mapPrecision: text("map_precision"),
+  mapRadiusMeters: integer("map_radius_meters"),
+  mapLocationHidden: integer("map_location_hidden", { mode: "boolean" }).notNull().default(false),
   // Legacy storage retained only for additive migration/backfill compatibility.
   locationDetail: text("location_detail").notNull().default(""),
   privateLocationDetail: text("private_location_detail").notNull().default(""),
@@ -1454,7 +1459,7 @@ var schemaPromise = null;
 var seedPromise = null;
 var seedRequested = false;
 var showcasePromise = null;
-var SCHEMA_READY_VERSION = "2";
+var SCHEMA_READY_VERSION = "3";
 async function schemaIsReady() {
   let state;
   try {
@@ -1688,6 +1693,16 @@ async function createTables() {
           private_image_url TEXT,
           PRIMARY KEY (item_id, position)
         )`
+      ]
+    },
+    {
+      version: 3,
+      statements: [
+        "ALTER TABLE items ADD COLUMN map_latitude REAL",
+        "ALTER TABLE items ADD COLUMN map_longitude REAL",
+        "ALTER TABLE items ADD COLUMN map_precision TEXT",
+        "ALTER TABLE items ADD COLUMN map_radius_meters INTEGER",
+        "ALTER TABLE items ADD COLUMN map_location_hidden INTEGER NOT NULL DEFAULT 0"
       ]
     }
   ]);
@@ -2164,7 +2179,9 @@ async function ensureDbReady(seedDefault = !IS_PRODUCTION && process.env.DEMO_MO
   }
   await schemaPromise;
   if (config.showcaseMode) {
-    showcasePromise ??= ensureShowcaseAccounts().catch((error) => {
+    showcasePromise ??= (async () => {
+      await ensureShowcaseAccounts();
+    })().catch((error) => {
       showcasePromise = null;
       throw error;
     });
@@ -2401,7 +2418,7 @@ authRoutes.post("/notifications/read", async (c) => {
 import crypto7 from "node:crypto";
 import { and as and5, asc as asc3, desc as desc3, eq as eq8, getTableColumns, gte, ne, or as or3, sql as sql3 } from "drizzle-orm";
 import { Hono as Hono2 } from "hono";
-import { HTTPException as HTTPException3 } from "hono/http-exception";
+import { HTTPException as HTTPException4 } from "hono/http-exception";
 import { z as z2 } from "zod";
 
 // src/services/email.ts
@@ -2591,6 +2608,290 @@ function privateLocation(item, viewer) {
   };
 }
 
+// src/network/places.ts
+var places = [
+  { id: "metro-farmgate", name: "Farmgate Metro Station", category: "Metro", area: "Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.758, lng: 90.39, parent: "dhaka", x: 130, y: 200 },
+  { id: "metro-agargaon", name: "Agargaon Metro Station", category: "Metro", area: "Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.779, lng: 90.38, parent: "dhaka", x: 110, y: 100 },
+  { id: "metro-uttara-center", name: "Uttara Center Metro Area", category: "Metro", area: "Uttara, Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.875, lng: 90.398, parent: "dhaka", x: 90, y: 40 },
+  { id: "diu", name: "Daffodil International University", category: "Campus", area: "Daffodil Smart City, Birulia, Savar", mode: "Community", partnership: "Community-listed location", scene: "campus", parent: "dhaka", x: 50, y: 45 },
+  { id: "bashundhara", name: "Bashundhara City", category: "Mall", area: "Panthapath", mode: "Community", partnership: "Community-listed location", scene: "venue", lat: 23.751, lng: 90.39, parent: "dhaka", x: 240, y: 220 },
+  { id: "hospital", name: "Dhaka Medical College Hospital", category: "Hospital", area: "Bakshibazar", mode: "Community", partnership: "Community-listed location", scene: "venue", lat: 23.726, lng: 90.397, parent: "dhaka", x: 240, y: 300 }
+];
+function locationRelevance(a, b) {
+  if (!a || !b)
+    return 0;
+  if (a === b)
+    return 1;
+  const ancestry = (id) => {
+    const result = [];
+    for (let i = 0; id && i < 5; i++) {
+      result.push(id);
+      id = places.find((p) => p.id === id)?.parent || "";
+    }
+    return result;
+  };
+  const x = ancestry(a), y = ancestry(b);
+  if (x.includes(b) || y.includes(a))
+    return 0.75;
+  return x.some((id) => y.includes(id)) ? 0.25 : 0;
+}
+
+// src/network/zones.ts
+import { HTTPException as HTTPException3 } from "hono/http-exception";
+
+// public/scene-areas.json
+var scene_areas_default = {
+  diu: [
+    { id: "ab4-knowledge-tower", model_id: "knowledge", name: "Knowledge Tower / AB-4", label: "Knowledge Tower", type: "academic-building", level: 0, x: -111, y: 36, z: 8, width: 60, depth: 41 },
+    { id: "engineering-complex", model_id: "engineering", name: "Engineering Campus", type: "academic-area", level: 0, x: -4, y: 21, z: -102, width: 77, depth: 40 },
+    { id: "ab1-inspiration", model_id: "inspiration", name: "Inspiration Building / AB-1", label: "Inspiration Building", type: "academic-building", level: 0, x: 116, y: 28, z: 72, width: 51, depth: 34 },
+    { id: "scholars-home", model_id: "scholar", name: "Scholar's Home", type: "residential", level: 0, x: -166, y: 27, z: -55, width: 36, depth: 32 },
+    { id: "residential-areas", model_id: "yksg", name: "Residential areas", label: "YKSG 02 \xB7 Block A/B", type: "residential", level: 0, x: 145, y: 33, z: -70, width: 48, depth: 35 },
+    { id: "rasg-01", model_id: "rasg1", name: "RASG 01", type: "residential", level: 0, x: 177, y: 30, z: -15, width: 33, depth: 30 },
+    { id: "rasg-02", model_id: "rasg2", name: "RASG 02", type: "residential", level: 0, x: -39, y: 27, z: -34, width: 34, depth: 28 },
+    { id: "rasg-01-extension", model_id: "rasgExtension", name: "RASG 01 \xB7 Extension", type: "residential", level: 0, x: -169, y: 24, z: -115, width: 39, depth: 28 },
+    { id: "falcon-building", model_id: "falcon", name: "Falcon Building", type: "academic-building", level: 0, x: 170, y: 21, z: 91, width: 28, depth: 26 },
+    { id: "shadhinota-sommelon-kendra", model_id: "auditorium", name: "Shadhinota Sommelon Kendra", type: "auditorium", level: 0, x: 40, y: 18, z: -133, width: 60, depth: 37 },
+    { id: "central-field", model_id: "field", name: "Central playground", label: "Central Playground", type: "playground", level: 0, x: 8, y: 0.5, z: 55, width: 142, depth: 88 },
+    { id: "swimming-pool", model_id: "pool", name: "Swimming Pool", type: "sports-ground", level: 0, x: -112, y: 1.5, z: 91, width: 48, depth: 29 },
+    { id: "golf-court", model_id: "golf", name: "Golf Court", type: "sports-ground", level: 0, x: -165, y: 0.5, z: 111, width: 42, depth: 30 },
+    { id: "basketball-ground", model_id: "basketball", name: "Basketball Ground", type: "sports-ground", level: 0, x: 130, y: 0.5, z: 140, width: 45, depth: 29 },
+    { id: "gymnasium", model_id: "gym", name: "Gymnasium", type: "sports-building", level: 0, x: 68, y: 16, z: -82, width: 31, depth: 27 },
+    { id: "lake-side-facilities", model_id: "lake", name: "Lake-side facilities", label: "DSC Lake", type: "facility-area", level: 0, x: 112, y: 0.5, z: -119, width: 75, depth: 65 },
+    { id: "bonomaya-lake", model_id: "bonomaya", name: "Bonomaya", type: "facility", level: 0, x: 111, y: 5, z: 7, width: 24, depth: 16 },
+    { id: "bonomaya-2", model_id: "bonomaya2", name: "Bonomaya 2", type: "facility", level: 0, x: 135, y: 5, z: -1, width: 21, depth: 15 },
+    { id: "diu-cafeteria", model_id: "greenGarden", name: "DIU Cafeteria", label: "Green Garden", type: "food-service", level: 0, x: 153, y: 5, z: 129, width: 27, depth: 20 },
+    { id: "amar-food-lab", model_id: "foodlab", name: "Amar Food Lab", type: "food-service", level: 0, x: -180, y: 15, z: 52, width: 30, depth: 24 },
+    { id: "innovation-lab", model_id: "innovation", name: "Innovation Lab", type: "academic-building", level: 0, x: 83, y: 18, z: 17, width: 32, depth: 26 },
+    { id: "central-mosque", model_id: "mosque", name: "Mosque", type: "facility", level: 0, x: 91, y: 17, z: 113, width: 32, depth: 22 },
+    { id: "knowledge-valley", model_id: "knowledgeValley", name: "Knowledge Valley", type: "facility", level: 0, x: -105, y: 5, z: 60, width: 27, depth: 17 },
+    { id: "student-lounge", model_id: "studentLounge", name: "Student Lounge", type: "facility", level: 0, x: -70, y: 5, z: 89, width: 28, depth: 18 },
+    { id: "admission-office", model_id: "admission", name: "Admission Office", type: "service", level: 0, x: 8, y: 5, z: 119, width: 26, depth: 17 },
+    { id: "school", model_id: "school", name: "School", type: "academic-building", level: 0, x: 194, y: 18, z: 128, width: 30, depth: 25 },
+    { id: "transport-shed", model_id: "transport", name: "Transport Shed", type: "service", level: 0, x: -126, y: 12, z: -103, width: 35, depth: 21 },
+    { id: "gate-1", model_id: "gate01", name: "Gate 01", type: "gate", level: 0, x: 194, y: 7, z: 141, width: 20, depth: 8 },
+    { id: "gate-2-3", model_id: "gate02", name: "Gate 02", type: "gate", level: 0, x: 42, y: 7, z: 143, width: 20, depth: 8 },
+    { id: "gate-3", model_id: "gate03", name: "Gate 03", type: "gate", level: 0, x: -76, y: 7, z: 141, width: 20, depth: 8 },
+    { id: "gate-4", model_id: "gate04", name: "Gate 04", type: "gate", level: 0, x: -193, y: 7, z: 8, width: 8, depth: 20 }
+  ],
+  hospital: [
+    { id: "public-entry", model_id: "Main Hospital Entrance", name: "Public entrances", label: "Main Hospital Entrance", type: "entrance", level: 0, x: 0, y: 14, z: 132, width: 36, depth: 9 },
+    { id: "historic-main-hospital", model_id: "Historic Main Hospital Building", name: "Historic Main Hospital Building", type: "hospital-building", level: 0, x: 48, y: 44, z: -5, width: 104, depth: 28 },
+    { id: "dmch-2", model_id: "New DMCH-2 Hospital Block", name: "New DMCH-2 Hospital Block", type: "hospital-building", level: 0, x: 131, y: 46, z: -37, width: 43, depth: 27 },
+    { id: "emergency-casualty", model_id: "Emergency & Casualty Block", name: "Emergency & Casualty Block", type: "hospital-building", level: 0, x: 125, y: 30, z: 25, width: 37, depth: 26 },
+    { id: "burn-plastic-surgery", model_id: "Burn & Plastic Surgery Unit", name: "Burn & Plastic Surgery Unit", type: "hospital-building", level: 0, x: 127, y: 34, z: 82, width: 40, depth: 27 },
+    { id: "outpatient-area", model_id: "Outpatient Department", name: "Outpatient public area", label: "Outpatient Department", type: "building", level: 0, x: 66, y: 22, z: 75, width: 43, depth: 22 },
+    { id: "nuclear-medicine", model_id: "Nuclear Medicine Centre", name: "Nuclear Medicine Centre", type: "hospital-building", level: 0, x: 163, y: 22, z: 78, width: 23, depth: 18 },
+    { id: "main-academic", model_id: "Main Academic Building", name: "Main Academic Building", type: "academic-building", level: 0, x: -42, y: 22, z: 4, width: 59, depth: 25 },
+    { id: "new-academic", model_id: "New Academic Building", name: "New Academic Building", type: "academic-building", level: 0, x: 10, y: 30, z: -64, width: 42, depth: 24 },
+    { id: "anatomy-pathology", model_id: "Anatomy & Pathology Extension", name: "Anatomy & Pathology Extension", type: "academic-building", level: 0, x: -31, y: 11, z: 52, width: 29, depth: 18 },
+    { id: "alim-chowdhury-hall", model_id: "Shaheed Prof. Dr. Abdul Alim Chowdhury Hall", name: "Shaheed Prof. Dr. Abdul Alim Chowdhury Hall", type: "residential", level: 0, x: -70, y: 22, z: -48, width: 35, depth: 20 },
+    { id: "milon-female-hall", model_id: "Shaheed Dr. Shamsul Alam Khan Milon Hall", name: "Shaheed Dr. Shamsul Alam Khan Milon Hall", type: "residential", level: 0, x: -25, y: 26, z: -48, width: 33, depth: 21 },
+    { id: "new-female-hostel", model_id: "New Female Hostel Block", name: "New Female Hostel Block", type: "residential", level: 0, x: 15, y: 22, z: -48, width: 29, depth: 19 },
+    { id: "fazle-rabbi-hall", model_id: "Shaheed Dr. Fazle Rabbi Hall", name: "Shaheed Dr. Fazle Rabbi Hall", type: "residential", level: 0, x: -147, y: 22, z: -58, width: 36, depth: 22 },
+    { id: "fazle-rabbi-residential", model_id: "Fazle Rabbi Hall \u2014 Residential Blocks", name: "Fazle Rabbi Hall \u2014 Residential Blocks", type: "residential", level: 0, x: -111, y: 22, z: -60, width: 25, depth: 18 },
+    { id: "milon-intern-hostel", model_id: "Shaheed Dr. Milon Intern Hostel", name: "Shaheed Dr. Milon Intern Hostel", type: "residential", level: 0, x: -151, y: 26, z: 5, width: 32, depth: 19 },
+    { id: "student-sports-ground", model_id: "Student Sports Ground", name: "Student Sports Ground", type: "sports-ground", level: 0, x: -112, y: 0.5, z: -116, width: 76, depth: 53 },
+    { id: "nursing-college", model_id: "Nursing College / Institute", name: "Nursing College / Institute", type: "academic-building", level: 0, x: -139, y: 22, z: 92, width: 39, depth: 22 },
+    { id: "nursing-hostel", model_id: "Nursing Students\u2019 Hostel", name: "Nursing Students\u2019 Hostel", type: "residential", level: 0, x: -91, y: 22, z: 92, width: 30, depth: 19 },
+    { id: "milon-auditorium", model_id: "Shaheed Dr. Shamsul Alam Khan Milon Auditorium", name: "Shaheed Dr. Shamsul Alam Khan Milon Auditorium", type: "auditorium", level: 0, x: -112, y: 13, z: -13, width: 42, depth: 32 },
+    { id: "pond-green-court", model_id: "Campus Pond & Green Court", name: "Campus Pond & Green Court", type: "outdoor", level: 0, x: 38, y: 1.5, z: 112, width: 25, depth: 17 },
+    { id: "administrative-annex", model_id: "Administrative / Service Annex", name: "Administrative / Service Annex", type: "service", level: 0, x: 175, y: 15, z: -92, width: 20, depth: 16 },
+    { id: "staff-intern-service", model_id: "Staff & Intern Service Block", name: "Staff & Intern Service Block", type: "service", level: 0, x: 85, y: 15, z: -104, width: 28, depth: 17 },
+    { id: "shaheed-minar", model_id: "Central Shaheed Minar \u2014 North Edge Context", name: "Central Shaheed Minar \u2014 North Edge Context", type: "neighbouring-landmark", level: 0, x: 6, y: 20, z: -155, width: 34, depth: 20 }
+  ]
+};
+
+// src/network/zones.ts
+var metroZones = [
+  { id: "entrance-north", name: "North entrance", type: "entrance", level: 0, x: -24, z: -10, width: 8, depth: 6 },
+  { id: "entrance-south", name: "South entrance", type: "entrance", level: 0, x: 24, z: 10, width: 8, depth: 6 },
+  { id: "ticketing", name: "Ticketing", type: "ticketing", level: 0, x: -12, z: 0, width: 10, depth: 8 },
+  { id: "gates", name: "Fare gates", type: "gates", level: 0, x: 0, z: 0, width: 6, depth: 10 },
+  { id: "concourse", name: "Concourse", type: "concourse", level: 0, x: 10, z: 0, width: 14, depth: 14 },
+  { id: "stairs-lifts", name: "Stairs and lifts", type: "access", level: 0, x: 18, z: -8, width: 5, depth: 5 },
+  { id: "platform-1", name: "Platform 1", type: "platform", level: 1, x: 0, z: -4, width: 40, depth: 5 },
+  { id: "platform-2", name: "Platform 2", type: "platform", level: 1, x: 0, z: 4, width: 40, depth: 5 }
+];
+var venueZonesByPlace = {
+  bashundhara: [
+    { id: "public-entry", name: "Public entrances", type: "entrance", level: 0, x: -14, z: 9, width: 8, depth: 6 },
+    { id: "shopping-floors", name: "Shopping floors", type: "building", level: 0, x: 0, z: 0, width: 28, depth: 20 },
+    { id: "information-desk", name: "Information desks", type: "service", level: 0, x: 13, z: -5, width: 7, depth: 5 },
+    { id: "public-pickup", name: "Public pickup area", type: "pickup", level: 0, x: 14, z: 10, width: 8, depth: 6 },
+    { id: "outside-walkway", name: "Outside walkway", type: "outdoor", level: 0, x: -13, z: -10, width: 12, depth: 5 }
+  ],
+  hospital: [
+    { id: "public-entry", name: "Public entrances", type: "entrance", level: 0, x: -14, z: 9, width: 8, depth: 6 },
+    { id: "outpatient-area", name: "Outpatient public area", type: "building", level: 0, x: 0, z: 0, width: 28, depth: 20 },
+    { id: "information-desk", name: "Information desk", type: "service", level: 0, x: 13, z: -5, width: 7, depth: 5 },
+    { id: "public-pickup", name: "Public pickup area", type: "pickup", level: 0, x: 14, z: 10, width: 8, depth: 6 },
+    { id: "outside-walkway", name: "Outside walkway", type: "outdoor", level: 0, x: -13, z: -10, width: 12, depth: 5 },
+    ...scene_areas_default.hospital.filter((zone) => !["public-entry", "outpatient-area"].includes(zone.id))
+  ]
+};
+function zonesForPlace(placeId) {
+  if (placeId === "diu") return diuZones;
+  if (placeId.startsWith("metro-")) return metroZones;
+  return venueZonesByPlace[placeId] ?? [];
+}
+var knowledgeTowerPoint = { latitude: 23.8768, longitude: 90.31998 };
+function mappedDiuPoint(latitude, longitude) {
+  const latitudeScale = 111320;
+  const longitudeScale = latitudeScale * Math.cos(knowledgeTowerPoint.latitude * Math.PI / 180);
+  const unitsPerMetre = 0.1;
+  return {
+    x: -12 + (longitude - knowledgeTowerPoint.longitude) * longitudeScale * unitsPerMetre,
+    z: -(latitude - knowledgeTowerPoint.latitude) * latitudeScale * unitsPerMetre
+  };
+}
+var legacyDiuZones = [
+  { id: "diu-campus-grounds", name: "DIU Permanent Campus", type: "campus", level: 0, x: 0, z: 0, width: 60, depth: 48, spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Illustrative extent only; no site boundary is established. Schematic scene units, not GPS coordinates." },
+  { id: "ab4-knowledge-tower", name: "Knowledge Tower / AB-4", type: "academic-building", level: 0, x: -12, z: 0, width: 10, depth: 8, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024 aerial; OSM feature way 587826212 mapped point https://mapcarta.com/W587826212", spatial_basis: "Western side of the central academic area; scene position is schematic and separate from the mapped source point." },
+  { id: "ab1-inspiration", name: "Inspiration Building / AB-1", type: "academic-building", level: 0, x: 13, z: 0, width: 10, depth: 8, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Eastern side of the central academic area; schematic position only." },
+  { id: "diu-cafeteria", name: "DIU Cafeteria", type: "food-service", level: 0, ...mappedDiuPoint(23.87512, 90.32146), width: 8, depth: 6, spatial_confidence: "mapped", geometry_confidence: "illustrative", spatial_source: "OSM way 587817464 mapped point https://mapcarta.com/W587817464", spatial_basis: "Scene position is derived from the mapped point relative to the Knowledge Tower mapped point, then scaled for this schematic. Footprint and marker spacing are illustrative." },
+  { id: "basketball-ground", name: "Basketball Ground", type: "sports-ground", level: 0, ...mappedDiuPoint(23.87554, 90.3211), width: 8, depth: 6, spatial_confidence: "mapped", geometry_confidence: "illustrative", spatial_source: "OSM way 587820832 mapped point https://mapcarta.com/W587820832", spatial_basis: "Scene position is derived from the mapped point relative to the Knowledge Tower mapped point, then scaled for this schematic. Court boundary and marker spacing are illustrative." },
+  { id: "engineering-complex", name: "Engineering Campus", type: "academic-area", level: 0, x: -23, z: 5, width: 12, depth: 10, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Western side of the central campus area; schematic position only." },
+  { id: "central-field", name: "Central playground", type: "playground", level: 0, x: 0, z: 7, width: 15, depth: 11, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Central landmark between the academic areas; schematic position only." },
+  { id: "central-mosque", name: "Mosque", type: "facility", level: 0, x: 19, z: 12, width: 7, depth: 6, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Approximate landmark placement; schematic scene units only." },
+  { id: "residential-areas", name: "Residential areas", type: "residential", level: 0, x: -20, z: 16, width: 13, depth: 9, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Approximate residential cluster area; not a building or unit locator." },
+  { id: "bonomaya-lake", name: "Bonomaya", type: "facility", level: 0, x: -7, z: -20, width: 8, depth: 6, spatial_confidence: "illustrative", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Name appears on the map; its exact northern position is not georeferenced." },
+  { id: "lake-side-facilities", name: "Lake-side facilities", type: "facility-area", level: 0, x: 10, z: -20, width: 13, depth: 8, spatial_confidence: "illustrative", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Illustrative northern area only; no facility is individually located." },
+  { id: "gate-4", name: "Gate 04", type: "gate", level: 0, x: -18, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
+  { id: "gate-3", name: "Gate 03", type: "gate", level: 0, x: -6, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
+  { id: "gate-2-3", name: "Gate 02", type: "gate", level: 0, x: 6, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
+  { id: "gate-1", name: "Gate 01", type: "gate", level: 0, x: 18, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." }
+];
+var diuZones = [
+  ...legacyDiuZones,
+  ...scene_areas_default.diu.filter((zone) => !legacyDiuZones.some((existing) => existing.id === zone.id)).map((zone) => ({
+    ...zone,
+    spatial_confidence: "illustrative",
+    geometry_confidence: "illustrative",
+    spatial_source: "Supplied diuCampus.html campus orientation model.",
+    spatial_basis: "Schematic model coordinates only; no surveyed building position or interior is asserted."
+  }))
+];
+var beaconZoneAliases = new Map([
+  ...diuZones.map((zone) => [zone.name.toLocaleLowerCase(), zone.id]),
+  ...scene_areas_default.diu.flatMap((zone) => zone.label ? [[zone.label.toLocaleLowerCase(), zone.id]] : []),
+  ["ab4", "ab4-knowledge-tower"],
+  ["knowledge tower", "ab4-knowledge-tower"],
+  ["central library", "diu-campus-grounds"],
+  ["diu central library", "diu-campus-grounds"],
+  ["cafeteria", "diu-cafeteria"]
+]);
+function beaconZoneFor(value) {
+  return beaconZoneAliases.get(value.trim().toLocaleLowerCase()) ?? null;
+}
+var spatialMetadata = new Map([
+  ...diuZones.map(({ id, spatial_confidence = "illustrative", geometry_confidence = "illustrative", spatial_source = "DIU campus orientation model.", spatial_basis = "Schematic scene coordinates only." }) => [id, { spatial_confidence, geometry_confidence, floor_verified: false, level_semantics: "schematic-display-layer", spatial_source, spatial_basis }]),
+  ...metroZones.map(({ id }) => [id, { spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, level_semantics: "schematic-display-layer", spatial_source: "Community orientation scene; no surveyed station plan is asserted.", spatial_basis: "Schematic scene coordinates only." }]),
+  ...Object.values(venueZonesByPlace).flat().map(({ id }) => [id, { spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, level_semantics: "schematic-display-layer", spatial_source: "Community orientation scene; no surveyed venue plan is asserted.", spatial_basis: "Schematic scene coordinates only." }])
+]);
+function zoneSpatialMetadata(id, placeId) {
+  const metadata = spatialMetadata.get(id);
+  const modelAreas = placeId === "diu" ? scene_areas_default.diu : placeId === "hospital" ? scene_areas_default.hospital : [];
+  const label = modelAreas.find((zone) => zone.id === id)?.label;
+  return metadata ? { ...metadata, ...label ? { model_label: label } : {} } : null;
+}
+async function initializeZones(client2) {
+  await client2.execute("CREATE TABLE IF NOT EXISTS network_zones (id TEXT NOT NULL, place_id TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, level INTEGER NOT NULL, x REAL NOT NULL, z REAL NOT NULL, width REAL NOT NULL, depth REAL NOT NULL, PRIMARY KEY(place_id,id))");
+  const tables = [
+    ["network_reports", [["zone_id", "TEXT"]]],
+    ["network_sightings", [["zone_id", "TEXT"], ["created_at", "INTEGER NOT NULL DEFAULT 0"]]]
+  ];
+  const currentColumns = await Promise.all(tables.map(async ([table]) => (await client2.execute(`PRAGMA table_info(${table})`)).rows.map((c) => String(c.name))));
+  for (const [[table, definitions], columns2] of tables.map((entry, index) => [entry, currentColumns[index]])) {
+    for (const [name, definition] of definitions) {
+      if (columns2.includes(name)) continue;
+      try {
+        await client2.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+      } catch (error) {
+        if (!/duplicate column name/i.test(String(error.message))) throw error;
+      }
+    }
+  }
+  const placeZoneRows = [
+    ...["metro-farmgate", "metro-agargaon", "metro-uttara-center"].flatMap((place_id) => metroZones.map((zone) => ({ ...zone, place_id }))),
+    ...Object.entries(venueZonesByPlace).flatMap(([place_id, definitions]) => definitions.map((zone) => ({ ...zone, place_id }))),
+    ...diuZones.map((zone) => ({ ...zone, place_id: "diu" }))
+  ];
+  await client2.batch(placeZoneRows.map((zone) => ({
+    sql: "INSERT OR IGNORE INTO network_zones(id,place_id,name,type,level,x,z,width,depth) VALUES(?,?,?,?,?,?,?,?,?)",
+    args: [zone.id, zone.place_id, zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth]
+  })), "write");
+  await client2.batch(["network_reports", "network_sightings"].flatMap((table) => ["INSERT", "UPDATE"].map((operation) => ({
+    sql: `CREATE TRIGGER IF NOT EXISTS ${table}_zone_${operation.toLowerCase()} BEFORE ${operation} ON ${table} WHEN NEW.zone_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM network_zones WHERE id=NEW.zone_id AND place_id=NEW.place_id) BEGIN SELECT RAISE(ABORT,'Zone does not belong to this place'); END`
+  }))), "write");
+}
+async function validateZone(client2, place, zone) {
+  if (zone === null || zone === void 0 || zone === "") return null;
+  if (typeof zone !== "string" || !(await client2.execute({ sql: "SELECT 1 FROM network_zones WHERE id=? AND place_id=?", args: [zone, place] })).rows.length)
+    throw new HTTPException3(400, { message: "Choose a zone belonging to this place." });
+  return zone;
+}
+
+// src/services/map-location.ts
+var venueAliases = {
+  "farmgate": "metro-farmgate",
+  "farmgate metro": "metro-farmgate",
+  "farmgate metro station": "metro-farmgate",
+  "agargaon": "metro-agargaon",
+  "agargaon metro": "metro-agargaon",
+  "agargaon metro station": "metro-agargaon",
+  "uttara center": "metro-uttara-center",
+  "uttara center metro area": "metro-uttara-center",
+  "bashundhara city": "bashundhara",
+  "dhaka medical college hospital": "hospital",
+  "diu": "diu",
+  "daffodil international university": "diu",
+  "daffodil smart city": "diu",
+  "ab4": "diu"
+};
+var zonePoints = {
+  "diu-cafeteria": { lat: 23.87512, lng: 90.32146, aliases: ["diu cafeteria", "cafeteria"] },
+  "basketball-ground": { lat: 23.87554, lng: 90.3211, aliases: ["basketball ground", "basketball"] },
+  "ab4-knowledge-tower": { lat: 23.8768, lng: 90.31998, aliases: ["knowledge tower", "knowledge tower / ab-4", "ab4-knowledge-tower"] }
+};
+var areaCenter = {
+  "metro-farmgate": { lat: 23.758, lng: 90.39 },
+  "metro-agargaon": { lat: 23.779, lng: 90.38 },
+  "metro-uttara-center": { lat: 23.875, lng: 90.398 },
+  bashundhara: { lat: 23.751, lng: 90.39 },
+  hospital: { lat: 23.726, lng: 90.397 },
+  diu: { lat: 23.8768, lng: 90.31998 }
+};
+function norm(value) {
+  return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+}
+function publicMapLocation(item) {
+  if (item.mapLocationHidden) return null;
+  if (Number.isFinite(item.mapLatitude) && Number.isFinite(item.mapLongitude) && (item.mapPrecision === "exact" || item.mapPrecision === "approximate")) {
+    return { lat: Number(item.mapLatitude), lng: Number(item.mapLongitude), precision: item.mapPrecision, radiusMeters: item.mapPrecision === "exact" ? 0 : Number(item.mapRadiusMeters || 100), source: "report" };
+  }
+  const full = norm(item.zone);
+  const standaloneZone = Object.values(zonePoints).find((point2) => point2.aliases.some((alias) => norm(alias) === full));
+  if (standaloneZone) return { lat: standaloneZone.lat, lng: standaloneZone.lng, precision: "approximate", radiusMeters: 100, source: "zone" };
+  const [parent, ...areaParts] = full.split("\xB7");
+  const placeId = venueAliases[parent.trim()];
+  if (!placeId) return null;
+  const area = areaParts.join("\xB7").trim();
+  const supported = zonesForPlace(placeId);
+  const knownZone = supported.find((zone) => [norm(zone.name), norm(zone.id)].includes(area)) || (placeId === "diu" ? beaconZoneFor(area) && supported.find((zone) => zone.id === beaconZoneFor(area)) : void 0);
+  const point = knownZone ? zonePoints[knownZone.id] : void 0;
+  if (point) return { lat: point.lat, lng: point.lng, precision: "approximate", radiusMeters: 100, source: "zone" };
+  const center = areaCenter[placeId];
+  if (!center) return null;
+  return { ...center, precision: "approximate", radiusMeters: 500, source: "venue" };
+}
+function distanceMeters(a, b) {
+  const radians = (value) => value * Math.PI / 180;
+  const dLat = radians(b.lat - a.lat), dLng = radians(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371e3 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
 // src/services/watchlists.ts
 import crypto6 from "node:crypto";
 import { and as and4, eq as eq7 } from "drizzle-orm";
@@ -2684,18 +2985,31 @@ function canonicalizeSavedSearch(input) {
     type: type === "LOST" || type === "FOUND" ? type : "ALL",
     category: normalize(input.category),
     zone: normalize(input.zone),
+    colour: normalize(input.colour).toLowerCase(),
+    since: /^\d{4}-\d{2}-\d{2}$/.test(input.since || "") ? input.since : "",
     sort: sort === "oldest" ? "oldest" : "newest",
     timeWindowDays: Number.isInteger(days) && days > 0 && days <= 365 ? days : null
   };
 }
 function queryHash(query) {
-  return crypto6.createHash("sha256").update(JSON.stringify({ q: query.q, type: query.type, category: query.category, zone: query.zone, sort: query.sort, timeWindowDays: query.timeWindowDays })).digest("hex");
+  return crypto6.createHash("sha256").update(JSON.stringify({
+    q: query.q,
+    type: query.type,
+    category: query.category,
+    zone: query.zone,
+    sort: query.sort,
+    timeWindowDays: query.timeWindowDays,
+    ...query.colour ? { colour: query.colour } : {},
+    ...query.since ? { since: query.since } : {}
+  })).digest("hex");
 }
 function matchesSavedSearch(item, query, now = Date.now()) {
   if (query.type !== "ALL" && item.type !== query.type) return false;
   if (query.category && item.category !== query.category) return false;
   if (query.zone && item.zone !== query.zone) return false;
   if (query.timeWindowDays && item.occurredAt > 0 && item.occurredAt < now - query.timeWindowDays * 864e5) return false;
+  if (query.colour && !`${item.title} ${item.description}`.toLowerCase().includes(query.colour)) return false;
+  if (query.since && (item.occurredAt || item.createdAt || 0) < Date.parse(query.since + "T00:00:00+06:00")) return false;
   if (!query.q) return true;
   const haystack = `${item.title} ${item.description} ${item.category} ${item.zone} ${item.publicSubplace || ""}`.toLowerCase();
   return query.q.split(/\s+/).every((token) => haystack.includes(token));
@@ -2812,8 +3126,43 @@ var publicFields = z2.object({
   category: textField,
   zone: textField,
   publicSubplace: z2.string().trim().max(120).default(""),
-  anonymous: z2.union([z2.boolean(), z2.enum(["true", "false"])]).transform((value) => value === true || value === "true").default(false)
+  anonymous: z2.union([z2.boolean(), z2.enum(["true", "false"])]).transform((value) => value === true || value === "true").default(false),
+  mapLatitude: z2.union([z2.number(), z2.string()]).optional(),
+  mapLongitude: z2.union([z2.number(), z2.string()]).optional(),
+  mapPrecision: z2.union([z2.enum(["exact", "approximate"]), z2.literal("")]).transform((value) => value || void 0).optional(),
+  mapRadiusMeters: z2.union([z2.number(), z2.string()]).optional()
 });
+function parsedNumber(value) {
+  if (value === void 0 || value === null || value === "") return void 0;
+  const number = typeof value === "number" ? value : Number(String(value).trim());
+  return Number.isFinite(number) ? number : NaN;
+}
+function normalizeMapLocation(input, previous, clear = false) {
+  if (clear) return { mapLatitude: null, mapLongitude: null, mapPrecision: null, mapRadiusMeters: null, mapLocationHidden: true };
+  const supplied = [input.mapLatitude, input.mapLongitude, input.mapPrecision, input.mapRadiusMeters].some((value) => value !== void 0 && value !== null && value !== "");
+  if (!supplied && previous) return { mapLatitude: previous.mapLatitude ?? null, mapLongitude: previous.mapLongitude ?? null, mapPrecision: previous.mapPrecision ?? null, mapRadiusMeters: previous.mapRadiusMeters ?? null, mapLocationHidden: previous.mapLocationHidden ?? false };
+  if (!supplied) return { mapLatitude: null, mapLongitude: null, mapPrecision: null, mapRadiusMeters: null, mapLocationHidden: false };
+  const lat = parsedNumber(input.mapLatitude), lng = parsedNumber(input.mapLongitude);
+  if (lat === void 0 || lng === void 0 || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) throw new HTTPException4(400, { message: "Choose a valid map location." });
+  const precision = input.mapPrecision === "approximate" ? "approximate" : input.mapPrecision === "exact" ? "exact" : null;
+  if (!precision) throw new HTTPException4(400, { message: "Choose whether the map location is exact or approximate." });
+  const rawRadius = parsedNumber(input.mapRadiusMeters);
+  const radius = precision === "exact" ? 0 : Math.round(rawRadius ?? 100);
+  if (precision === "approximate" && ![100, 250, 500].includes(radius)) throw new HTTPException4(400, { message: "Choose an approximate area of 100, 250 or 500 metres." });
+  const latitudeGrid = precision === "approximate" ? radius / 111320 : 0;
+  const longitudeGrid = precision === "approximate" ? radius / Math.max(1, 111320 * Math.cos(lat * Math.PI / 180)) : 0;
+  return {
+    mapLatitude: latitudeGrid ? Number((Math.round(lat / latitudeGrid) * latitudeGrid).toFixed(6)) : lat,
+    mapLongitude: longitudeGrid ? Number((Math.round(lng / longitudeGrid) * longitudeGrid).toFixed(6)) : lng,
+    mapPrecision: precision,
+    mapRadiusMeters: radius,
+    mapLocationHidden: false
+  };
+}
+function publicMapLocation2(item) {
+  if (!Number.isFinite(item.mapLatitude) || !Number.isFinite(item.mapLongitude) || !item.mapPrecision) return null;
+  return { lat: Number(item.mapLatitude), lng: Number(item.mapLongitude), precision: item.mapPrecision === "exact" ? "exact" : "approximate", radiusMeters: item.mapPrecision === "exact" ? 0 : Number(item.mapRadiusMeters || 100), source: "report" };
+}
 function parseCampusDateTime(input) {
   if (typeof input === "number") return Number.isInteger(input) && Number.isFinite(new Date(input).getTime()) ? input : null;
   if (typeof input !== "string") return null;
@@ -2829,10 +3178,10 @@ function parseCampusDateTime(input) {
 async function readReport(c, previous) {
   const multipart = c.req.header("content-type")?.includes("multipart/form-data");
   const body2 = await (multipart ? c.req.parseBody({ all: true }) : c.req.json()).catch(() => null);
-  if (!body2 || typeof body2 !== "object" || Array.isArray(body2)) throw new HTTPException3(400, { message: "Invalid report form." });
+  if (!body2 || typeof body2 !== "object" || Array.isArray(body2)) throw new HTTPException4(400, { message: "Invalid report form." });
   const raw = body2.occurredAt === void 0 ? previous?.occurredAt : body2.occurredAt;
   const occurredAt = raw === void 0 || typeof raw === "string" && !raw.trim() ? 0 : parseCampusDateTime(raw);
-  if (occurredAt === null) throw new HTTPException3(400, { message: "Enter a valid occurrence date and time." });
+  if (occurredAt === null) throw new HTTPException4(400, { message: "Enter a valid occurrence date and time." });
   const parsed = publicFields.safeParse(previous ? {
     type: previous.type,
     title: previous.title,
@@ -2842,6 +3191,10 @@ async function readReport(c, previous) {
     zone: previous.zone,
     publicSubplace: previous.publicSubplace,
     locationDetail: previous.privateLocationDetail || previous.locationDetail,
+    mapLatitude: previous.mapLatitude ?? void 0,
+    mapLongitude: previous.mapLongitude ?? void 0,
+    mapPrecision: previous.mapPrecision ?? void 0,
+    mapRadiusMeters: previous.mapRadiusMeters ?? void 0,
     ...body2
   } : body2);
   return { body: body2, multipart, occurredAt, fields: parsed.success ? parsed.data : null };
@@ -2883,6 +3236,7 @@ function sanitizePublicItem(item, viewerId, viewerRole) {
     step: item.step,
     status: item.status,
     occurredAt: item.occurredAt,
+    mapLocation: item.mapLocationHidden ? null : publicMapLocation2(item) ?? publicMapLocation(item),
     createdAt: item.createdAt,
     // Private verification answer is ONLY visible to the poster or campus staff
     ...canSeePrivate ? {
@@ -3084,6 +3438,8 @@ itemRoutes.patch("/:id", async (c) => {
   }
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
   const { title, description, category, zone, publicSubplace, locationDetail } = fields;
+  const mapInputProvided = ["mapLatitude", "mapLongitude", "mapPrecision", "mapRadiusMeters"].some((key3) => Object.hasOwn(body2, key3));
+  const mapLocation = normalizeMapLocation(mapInputProvided ? fields : {}, item, body2.mapClear === true || String(body2.mapClear || "") === "true");
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
   const photos = multipart ? uploadedPhotos(body2.photo) : [];
   const custody = String(body2.custody ?? item.custody).toUpperCase() === "DESK" ? "DESK" : "FINDER";
@@ -3106,6 +3462,7 @@ itemRoutes.patch("/:id", async (c) => {
         publicSubplace,
         locationDetail,
         privateLocationDetail: locationDetail,
+        ...mapLocation,
         custody,
         privateVerificationDetail,
         sensitive,
@@ -3116,7 +3473,7 @@ itemRoutes.patch("/:id", async (c) => {
         updatedAt: Math.max(now, item.updatedAt + 1),
         ...media ? media[0] : {}
       }).where(and5(eq8(items.id, id), eq8(items.updatedAt, item.updatedAt)));
-      if (write.rowsAffected !== 1) throw new HTTPException3(409, { message: conflict });
+      if (write.rowsAffected !== 1) throw new HTTPException4(409, { message: conflict });
       if (media) await saveExtraPhotos(tx, id, media);
       const [afterWrite] = await tx.select().from(items).where(eq8(items.id, id));
       const [freshClaim] = await tx.select({ id: claims.id }).from(claims).where(or3(eq8(claims.itemId, id), eq8(claims.lostItemId, id))).limit(1);
@@ -3166,6 +3523,7 @@ itemRoutes.post("/", async (c) => {
   const { body: body2, multipart, occurredAt, fields } = await readReport(c);
   if (!fields) return c.json({ error: "Invalid public report fields." }, 400);
   const { title, description, category, zone, publicSubplace, locationDetail } = fields;
+  const mapLocation = normalizeMapLocation(fields, void 0, String(body2.mapClear || "") === "true");
   if (title.length < 2) return c.json({ error: "Item title is required." }, 400);
   const type = fields.type.toUpperCase() === "FOUND" ? "FOUND" : "LOST";
   const privateVerificationDetail = String(body2.privateVerificationDetail || "").trim();
@@ -3191,6 +3549,7 @@ itemRoutes.post("/", async (c) => {
       category,
       zone,
       publicSubplace,
+      ...mapLocation,
       locationDetail,
       privateLocationDetail: locationDetail,
       description: description || "No additional public details provided.",
@@ -3291,7 +3650,7 @@ itemRoutes.post("/", async (c) => {
 import crypto8 from "node:crypto";
 import { and as and6, desc as desc4, eq as eq9, inArray as inArray3, or as or4 } from "drizzle-orm";
 import { Hono as Hono3 } from "hono";
-import { HTTPException as HTTPException4 } from "hono/http-exception";
+import { HTTPException as HTTPException5 } from "hono/http-exception";
 import { z as z3 } from "zod";
 init_pickup_code();
 init_config();
@@ -3339,21 +3698,21 @@ claimRoutes.post("/", async (c) => {
   if (!parsed.success) return c.json({ error: "Select your LOST report and provide a clear ownership proof." }, 400);
   const result = await db.transaction(async (tx) => {
     const [item] = await tx.select().from(items).where(eq9(items.id, parsed.data.itemId));
-    if (!item) throw new HTTPException4(404, { message: "Item not found." });
-    if (item.type !== "FOUND") throw new HTTPException4(400, { message: "Ownership claims must target a FOUND report." });
-    if (item.userId === user2.id) throw new HTTPException4(400, { message: "You cannot submit a claim on your own report." });
-    if (["RETURNED", "WITHDRAWN"].includes(item.status)) throw new HTTPException4(409, { message: "This item has already been returned." });
+    if (!item) throw new HTTPException5(404, { message: "Item not found." });
+    if (item.type !== "FOUND") throw new HTTPException5(400, { message: "Ownership claims must target a FOUND report." });
+    if (item.userId === user2.id) throw new HTTPException5(400, { message: "You cannot submit a claim on your own report." });
+    if (["RETURNED", "WITHDRAWN"].includes(item.status)) throw new HTTPException5(409, { message: "This item has already been returned." });
     const [lost] = await tx.select().from(items).where(eq9(items.id, parsed.data.lostItemId));
-    if (!lost || lost.type !== "LOST") throw new HTTPException4(400, { message: "Select a valid LOST report." });
-    if (lost.userId !== user2.id) throw new HTTPException4(403, { message: "The LOST report must belong to you." });
-    if (["RETURNED", "WITHDRAWN"].includes(lost.status)) throw new HTTPException4(409, { message: "Your LOST report is already resolved." });
+    if (!lost || lost.type !== "LOST") throw new HTTPException5(400, { message: "Select a valid LOST report." });
+    if (lost.userId !== user2.id) throw new HTTPException5(403, { message: "The LOST report must belong to you." });
+    if (["RETURNED", "WITHDRAWN"].includes(lost.status)) throw new HTTPException5(409, { message: "Your LOST report is already resolved." });
     const winners = await tx.select().from(claims).where(and6(
       inArray3(claims.status, ["APPROVED", "COMPLETED"]),
       or4(eq9(claims.itemId, item.id), eq9(claims.lostItemId, lost.id))
     ));
-    if (winners.length) throw new HTTPException4(409, { message: "One of these reports already has an approved ownership claim." });
+    if (winners.length) throw new HTTPException5(409, { message: "One of these reports already has an approved ownership claim." });
     const duplicate = await tx.select().from(claims).where(and6(eq9(claims.itemId, item.id), eq9(claims.claimantId, user2.id), inArray3(claims.status, ["PENDING", "APPROVED"])));
-    if (duplicate.length) throw new HTTPException4(409, { message: "You already have an active claim for this item." });
+    if (duplicate.length) throw new HTTPException5(409, { message: "You already have an active claim for this item." });
     const now = Date.now();
     const claimId = `CLM-${crypto8.randomUUID()}`;
     await tx.insert(claims).values({
@@ -3494,28 +3853,28 @@ claimRoutes.patch("/:id/review", async (c) => {
   if (!parsed.success) return c.json({ error: "Invalid review decision." }, 400);
   const result = await db.transaction(async (tx) => {
     const [claim] = await tx.select().from(claims).where(eq9(claims.id, id));
-    if (!claim) throw new HTTPException4(404, { message: "Claim not found." });
+    if (!claim) throw new HTTPException5(404, { message: "Claim not found." });
     const [item] = await tx.select().from(items).where(eq9(items.id, claim.itemId));
-    if (!item) throw new HTTPException4(404, { message: "Item not found." });
-    if (item.userId !== user2.id && user2.role !== "staff") throw new HTTPException4(403, { message: "Only the reporter or campus desk can review this claim." });
-    if (claim.status === "COMPLETED" || item.status === "RETURNED") throw new HTTPException4(409, { message: "This handover is already completed." });
+    if (!item) throw new HTTPException5(404, { message: "Item not found." });
+    if (item.userId !== user2.id && user2.role !== "staff") throw new HTTPException5(403, { message: "Only the reporter or campus desk can review this claim." });
+    if (claim.status === "COMPLETED" || item.status === "RETURNED") throw new HTTPException5(409, { message: "This handover is already completed." });
     if (claim.status === "REJECTED") {
       if (parsed.data.decision === "REJECTED") return { status: claim.status };
-      throw new HTTPException4(409, { message: "A rejected claim cannot be approved. Submit a new claim." });
+      throw new HTTPException5(409, { message: "A rejected claim cannot be approved. Submit a new claim." });
     }
-    if (claim.status === "APPROVED" && parsed.data.decision === "REJECTED") throw new HTTPException4(409, { message: "An approved claim cannot be reversed through claim review." });
+    if (claim.status === "APPROVED" && parsed.data.decision === "REJECTED") throw new HTTPException5(409, { message: "An approved claim cannot be reversed through claim review." });
     const now = Date.now();
     let lostItemId = claim.lostItemId;
     let storedCode = null;
     if (parsed.data.decision === "APPROVED") {
       lostItemId ||= parsed.data.lostItemId || null;
-      if (!lostItemId) throw new HTTPException4(400, { message: "Select the corresponding claimant-owned LOST report before approval." });
-      if (claim.lostItemId && parsed.data.lostItemId && claim.lostItemId !== parsed.data.lostItemId) throw new HTTPException4(400, { message: "An existing report association cannot be changed." });
+      if (!lostItemId) throw new HTTPException5(400, { message: "Select the corresponding claimant-owned LOST report before approval." });
+      if (claim.lostItemId && parsed.data.lostItemId && claim.lostItemId !== parsed.data.lostItemId) throw new HTTPException5(400, { message: "An existing report association cannot be changed." });
       const [lost] = await tx.select().from(items).where(eq9(items.id, lostItemId));
-      if (!lost || lost.type !== "LOST" || lost.userId !== claim.claimantId || item.type !== "FOUND") throw new HTTPException4(400, { message: "The LOST and FOUND association is invalid." });
-      if (["RETURNED", "WITHDRAWN"].includes(lost.status)) throw new HTTPException4(409, { message: "The LOST report has already been resolved." });
+      if (!lost || lost.type !== "LOST" || lost.userId !== claim.claimantId || item.type !== "FOUND") throw new HTTPException5(400, { message: "The LOST and FOUND association is invalid." });
+      if (["RETURNED", "WITHDRAWN"].includes(lost.status)) throw new HTTPException5(409, { message: "The LOST report has already been resolved." });
       const winners = await tx.select().from(claims).where(and6(inArray3(claims.status, ["APPROVED", "COMPLETED"]), or4(eq9(claims.itemId, item.id), eq9(claims.lostItemId, lostItemId))));
-      if (winners.some((winner) => winner.id !== id)) throw new HTTPException4(409, { message: "Another claim is already approved for one of these reports." });
+      if (winners.some((winner) => winner.id !== id)) throw new HTTPException5(409, { message: "Another claim is already approved for one of these reports." });
       if (claim.status === "APPROVED" && !parsed.data.reissue) {
         if (!claim.lostItemId) {
           await tx.update(claims).set({ lostItemId }).where(eq9(claims.id, id));
@@ -3523,7 +3882,7 @@ claimRoutes.patch("/:id/review", async (c) => {
         }
         return { status: claim.status };
       }
-      if (claim.status === "APPROVED" && claim.handoverCodeExpiresAt && claim.handoverCodeExpiresAt > now && claim.handoverAttempts < MAX_CODE_ATTEMPTS) throw new HTTPException4(409, { message: "The pickup code is still active. Renew only an expired or locked code." });
+      if (claim.status === "APPROVED" && claim.handoverCodeExpiresAt && claim.handoverCodeExpiresAt > now && claim.handoverAttempts < MAX_CODE_ATTEMPTS) throw new HTTPException5(409, { message: "The pickup code is still active. Renew only an expired or locked code." });
       storedCode = issuePickupCode(id, claim.handoverCode);
     }
     await tx.update(claims).set({
@@ -3564,12 +3923,12 @@ claimRoutes.post("/:id/complete-handover", async (c) => {
   if (!parsed.success) return c.json({ error: "Enter the 6-digit handover code." }, 400);
   const result = await db.transaction(async (tx) => {
     const [claim] = await tx.select().from(claims).where(eq9(claims.id, id));
-    if (!claim) throw new HTTPException4(404, { message: "Claim not found." });
+    if (!claim) throw new HTTPException5(404, { message: "Claim not found." });
     const [item] = await tx.select().from(items).where(eq9(items.id, claim.itemId));
-    if (!item) throw new HTTPException4(404, { message: "Item not found." });
-    if (item.userId !== user2.id && user2.role !== "staff") throw new HTTPException4(403, { message: "Only the finder or campus desk can complete handover." });
+    if (!item) throw new HTTPException5(404, { message: "Item not found." });
+    if (item.userId !== user2.id && user2.role !== "staff") throw new HTTPException5(403, { message: "Only the finder or campus desk can complete handover." });
     if (claim.status === "COMPLETED") return { ok: true };
-    if (claim.status !== "APPROVED") throw new HTTPException4(409, { message: "This claim is not approved for pickup." });
+    if (claim.status !== "APPROVED") throw new HTTPException5(409, { message: "This claim is not approved for pickup." });
     const now = Date.now();
     if (!claim.handoverCodeExpiresAt || claim.handoverCodeExpiresAt <= now) return { ok: false, status: 400, error: "The handover code has expired. Renew it before pickup." };
     if (claim.handoverAttempts >= MAX_CODE_ATTEMPTS) return { ok: false, status: 429, error: "The handover code is locked after five incorrect attempts. Renew it before pickup." };
@@ -3578,8 +3937,8 @@ claimRoutes.post("/:id/complete-handover", async (c) => {
       return { ok: false, status: 400, error: "Invalid handover code." };
     }
     const [lost] = claim.lostItemId ? await tx.select().from(items).where(eq9(items.id, claim.lostItemId)) : [];
-    if (!lost || lost.type !== "LOST" || lost.userId !== claim.claimantId || item.type !== "FOUND") throw new HTTPException4(409, { message: "Link the corresponding claimant-owned LOST report before handover." });
-    if (item.status === "RETURNED" || lost.status === "RETURNED") throw new HTTPException4(409, { message: "One of these reports is already resolved." });
+    if (!lost || lost.type !== "LOST" || lost.userId !== claim.claimantId || item.type !== "FOUND") throw new HTTPException5(409, { message: "Link the corresponding claimant-owned LOST report before handover." });
+    if (item.status === "RETURNED" || lost.status === "RETURNED") throw new HTTPException5(409, { message: "One of these reports is already resolved." });
     const competing = await tx.select().from(claims).where(and6(eq9(claims.status, "PENDING"), or4(eq9(claims.itemId, item.id), eq9(claims.lostItemId, lost.id))));
     await tx.update(claims).set({ status: "COMPLETED", handoverCode: null, handoverCodeExpiresAt: null, updatedAt: now }).where(eq9(claims.id, id));
     await tx.update(items).set({ step: 4, status: "RETURNED" }).where(inArray3(items.id, [item.id, lost.id]));
@@ -3653,7 +4012,7 @@ import { and as and7, desc as desc5, eq as eq10 } from "drizzle-orm";
 import { Hono as Hono5 } from "hono";
 import { z as z5 } from "zod";
 var watchlistRoutes = new Hono5();
-var searchInput = z5.object({ name: z5.string().trim().max(80).optional(), q: z5.string().max(120).optional(), type: z5.enum(["ALL", "LOST", "FOUND"]).optional(), category: z5.string().max(80).optional(), zone: z5.string().max(120).optional(), sort: z5.enum(["newest", "oldest"]).optional(), timeWindowDays: z5.number().int().positive().max(365).nullable().optional() });
+var searchInput = z5.object({ name: z5.string().trim().max(80).optional(), q: z5.string().max(120).optional(), type: z5.enum(["ALL", "LOST", "FOUND"]).optional(), category: z5.string().max(80).optional(), zone: z5.string().max(120).optional(), colour: z5.string().trim().max(80).optional(), since: z5.union([z5.literal(""), z5.iso.date()]).optional(), sort: z5.enum(["newest", "oldest"]).optional(), timeWindowDays: z5.number().int().positive().max(365).nullable().optional() });
 async function user(c) {
   return getSessionUser(c);
 }
@@ -3710,232 +4069,8 @@ watchlistRoutes.delete("/items/:itemId", async (c) => {
 });
 
 // src/routes/ui.ts
-import { desc as desc6, eq as eq12, gte as gte2, getTableColumns as getTableColumns2 } from "drizzle-orm";
+import { and as and9, desc as desc6, eq as eq12, getTableColumns as getTableColumns2, gte as gte2, inArray as inArray5, ne as ne2 } from "drizzle-orm";
 import { Hono as Hono7 } from "hono";
-
-// src/network/places.ts
-var places = [
-  { id: "metro-farmgate", name: "Farmgate Metro Station", category: "Metro", area: "Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.758, lng: 90.39, parent: "dhaka", x: 130, y: 200 },
-  { id: "metro-agargaon", name: "Agargaon Metro Station", category: "Metro", area: "Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.779, lng: 90.38, parent: "dhaka", x: 110, y: 100 },
-  { id: "metro-uttara-center", name: "Uttara Center Metro Area", category: "Metro", area: "Uttara, Dhaka", mode: "Community", partnership: "Community-listed location", scene: "station", lat: 23.875, lng: 90.398, parent: "dhaka", x: 90, y: 40 },
-  { id: "diu", name: "Daffodil International University", category: "Campus", area: "Daffodil Smart City, Birulia, Savar", mode: "Community", partnership: "Community-listed location", scene: "campus", parent: "dhaka", x: 50, y: 45 },
-  { id: "bashundhara", name: "Bashundhara City", category: "Mall", area: "Panthapath", mode: "Community", partnership: "Community-listed location", scene: "venue", lat: 23.751, lng: 90.39, parent: "dhaka", x: 240, y: 220 },
-  { id: "hospital", name: "Dhaka Medical College Hospital", category: "Hospital", area: "Bakshibazar", mode: "Community", partnership: "Community-listed location", scene: "venue", lat: 23.726, lng: 90.397, parent: "dhaka", x: 240, y: 300 }
-];
-function locationRelevance(a, b) {
-  if (!a || !b)
-    return 0;
-  if (a === b)
-    return 1;
-  const ancestry = (id) => {
-    const result = [];
-    for (let i = 0; id && i < 5; i++) {
-      result.push(id);
-      id = places.find((p) => p.id === id)?.parent || "";
-    }
-    return result;
-  };
-  const x = ancestry(a), y = ancestry(b);
-  if (x.includes(b) || y.includes(a))
-    return 0.75;
-  return x.some((id) => y.includes(id)) ? 0.25 : 0;
-}
-
-// src/network/zones.ts
-import { HTTPException as HTTPException5 } from "hono/http-exception";
-
-// public/scene-areas.json
-var scene_areas_default = {
-  diu: [
-    { id: "ab4-knowledge-tower", model_id: "knowledge", name: "Knowledge Tower / AB-4", label: "Knowledge Tower", type: "academic-building", level: 0, x: -111, y: 36, z: 8, width: 60, depth: 41 },
-    { id: "engineering-complex", model_id: "engineering", name: "Engineering Campus", type: "academic-area", level: 0, x: -4, y: 21, z: -102, width: 77, depth: 40 },
-    { id: "ab1-inspiration", model_id: "inspiration", name: "Inspiration Building / AB-1", label: "Inspiration Building", type: "academic-building", level: 0, x: 116, y: 28, z: 72, width: 51, depth: 34 },
-    { id: "scholars-home", model_id: "scholar", name: "Scholar's Home", type: "residential", level: 0, x: -166, y: 27, z: -55, width: 36, depth: 32 },
-    { id: "residential-areas", model_id: "yksg", name: "Residential areas", label: "YKSG 02 \xB7 Block A/B", type: "residential", level: 0, x: 145, y: 33, z: -70, width: 48, depth: 35 },
-    { id: "rasg-01", model_id: "rasg1", name: "RASG 01", type: "residential", level: 0, x: 177, y: 30, z: -15, width: 33, depth: 30 },
-    { id: "rasg-02", model_id: "rasg2", name: "RASG 02", type: "residential", level: 0, x: -39, y: 27, z: -34, width: 34, depth: 28 },
-    { id: "rasg-01-extension", model_id: "rasgExtension", name: "RASG 01 \xB7 Extension", type: "residential", level: 0, x: -169, y: 24, z: -115, width: 39, depth: 28 },
-    { id: "falcon-building", model_id: "falcon", name: "Falcon Building", type: "academic-building", level: 0, x: 170, y: 21, z: 91, width: 28, depth: 26 },
-    { id: "shadhinota-sommelon-kendra", model_id: "auditorium", name: "Shadhinota Sommelon Kendra", type: "auditorium", level: 0, x: 40, y: 18, z: -133, width: 60, depth: 37 },
-    { id: "central-field", model_id: "field", name: "Central playground", label: "Central Playground", type: "playground", level: 0, x: 8, y: 0.5, z: 55, width: 142, depth: 88 },
-    { id: "swimming-pool", model_id: "pool", name: "Swimming Pool", type: "sports-ground", level: 0, x: -112, y: 1.5, z: 91, width: 48, depth: 29 },
-    { id: "golf-court", model_id: "golf", name: "Golf Court", type: "sports-ground", level: 0, x: -165, y: 0.5, z: 111, width: 42, depth: 30 },
-    { id: "basketball-ground", model_id: "basketball", name: "Basketball Ground", type: "sports-ground", level: 0, x: 130, y: 0.5, z: 140, width: 45, depth: 29 },
-    { id: "gymnasium", model_id: "gym", name: "Gymnasium", type: "sports-building", level: 0, x: 68, y: 16, z: -82, width: 31, depth: 27 },
-    { id: "lake-side-facilities", model_id: "lake", name: "Lake-side facilities", label: "DSC Lake", type: "facility-area", level: 0, x: 112, y: 0.5, z: -119, width: 75, depth: 65 },
-    { id: "bonomaya-lake", model_id: "bonomaya", name: "Bonomaya", type: "facility", level: 0, x: 111, y: 5, z: 7, width: 24, depth: 16 },
-    { id: "bonomaya-2", model_id: "bonomaya2", name: "Bonomaya 2", type: "facility", level: 0, x: 135, y: 5, z: -1, width: 21, depth: 15 },
-    { id: "diu-cafeteria", model_id: "greenGarden", name: "DIU Cafeteria", label: "Green Garden", type: "food-service", level: 0, x: 153, y: 5, z: 129, width: 27, depth: 20 },
-    { id: "amar-food-lab", model_id: "foodlab", name: "Amar Food Lab", type: "food-service", level: 0, x: -180, y: 15, z: 52, width: 30, depth: 24 },
-    { id: "innovation-lab", model_id: "innovation", name: "Innovation Lab", type: "academic-building", level: 0, x: 83, y: 18, z: 17, width: 32, depth: 26 },
-    { id: "central-mosque", model_id: "mosque", name: "Mosque", type: "facility", level: 0, x: 91, y: 17, z: 113, width: 32, depth: 22 },
-    { id: "knowledge-valley", model_id: "knowledgeValley", name: "Knowledge Valley", type: "facility", level: 0, x: -105, y: 5, z: 60, width: 27, depth: 17 },
-    { id: "student-lounge", model_id: "studentLounge", name: "Student Lounge", type: "facility", level: 0, x: -70, y: 5, z: 89, width: 28, depth: 18 },
-    { id: "admission-office", model_id: "admission", name: "Admission Office", type: "service", level: 0, x: 8, y: 5, z: 119, width: 26, depth: 17 },
-    { id: "school", model_id: "school", name: "School", type: "academic-building", level: 0, x: 194, y: 18, z: 128, width: 30, depth: 25 },
-    { id: "transport-shed", model_id: "transport", name: "Transport Shed", type: "service", level: 0, x: -126, y: 12, z: -103, width: 35, depth: 21 },
-    { id: "gate-1", model_id: "gate01", name: "Gate 01", type: "gate", level: 0, x: 194, y: 7, z: 141, width: 20, depth: 8 },
-    { id: "gate-2-3", model_id: "gate02", name: "Gate 02", type: "gate", level: 0, x: 42, y: 7, z: 143, width: 20, depth: 8 },
-    { id: "gate-3", model_id: "gate03", name: "Gate 03", type: "gate", level: 0, x: -76, y: 7, z: 141, width: 20, depth: 8 },
-    { id: "gate-4", model_id: "gate04", name: "Gate 04", type: "gate", level: 0, x: -193, y: 7, z: 8, width: 8, depth: 20 }
-  ],
-  hospital: [
-    { id: "public-entry", model_id: "Main Hospital Entrance", name: "Public entrances", label: "Main Hospital Entrance", type: "entrance", level: 0, x: 0, y: 14, z: 132, width: 36, depth: 9 },
-    { id: "historic-main-hospital", model_id: "Historic Main Hospital Building", name: "Historic Main Hospital Building", type: "hospital-building", level: 0, x: 48, y: 44, z: -5, width: 104, depth: 28 },
-    { id: "dmch-2", model_id: "New DMCH-2 Hospital Block", name: "New DMCH-2 Hospital Block", type: "hospital-building", level: 0, x: 131, y: 46, z: -37, width: 43, depth: 27 },
-    { id: "emergency-casualty", model_id: "Emergency & Casualty Block", name: "Emergency & Casualty Block", type: "hospital-building", level: 0, x: 125, y: 30, z: 25, width: 37, depth: 26 },
-    { id: "burn-plastic-surgery", model_id: "Burn & Plastic Surgery Unit", name: "Burn & Plastic Surgery Unit", type: "hospital-building", level: 0, x: 127, y: 34, z: 82, width: 40, depth: 27 },
-    { id: "outpatient-area", model_id: "Outpatient Department", name: "Outpatient public area", label: "Outpatient Department", type: "building", level: 0, x: 66, y: 22, z: 75, width: 43, depth: 22 },
-    { id: "nuclear-medicine", model_id: "Nuclear Medicine Centre", name: "Nuclear Medicine Centre", type: "hospital-building", level: 0, x: 163, y: 22, z: 78, width: 23, depth: 18 },
-    { id: "main-academic", model_id: "Main Academic Building", name: "Main Academic Building", type: "academic-building", level: 0, x: -42, y: 22, z: 4, width: 59, depth: 25 },
-    { id: "new-academic", model_id: "New Academic Building", name: "New Academic Building", type: "academic-building", level: 0, x: 10, y: 30, z: -64, width: 42, depth: 24 },
-    { id: "anatomy-pathology", model_id: "Anatomy & Pathology Extension", name: "Anatomy & Pathology Extension", type: "academic-building", level: 0, x: -31, y: 11, z: 52, width: 29, depth: 18 },
-    { id: "alim-chowdhury-hall", model_id: "Shaheed Prof. Dr. Abdul Alim Chowdhury Hall", name: "Shaheed Prof. Dr. Abdul Alim Chowdhury Hall", type: "residential", level: 0, x: -70, y: 22, z: -48, width: 35, depth: 20 },
-    { id: "milon-female-hall", model_id: "Shaheed Dr. Shamsul Alam Khan Milon Hall", name: "Shaheed Dr. Shamsul Alam Khan Milon Hall", type: "residential", level: 0, x: -25, y: 26, z: -48, width: 33, depth: 21 },
-    { id: "new-female-hostel", model_id: "New Female Hostel Block", name: "New Female Hostel Block", type: "residential", level: 0, x: 15, y: 22, z: -48, width: 29, depth: 19 },
-    { id: "fazle-rabbi-hall", model_id: "Shaheed Dr. Fazle Rabbi Hall", name: "Shaheed Dr. Fazle Rabbi Hall", type: "residential", level: 0, x: -147, y: 22, z: -58, width: 36, depth: 22 },
-    { id: "fazle-rabbi-residential", model_id: "Fazle Rabbi Hall \u2014 Residential Blocks", name: "Fazle Rabbi Hall \u2014 Residential Blocks", type: "residential", level: 0, x: -111, y: 22, z: -60, width: 25, depth: 18 },
-    { id: "milon-intern-hostel", model_id: "Shaheed Dr. Milon Intern Hostel", name: "Shaheed Dr. Milon Intern Hostel", type: "residential", level: 0, x: -151, y: 26, z: 5, width: 32, depth: 19 },
-    { id: "student-sports-ground", model_id: "Student Sports Ground", name: "Student Sports Ground", type: "sports-ground", level: 0, x: -112, y: 0.5, z: -116, width: 76, depth: 53 },
-    { id: "nursing-college", model_id: "Nursing College / Institute", name: "Nursing College / Institute", type: "academic-building", level: 0, x: -139, y: 22, z: 92, width: 39, depth: 22 },
-    { id: "nursing-hostel", model_id: "Nursing Students\u2019 Hostel", name: "Nursing Students\u2019 Hostel", type: "residential", level: 0, x: -91, y: 22, z: 92, width: 30, depth: 19 },
-    { id: "milon-auditorium", model_id: "Shaheed Dr. Shamsul Alam Khan Milon Auditorium", name: "Shaheed Dr. Shamsul Alam Khan Milon Auditorium", type: "auditorium", level: 0, x: -112, y: 13, z: -13, width: 42, depth: 32 },
-    { id: "pond-green-court", model_id: "Campus Pond & Green Court", name: "Campus Pond & Green Court", type: "outdoor", level: 0, x: 38, y: 1.5, z: 112, width: 25, depth: 17 },
-    { id: "administrative-annex", model_id: "Administrative / Service Annex", name: "Administrative / Service Annex", type: "service", level: 0, x: 175, y: 15, z: -92, width: 20, depth: 16 },
-    { id: "staff-intern-service", model_id: "Staff & Intern Service Block", name: "Staff & Intern Service Block", type: "service", level: 0, x: 85, y: 15, z: -104, width: 28, depth: 17 },
-    { id: "shaheed-minar", model_id: "Central Shaheed Minar \u2014 North Edge Context", name: "Central Shaheed Minar \u2014 North Edge Context", type: "neighbouring-landmark", level: 0, x: 6, y: 20, z: -155, width: 34, depth: 20 }
-  ]
-};
-
-// src/network/zones.ts
-var metroZones = [
-  { id: "entrance-north", name: "North entrance", type: "entrance", level: 0, x: -24, z: -10, width: 8, depth: 6 },
-  { id: "entrance-south", name: "South entrance", type: "entrance", level: 0, x: 24, z: 10, width: 8, depth: 6 },
-  { id: "ticketing", name: "Ticketing", type: "ticketing", level: 0, x: -12, z: 0, width: 10, depth: 8 },
-  { id: "gates", name: "Fare gates", type: "gates", level: 0, x: 0, z: 0, width: 6, depth: 10 },
-  { id: "concourse", name: "Concourse", type: "concourse", level: 0, x: 10, z: 0, width: 14, depth: 14 },
-  { id: "stairs-lifts", name: "Stairs and lifts", type: "access", level: 0, x: 18, z: -8, width: 5, depth: 5 },
-  { id: "platform-1", name: "Platform 1", type: "platform", level: 1, x: 0, z: -4, width: 40, depth: 5 },
-  { id: "platform-2", name: "Platform 2", type: "platform", level: 1, x: 0, z: 4, width: 40, depth: 5 }
-];
-var venueZonesByPlace = {
-  bashundhara: [
-    { id: "public-entry", name: "Public entrances", type: "entrance", level: 0, x: -14, z: 9, width: 8, depth: 6 },
-    { id: "shopping-floors", name: "Shopping floors", type: "building", level: 0, x: 0, z: 0, width: 28, depth: 20 },
-    { id: "information-desk", name: "Information desks", type: "service", level: 0, x: 13, z: -5, width: 7, depth: 5 },
-    { id: "public-pickup", name: "Public pickup area", type: "pickup", level: 0, x: 14, z: 10, width: 8, depth: 6 },
-    { id: "outside-walkway", name: "Outside walkway", type: "outdoor", level: 0, x: -13, z: -10, width: 12, depth: 5 }
-  ],
-  hospital: [
-    { id: "public-entry", name: "Public entrances", type: "entrance", level: 0, x: -14, z: 9, width: 8, depth: 6 },
-    { id: "outpatient-area", name: "Outpatient public area", type: "building", level: 0, x: 0, z: 0, width: 28, depth: 20 },
-    { id: "information-desk", name: "Information desk", type: "service", level: 0, x: 13, z: -5, width: 7, depth: 5 },
-    { id: "public-pickup", name: "Public pickup area", type: "pickup", level: 0, x: 14, z: 10, width: 8, depth: 6 },
-    { id: "outside-walkway", name: "Outside walkway", type: "outdoor", level: 0, x: -13, z: -10, width: 12, depth: 5 },
-    ...scene_areas_default.hospital.filter((zone) => !["public-entry", "outpatient-area"].includes(zone.id))
-  ]
-};
-function zonesForPlace(placeId) {
-  if (placeId === "diu") return diuZones;
-  if (placeId.startsWith("metro-")) return metroZones;
-  return venueZonesByPlace[placeId] ?? [];
-}
-var knowledgeTowerPoint = { latitude: 23.8768, longitude: 90.31998 };
-function mappedDiuPoint(latitude, longitude) {
-  const latitudeScale = 111320;
-  const longitudeScale = latitudeScale * Math.cos(knowledgeTowerPoint.latitude * Math.PI / 180);
-  const unitsPerMetre = 0.1;
-  return {
-    x: -12 + (longitude - knowledgeTowerPoint.longitude) * longitudeScale * unitsPerMetre,
-    z: -(latitude - knowledgeTowerPoint.latitude) * latitudeScale * unitsPerMetre
-  };
-}
-var legacyDiuZones = [
-  { id: "diu-campus-grounds", name: "DIU Permanent Campus", type: "campus", level: 0, x: 0, z: 0, width: 60, depth: 48, spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Illustrative extent only; no site boundary is established. Schematic scene units, not GPS coordinates." },
-  { id: "ab4-knowledge-tower", name: "Knowledge Tower / AB-4", type: "academic-building", level: 0, x: -12, z: 0, width: 10, depth: 8, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024 aerial; OSM feature way 587826212 mapped point https://mapcarta.com/W587826212", spatial_basis: "Western side of the central academic area; scene position is schematic and separate from the mapped source point." },
-  { id: "ab1-inspiration", name: "Inspiration Building / AB-1", type: "academic-building", level: 0, x: 13, z: 0, width: 10, depth: 8, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Eastern side of the central academic area; schematic position only." },
-  { id: "diu-cafeteria", name: "DIU Cafeteria", type: "food-service", level: 0, ...mappedDiuPoint(23.87512, 90.32146), width: 8, depth: 6, spatial_confidence: "mapped", geometry_confidence: "illustrative", spatial_source: "OSM way 587817464 mapped point https://mapcarta.com/W587817464", spatial_basis: "Scene position is derived from the mapped point relative to the Knowledge Tower mapped point, then scaled for this schematic. Footprint and marker spacing are illustrative." },
-  { id: "basketball-ground", name: "Basketball Ground", type: "sports-ground", level: 0, ...mappedDiuPoint(23.87554, 90.3211), width: 8, depth: 6, spatial_confidence: "mapped", geometry_confidence: "illustrative", spatial_source: "OSM way 587820832 mapped point https://mapcarta.com/W587820832", spatial_basis: "Scene position is derived from the mapped point relative to the Knowledge Tower mapped point, then scaled for this schematic. Court boundary and marker spacing are illustrative." },
-  { id: "engineering-complex", name: "Engineering Campus", type: "academic-area", level: 0, x: -23, z: 5, width: 12, depth: 10, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Western side of the central campus area; schematic position only." },
-  { id: "central-field", name: "Central playground", type: "playground", level: 0, x: 0, z: 7, width: 15, depth: 11, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Central landmark between the academic areas; schematic position only." },
-  { id: "central-mosque", name: "Mosque", type: "facility", level: 0, x: 19, z: 12, width: 7, depth: 6, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Approximate landmark placement; schematic scene units only." },
-  { id: "residential-areas", name: "Residential areas", type: "residential", level: 0, x: -20, z: 16, width: 13, depth: 9, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Approximate residential cluster area; not a building or unit locator." },
-  { id: "bonomaya-lake", name: "Bonomaya", type: "facility", level: 0, x: -7, z: -20, width: 8, depth: 6, spatial_confidence: "illustrative", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Name appears on the map; its exact northern position is not georeferenced." },
-  { id: "lake-side-facilities", name: "Lake-side facilities", type: "facility-area", level: 0, x: 10, z: -20, width: 13, depth: 8, spatial_confidence: "illustrative", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus aerial map: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Illustrative northern area only; no facility is individually located." },
-  { id: "gate-4", name: "Gate 04", type: "gate", level: 0, x: -18, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
-  { id: "gate-3", name: "Gate 03", type: "gate", level: 0, x: -6, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
-  { id: "gate-2-3", name: "Gate 02", type: "gate", level: 0, x: 6, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." },
-  { id: "gate-1", name: "Gate 01", type: "gate", level: 0, x: 18, z: 28, width: 5, depth: 4, spatial_confidence: "aerial-interpreted", geometry_confidence: "illustrative", spatial_source: "DIU Student Handbook 2024, permanent-campus map frontage: https://webbackend.daffodilvarsity.edu.bd/brochure/student-handbook2024/PDF.pdf", spatial_basis: "Frontage order Gate 04, 03, 02, 01; schematic position only, not surveyed." }
-];
-var diuZones = [
-  ...legacyDiuZones,
-  ...scene_areas_default.diu.filter((zone) => !legacyDiuZones.some((existing) => existing.id === zone.id)).map((zone) => ({
-    ...zone,
-    spatial_confidence: "illustrative",
-    geometry_confidence: "illustrative",
-    spatial_source: "Supplied diuCampus.html campus orientation model.",
-    spatial_basis: "Schematic model coordinates only; no surveyed building position or interior is asserted."
-  }))
-];
-var beaconZoneAliases = new Map([
-  ...diuZones.map((zone) => [zone.name.toLocaleLowerCase(), zone.id]),
-  ...scene_areas_default.diu.flatMap((zone) => zone.label ? [[zone.label.toLocaleLowerCase(), zone.id]] : []),
-  ["ab4", "ab4-knowledge-tower"],
-  ["knowledge tower", "ab4-knowledge-tower"],
-  ["central library", "diu-campus-grounds"],
-  ["diu central library", "diu-campus-grounds"],
-  ["cafeteria", "diu-cafeteria"]
-]);
-function beaconZoneFor(value) {
-  return beaconZoneAliases.get(value.trim().toLocaleLowerCase()) ?? null;
-}
-var spatialMetadata = new Map([
-  ...diuZones.map(({ id, spatial_confidence = "illustrative", geometry_confidence = "illustrative", spatial_source = "DIU campus orientation model.", spatial_basis = "Schematic scene coordinates only." }) => [id, { spatial_confidence, geometry_confidence, floor_verified: false, level_semantics: "schematic-display-layer", spatial_source, spatial_basis }]),
-  ...metroZones.map(({ id }) => [id, { spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, level_semantics: "schematic-display-layer", spatial_source: "Community orientation scene; no surveyed station plan is asserted.", spatial_basis: "Schematic scene coordinates only." }]),
-  ...Object.values(venueZonesByPlace).flat().map(({ id }) => [id, { spatial_confidence: "illustrative", geometry_confidence: "illustrative", floor_verified: false, level_semantics: "schematic-display-layer", spatial_source: "Community orientation scene; no surveyed venue plan is asserted.", spatial_basis: "Schematic scene coordinates only." }])
-]);
-function zoneSpatialMetadata(id, placeId) {
-  const metadata = spatialMetadata.get(id);
-  const modelAreas = placeId === "diu" ? scene_areas_default.diu : placeId === "hospital" ? scene_areas_default.hospital : [];
-  const label = modelAreas.find((zone) => zone.id === id)?.label;
-  return metadata ? { ...metadata, ...label ? { model_label: label } : {} } : null;
-}
-async function initializeZones(client2) {
-  await client2.execute("CREATE TABLE IF NOT EXISTS network_zones (id TEXT NOT NULL, place_id TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, level INTEGER NOT NULL, x REAL NOT NULL, z REAL NOT NULL, width REAL NOT NULL, depth REAL NOT NULL, PRIMARY KEY(place_id,id))");
-  const tables = [
-    ["network_reports", [["zone_id", "TEXT"]]],
-    ["network_sightings", [["zone_id", "TEXT"], ["created_at", "INTEGER NOT NULL DEFAULT 0"]]]
-  ];
-  const currentColumns = await Promise.all(tables.map(async ([table]) => (await client2.execute(`PRAGMA table_info(${table})`)).rows.map((c) => String(c.name))));
-  for (const [[table, definitions], columns2] of tables.map((entry, index) => [entry, currentColumns[index]])) {
-    for (const [name, definition] of definitions) {
-      if (columns2.includes(name)) continue;
-      try {
-        await client2.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
-      } catch (error) {
-        if (!/duplicate column name/i.test(String(error.message))) throw error;
-      }
-    }
-  }
-  const placeZoneRows = [
-    ...["metro-farmgate", "metro-agargaon", "metro-uttara-center"].flatMap((place_id) => metroZones.map((zone) => ({ ...zone, place_id }))),
-    ...Object.entries(venueZonesByPlace).flatMap(([place_id, definitions]) => definitions.map((zone) => ({ ...zone, place_id }))),
-    ...diuZones.map((zone) => ({ ...zone, place_id: "diu" }))
-  ];
-  await client2.batch(placeZoneRows.map((zone) => ({
-    sql: "INSERT OR IGNORE INTO network_zones(id,place_id,name,type,level,x,z,width,depth) VALUES(?,?,?,?,?,?,?,?,?)",
-    args: [zone.id, zone.place_id, zone.name, zone.type, zone.level, zone.x, zone.z, zone.width, zone.depth]
-  })), "write");
-  await client2.batch(["network_reports", "network_sightings"].flatMap((table) => ["INSERT", "UPDATE"].map((operation) => ({
-    sql: `CREATE TRIGGER IF NOT EXISTS ${table}_zone_${operation.toLowerCase()} BEFORE ${operation} ON ${table} WHEN NEW.zone_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM network_zones WHERE id=NEW.zone_id AND place_id=NEW.place_id) BEGIN SELECT RAISE(ABORT,'Zone does not belong to this place'); END`
-  }))), "write");
-}
-async function validateZone(client2, place, zone) {
-  if (zone === null || zone === void 0 || zone === "") return null;
-  if (typeof zone !== "string" || !(await client2.execute({ sql: "SELECT 1 FROM network_zones WHERE id=? AND place_id=?", args: [zone, place] })).rows.length)
-    throw new HTTPException5(400, { message: "Choose a zone belonging to this place." });
-  return zone;
-}
 
 // src/routes/ui-cases.ts
 import { randomUUID } from "node:crypto";
@@ -4208,6 +4343,40 @@ uiRoutes.use("*", async (_c, next) => {
   await next();
 });
 uiRoutes.route("/", uiCaseRoutes);
+uiRoutes.get("/nearby", async (c) => {
+  const parse = (name) => {
+    const raw = c.req.query(name);
+    if (raw === void 0 || !raw.trim()) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : NaN;
+  };
+  const lat = parse("lat"), lng = parse("lng"), requestedRadius = parse("radius");
+  const originRadius = parse("originRadius") ?? parse("originRadiusMeters");
+  if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180)
+    return c.json({ error: "Choose a valid nearby search point." }, 400);
+  const radius = requestedRadius === null ? 500 : requestedRadius;
+  if (![250, 500, 1e3].includes(radius)) return c.json({ error: "Choose a search radius of 250, 500 or 1,000 metres." }, 400);
+  const uncertainty = originRadius === null ? 0 : originRadius;
+  if (!Number.isInteger(uncertainty) || uncertainty < 0 || uncertainty > 500) return c.json({ error: "Invalid origin uncertainty." }, 400);
+  const excludeId = c.req.query("excludeId") || "";
+  const rows2 = await db.select({ ...getTableColumns2(items), ...reporterFields }).from(items).leftJoin(users, eq12(users.id, items.userId)).where(and9(eq12(items.type, "FOUND"), inArray5(items.status, ["OPEN", "CLAIMED"]), ...excludeId ? [ne2(items.id, excludeId)] : []));
+  const origin = { lat, lng };
+  const results = rows2.flatMap((row) => {
+    const publicItem = sanitizePublicItem(row);
+    const mapLocation = publicItem.mapLocation;
+    if (!mapLocation) return [];
+    const distance = distanceMeters(origin, mapLocation);
+    if (distance > radius + uncertainty + mapLocation.radiusMeters) return [];
+    return [{ ...publicItem, distanceMeters: Math.round(distance) }];
+  }).sort((a, b) => a.distanceMeters - b.distanceMeters || b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+  return c.json({
+    results: results.slice(0, 100),
+    total: results.length,
+    hasMore: results.length > 100,
+    radius,
+    origin: { lat, lng, radiusMeters: uncertainty }
+  });
+});
 function campusPlaceFor(zone) {
   const name = zone.split("\xB7", 1)[0].trim().toLowerCase();
   if (/farmgate/.test(name)) return "metro-farmgate";
@@ -4314,6 +4483,7 @@ uiRoutes.get("/places/:id/zone-activity", async (c) => {
       zone_id: venueZone(row.zone, placeId, row.publicSubplace),
       source_zone: row.zone,
       public_subplace: row.publicSubplace,
+      mapLocation: publicRow.mapLocation,
       created_at: row.createdAt,
       occurred_at: row.occurredAt || row.createdAt,
       photo_url: publicRow.publicImageUrl,
@@ -5054,7 +5224,7 @@ app.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "no-referrer");
   c.header("X-Frame-Options", "DENY");
-  c.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  c.header("Content-Security-Policy", "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self'; style-src-attr 'none'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   if (IS_PRODUCTION) c.header("Strict-Transport-Security", "max-age=31536000");
   await next();
 });

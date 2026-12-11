@@ -1,0 +1,19 @@
+{
+  "theme": "dark",
+  "manifest": [
+    {
+      "file": "16-dark-recovery.png",
+      "label": "Verified actual dark theme completed Farmgate recovery",
+      "slide": 6,
+      "source": "Real running disposable demo; Chromium 1254; viewport 1600×900; deviceScaleFactor 2",
+      "crop": {
+        "left": 400,
+        "top": 862,
+        "width": 2400,
+        "height": 1755
+      },
+      "raw": "work/private_evidence/16-dark-recovery.png",
+      "redactions": "Private answer, private identifying detail and pickup digits masked grey where visible."
+    }
+  ]
+}

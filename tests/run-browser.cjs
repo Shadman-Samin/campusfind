@@ -93,6 +93,17 @@ function runChild(command, args, env, onChild) {
 
     const health = await waitForHealth(baseURL, server);
     if (health.aiProvider !== (local ? "local-onnx" : "lexical-crosslingual")) throw new Error("Unexpected browser test provider");
+    if (local && health.aiStatus !== "ready") throw new Error("Local inference silently fell back during showcase preparation");
+    if (local && !beacon) {
+      const response = await fetch(`${baseURL}/__test__/snapshot`, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error("Cannot verify showcase embeddings");
+      const snapshot = await response.json();
+      if (snapshot.reports !== 120 || snapshot.embeddedReports !== snapshot.reports
+        || JSON.stringify(snapshot.dimensions) !== "[384]" || !snapshot.finite || !snapshot.nonZero) {
+        throw new Error("Every prepared showcase report must persist a finite, nonzero 384-dimensional embedding");
+      }
+      console.log(`Verified local showcase embeddings: ${snapshot.embeddedReports} reports, 384 dimensions`);
+    }
     console.log(`Test server ready at ${baseURL}: ${JSON.stringify(health)}`);
 
     const result = await runChild(

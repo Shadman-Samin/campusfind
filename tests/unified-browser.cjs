@@ -14,9 +14,10 @@ const shots = process.env.CAMPUSFIND_BROWSER_SCREENSHOTS || path.join(root, 'doc
 const sceneShots = process.env.CAMPUSFIND_SCENE_SCREENSHOTS || path.join(root, 'docs/screenshots');
 const metricsFile = process.env.CAMPUSFIND_BROWSER_METRICS || path.join(root, 'docs/browser-metrics.json');
 fs.mkdirSync(shots, { recursive: true });
-const metrics = { suite: process.env.CAMPUSFIND_BROWSER_SUITE || 'unified', browsers: [], screens: [], accessibility: [], responsive: [], states: [], errors: [], expectedErrors: [], expectedHttpFailures: [], warnings: [], expectedWarnings: [], external: [], resourceFailures: [], flows: [] };
+const metrics = { suite: process.env.CAMPUSFIND_BROWSER_SUITE || 'unified', focus: process.env.CAMPUSFIND_BROWSER_FOCUS || 'all', provider: process.env.CAMPUSFIND_BROWSER_AI || 'lexical', browsers: [], screens: [], accessibility: [], responsive: [], states: [], errors: [], expectedErrors: [], expectedHttpFailures: [], warnings: [], expectedWarnings: [], external: [], resourceFailures: [], flows: [] };
 const flowOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='flow';
 const authOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='auth';
+const gatesOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='gates';
 const performanceOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='performance';
 const artifactOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='artifacts';
 const metroOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='metro';
@@ -29,6 +30,8 @@ const navigationOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='navigation';
 const reportsOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='reports';
 const matchesOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='matches';
 const homeOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='home';
+const mapOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='map';
+const polishOnly=process.env.CAMPUSFIND_BROWSER_FOCUS==='polish';
 const sceneAreas = JSON.parse(fs.readFileSync(path.join(root, 'public/scene-areas.json'), 'utf8'));
 let navigation=0;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -44,6 +47,17 @@ function monitor(page) {
       if (captureDiagnostic) metrics.expectedWarnings.push({ ...entry, reason: 'Native software renderer diagnostic during screenshot capture' });
       else metrics.warnings.push(entry);
     }
+  });
+}
+async function offlineAssets(context) {
+  await context.route('**/*', intercepted => {
+    const request = intercepted.request(), url = new URL(request.url());
+    if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return intercepted.continue();
+    // Explorers briefly mount the default 2D map before scene checks choose 3D.
+    if (url.origin === 'https://tile.openstreetmap.org' && /^\/\d+\/\d+\/\d+\.png$/.test(url.pathname)
+      && !url.search && request.method() === 'GET' && request.resourceType() === 'image')
+      return intercepted.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64') });
+    metrics.external.push(url.href); return intercepted.abort();
   });
 }
 function recordExpectedHttpFailure(page, pathname, status, reason) {
@@ -62,14 +76,20 @@ function classifyExpectedConsoleErrors() {
 }
 async function ready(page) {
   await page.waitForFunction(() => document.querySelector('#screen')?.getAttribute('aria-busy') !== 'true' && document.querySelector('#screen h1,#screen h2,body[data-styleguide] h1'));
+  await page.evaluate(() => document.fonts.ready);
 }
 async function persistTheme(page, theme) {
   await page.evaluate(theme => localStorage.setItem('campusfind-network-theme', theme), theme);
 }
-async function route(page, hash, theme) {
+async function route(page, hash, theme, venueView = '3d') {
   if (theme) await persistTheme(page, theme);
   await page.goto(`${base}/?verification=${++navigation}#${hash}`);
   await ready(page);
+  if (hash.startsWith('explorer/') && venueView === '3d') {
+    await page.waitForSelector('#venue-root .venue-view-switch');
+    if (await page.evaluate(() => document.querySelector('#venue-root').__venueExplorer?.getMetrics().mode) !== '3d')
+      await page.locator('[data-venue-command="3d"]').click();
+  }
   await page.waitForLoadState('networkidle');
 }
 async function json(context, url, data, method = data === undefined ? 'GET' : 'POST') {
@@ -509,6 +529,7 @@ async function gallery(browser) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
+    if (url.hostname === 'tile.openstreetmap.org') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64') });
     metrics.external.push(url.href); return route.abort();
   });
   const page = await context.newPage();
@@ -523,12 +544,24 @@ async function gallery(browser) {
     for (const width of [360, 768, 1280]) for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width, height: 900 });
       for (const [name, hash] of views) {
-        await route(page, hash, theme);
+        await route(page, hash, theme, name === 'explorer' ? '2d' : '3d');
         if (name === 'explorer') {
           await page.waitForFunction(() => document.querySelector('#venue-root')?.__venueExplorer);
+          await page.waitForSelector('.leaflet-container');
+          assert.equal(await page.evaluate(() => document.querySelector('#venue-root').__venueExplorer.getMetrics().mode), '2d', 'The place explorer opens the 2D map by default');
+          assert.equal(await page.locator('.venue-view-switch [data-venue-command="2d"][aria-pressed="true"]').count(), 1);
+          assert.equal(await page.locator('.venue-map-marker').count() > 0, true, 'The 2D map displays available public report locations');
+          const marker = page.locator('.venue-map-marker').first();
+          await marker.click();
+          await page.waitForFunction(() => document.querySelector('.venue-report-row.selected') !== null, null, { timeout: 5000 });
+          assert.equal(await page.locator('.venue-report-row.selected').count(), 1, 'Selecting a map marker selects its companion report');
+          await page.locator('[data-venue-command="3d"]').click();
           await page.waitForSelector('.venue-canvas');
-          assert.equal(await page.evaluate(() => document.querySelector('#venue-root').__venueExplorer.getMetrics().mode), '3d');
-          assert.equal(await page.locator('[data-venue-command="2d"]').count(), 0, 'The place explorer has no 2D map switch');
+          assert.equal(await page.evaluate(() => document.querySelector('#venue-root').__venueExplorer.getMetrics().mode), '3d', 'The 3D view remains available');
+          await page.locator('[data-venue-command="2d"]').click();
+          await page.waitForSelector('.leaflet-container');
+          await page.locator('[data-venue-command="3d"]').click();
+          await page.waitForSelector('.venue-canvas');
         }
         await capture(page, name, width, theme);
         if (name === 'report-wizard') {
@@ -610,6 +643,7 @@ async function campusModel(browser) {
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
+    if (url.hostname === 'tile.openstreetmap.org') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64') });
     metrics.external.push(url.href); return route.abort();
   });
   const page = await context.newPage();
@@ -662,6 +696,7 @@ async function campusModel(browser) {
       await continuedZones;
       await page.unroute('**/api/ui/places/diu/zones', holdZones);
     }
+    await page.locator('[data-venue-command="3d"]').click();
     await page.waitForSelector('.venue-canvas');
     await waitIdle();
     assert.deepEqual(metrics.errors, [], 'Reset during initial loading causes no browser errors');
@@ -834,11 +869,7 @@ async function dmcCampus(browser) {
     supplied.slice(supplied.indexOf('const mat = '), supplied.indexOf('// Camera locations / transitions')),
     'Every supplied model, material and surrounding object remains verbatim');
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.route('**/*', route => {
-    const url = new URL(route.request().url());
-    if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
-    metrics.external.push(url.href); return route.abort();
-  });
+  await offlineAssets(context);
   const page = await context.newPage();
   monitor(page);
   const dmcShots = path.join(sceneShots, 'dmc');
@@ -976,11 +1007,7 @@ async function mallTraffic(browser) {
   metrics.traffic = [];
   for (const width of [1280, 360]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
-    await context.route('**/*', intercepted => {
-      const url = new URL(intercepted.request().url());
-      if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return intercepted.continue();
-      metrics.external.push(url.href); return intercepted.abort();
-    });
+    await offlineAssets(context);
     const page = await context.newPage();
     monitor(page);
     const read = () => page.evaluate(() => document.querySelector('#venue-root').__venueExplorer.getMetrics());
@@ -1012,11 +1039,7 @@ async function mallTraffic(browser) {
 
 async function bashundharaCity(browser) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.route('**/*', intercepted => {
-    const url = new URL(intercepted.request().url());
-    if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return intercepted.continue();
-    metrics.external.push(url.href); return intercepted.abort();
-  });
+  await offlineAssets(context);
   const page = await context.newPage();
   monitor(page);
   const screenshots = path.join(sceneShots, 'bashundhara');
@@ -1139,11 +1162,7 @@ async function navigationControls(browser, placeIds) {
   for (const venue of cases.filter(venue => !placeIds || placeIds.includes(venue.id))) {
     const context = await browser.newContext({ viewport: { width: venue.mobile ? 360 : 1280, height: 900 },
       hasTouch: Boolean(venue.mobile), reducedMotion: venue.mobile ? 'reduce' : 'no-preference' });
-    await context.route('**/*', intercepted => {
-      const url = new URL(intercepted.request().url());
-      if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return intercepted.continue();
-      metrics.external.push(url.href); return intercepted.abort();
-    });
+    await offlineAssets(context);
     const page = await context.newPage();
     monitor(page);
     const read = () => page.evaluate(() => document.querySelector('#venue-root').__venueExplorer.getMetrics());
@@ -1313,11 +1332,7 @@ async function navigationControls(browser, placeIds) {
 
 async function clickableAreas(browser) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
-  await context.route('**/*', intercepted => {
-    const url = new URL(intercepted.request().url());
-    if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return intercepted.continue();
-    metrics.external.push(url.href); return intercepted.abort();
-  });
+  await offlineAssets(context);
   const page = await context.newPage();
   monitor(page);
   metrics.clickableAreas = [];
@@ -1413,11 +1428,7 @@ async function clickableAreas(browser) {
 
 async function metroStations(browser) {
   const context = await browser.newContext();
-  await context.route('**/*', route => {
-    const url = new URL(route.request().url());
-    if (url.origin === new URL(base).origin || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
-    metrics.external.push(url.href); return route.abort();
-  });
+  await offlineAssets(context);
   const page = await context.newPage();
   monitor(page);
   const metroShots = path.join(sceneShots, 'metro');
@@ -1611,6 +1622,7 @@ async function dataStates(browser) {
 }
 async function gating(browser) {
   const context = await browser.newContext({ viewport: { width: 360, height: 844 } });
+  await offlineAssets(context);
   const page = await context.newPage();
   monitor(page);
   try {
@@ -1671,9 +1683,9 @@ async function gating(browser) {
     assert.equal(await production.locator('#presenter').isVisible(), false, 'Production session cannot open presenter mode with the keyboard');
     await productionContext.close();
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
-    await route(page, 'explorer/metro-farmgate');
-    await page.waitForSelector('.venue-canvas');
-    assert.equal(await page.evaluate(() => document.querySelector('#venue-root').__venueExplorer.getMetrics().mode), '3d', 'Reduced motion keeps the 3D explorer available');
+    await route(page, 'explorer/metro-farmgate', undefined, '2d');
+    await page.waitForSelector('.venue-map');
+    assert.equal(await page.evaluate(() => document.querySelector('#venue-root').__venueExplorer.getMetrics().mode), '2d', 'Reduced motion retains the default 2D explorer');
     await page.goto(base + '/network.html#reports'); await ready(page);
     assert.equal(new URL(page.url()).pathname, '/', 'Legacy network URL redirects');
     assert.equal(new URL(page.url()).hash, '#reports');
@@ -1685,8 +1697,8 @@ async function gating(browser) {
     await page.locator('a[href="#report/metro-farmgate"]').first().click();
     await ready(page);
     assert.equal(await page.locator('#report-form [name=zone]').inputValue(), 'Farmgate Metro Station', 'A place report starts at the selected place');
-    await route(page, 'explorer/metro-farmgate');
-    await page.waitForSelector('.venue-canvas');
+    await route(page, 'explorer/metro-farmgate', undefined, '2d');
+    await page.waitForSelector('.venue-map');
     const { zones } = await json(context, '/api/ui/places/metro-farmgate/zones');
     const zone = zones.find(zone => zone.name === 'Ticketing') || zones[0];
     assert.ok(zone, 'The explorer exposes a real selectable zone');
@@ -1748,9 +1760,22 @@ async function pdf(browser) {
     const installed = name === 'Chromium' ? path.join(localBrowsers,'chromium-1254/chrome-win64/chrome.exe') : path.join(localBrowsers,'firefox-1572/firefox/firefox.exe');
     const browser = await engine.launch({ headless: true, ...(fs.existsSync(installed)?{executablePath:installed}:{}), ...(name === 'Chromium' ? { args: ['--use-angle=swiftshader', '--enable-webgl'] } : {}) });
     try {
+      if (polishOnly) {
+        const result = await require('./polish-browser.cjs')(browser, base, shots, name);
+        for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
+        metrics.browsers.push(name);
+        continue;
+      }
       if (authOnly) { await authLanguage(browser, name); metrics.browsers.push(name); continue; }
+      if (gatesOnly) { await gating(browser); metrics.browsers.push(name); continue; }
       if (homeOnly) {
         const result = await require('./home-motion-browser.cjs')(browser, base, shots);
+        for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
+        metrics.browsers.push(name);
+        continue;
+      }
+      if (mapOnly) {
+        const result = await require('./public-map-browser.cjs')(browser, base, shots);
         for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
         metrics.browsers.push(name);
         continue;
@@ -1781,12 +1806,20 @@ async function pdf(browser) {
         continue;
       }
       await authLanguage(browser, name);
-      if (name === 'Chromium') await navigationControls(browser);
-      if (name === 'Chromium') await clickableAreas(browser);
-      if (name === 'Chromium') await dmcCampus(browser);
-      if (name === 'Chromium') await bashundharaCity(browser);
-      if (name === 'Chromium') await campusModel(browser);
-      if (name === 'Chromium') await metroStations(browser);
+      if (!flowOnly) {
+        for (const check of ['home-motion-browser', 'public-map-browser', 'polish-browser']) {
+          const result = await require(`./${check}.cjs`)(browser, base, shots, name);
+          for (const [key, entries] of Object.entries(result)) metrics[key].push(...entries);
+        }
+      }
+      if (name === 'Chromium' && !flowOnly) {
+        await navigationControls(browser);
+        await clickableAreas(browser);
+        await dmcCampus(browser);
+        await bashundharaCity(browser);
+        await campusModel(browser);
+        await metroStations(browser);
+      }
       if(name==='Chromium'&&!flowOnly){await gallery(browser);await dataStates(browser);await pdf(browser);await performanceProbe(browser);}
       if (name === 'Chromium') await workflow(browser, name, 1280, true);
       for (const width of [1280, 360]) {
@@ -1807,6 +1840,10 @@ async function pdf(browser) {
   assert.deepEqual(metrics.warnings, [], 'No browser console warnings');
   assert.equal(metrics.accessibility.flatMap(a => a.violations).length, 0, 'Zero serious or critical axe violations');
   if (authOnly) { console.log(`PASS auth: language switching and persistent registration (${metrics.browsers.join(', ')})`); return; }
+  if (gatesOnly) { console.log(`PASS focused gates (${metrics.browsers.join(', ')})`); return; }
+  if (polishOnly) { console.log(`PASS focused polish: ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans (${metrics.browsers.join(', ')})`); return; }
+  if (flowOnly) { console.log(`PASS focused recovery: ${metrics.flows.filter(flow => flow.handover).length} complete handovers, ${metrics.flows.length} workflow checks (${metrics.browsers.join(', ')})`); return; }
   if (homeOnly) { console.log(`PASS homepage: ${metrics.states.length} motion/data checks, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`); return; }
+  if (mapOnly) { console.log(`PASS public maps: ${metrics.states.length} venue/viewport checks (${metrics.browsers.join(', ')})`); return; }
   console.log(matchesOnly ? `PASS Matches: ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans (${metrics.browsers.join(', ')})` : trafficOnly ? `PASS traffic: ${metrics.traffic.length} viewport checks` : navigationOnly ? `PASS navigation: ${metrics.navigation.length} place/input checks` : areasOnly ? `PASS clickable areas: ${metrics.clickableAreas.length} place/viewport checks` : bashundharaOnly ? `PASS Bashundhara: ${metrics.bashundhara.length} viewport/theme checks` : dmcOnly ? `PASS DMC: ${metrics.dmc.length} viewport/theme checks` : campusOnly ? `PASS campus: ${metrics.campus.length} viewport/theme checks` : metroOnly ? `PASS metro stations: ${metrics.metroStations.length} station/viewport checks` : performanceOnly ? `PASS performance: CLS ${metrics.feedPerformance.cls}, ${metrics.feedPerformance.feedRequests} initial report request` : artifactOnly ? `PASS artifacts: ${metrics.screens.length} theme-checked screenshots and axe scans` : `PASS unified app: ${metrics.flows.length} full flows, ${metrics.screens.length} screenshots, ${metrics.accessibility.length} axe scans, both engines`);
 })().catch(error => { fs.writeFileSync(metricsFile, JSON.stringify({ ...metrics, failure: {name:error.name,operator:error.operator,location:error.stack?.split('\n').find(line=>line.includes('unified-browser.cjs:'))?.trim()} }, null, 2) + '\n'); console.error(error); process.exitCode = 1; });

@@ -1,0 +1,108 @@
+{
+  "slides": 10,
+  "notes": [
+    {
+      "slide": 1,
+      "present": true,
+      "characters": 337
+    },
+    {
+      "slide": 2,
+      "present": true,
+      "characters": 872
+    },
+    {
+      "slide": 3,
+      "present": true,
+      "characters": 901
+    },
+    {
+      "slide": 4,
+      "present": true,
+      "characters": 880
+    },
+    {
+      "slide": 5,
+      "present": true,
+      "characters": 759
+    },
+    {
+      "slide": 6,
+      "present": true,
+      "characters": 651
+    },
+    {
+      "slide": 7,
+      "present": true,
+      "characters": 1458
+    },
+    {
+      "slide": 8,
+      "present": true,
+      "characters": 1409
+    },
+    {
+      "slide": 9,
+      "present": true,
+      "characters": 965
+    },
+    {
+      "slide": 10,
+      "present": true,
+      "characters": 1077
+    }
+  ],
+  "font_exceptions": [],
+  "out_of_bounds": [],
+  "placeholders": [
+    [
+      4,
+      "PLACEHOLDER_ARCHITECTURE_1041x684"
+    ],
+    [
+      5,
+      "PLACEHOLDER_USE_CASE_536x336"
+    ],
+    [
+      5,
+      "PLACEHOLDER_DFD_L1_536x336"
+    ],
+    [
+      5,
+      "PLACEHOLDER_ERD_536x336"
+    ],
+    [
+      5,
+      "PLACEHOLDER_SEQUENCE_536x336"
+    ]
+  ],
+  "screenshots": 10,
+  "contribution_cards": [
+    [
+      3675887,
+      3749039
+    ],
+    [
+      3675887,
+      3749039
+    ],
+    [
+      3675887,
+      3749039
+    ]
+  ],
+  "all_slide_titles": [
+    "CampusFind",
+    "Problem Statement & Objectives",
+    "Requirements & Scope",
+    "System Architecture",
+    "System Design",
+    "Implementation",
+    "System Demonstration",
+    "Testing & Results",
+    "Conclusion & Future Work",
+    "Individual Contributions"
+  ],
+  "native_tables": 2,
+  "pdf_pages": 10
+}

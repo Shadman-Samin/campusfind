@@ -1,0 +1,21 @@
+{
+  "suite": "unified",
+  "focus": "gates",
+  "provider": "local",
+  "browsers": [
+    "Chromium",
+    "Firefox"
+  ],
+  "screens": [],
+  "accessibility": [],
+  "responsive": [],
+  "states": [],
+  "errors": [],
+  "expectedErrors": [],
+  "expectedHttpFailures": [],
+  "warnings": [],
+  "expectedWarnings": [],
+  "external": [],
+  "resourceFailures": [],
+  "flows": []
+}

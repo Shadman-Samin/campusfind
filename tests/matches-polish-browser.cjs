@@ -5,10 +5,6 @@ const AxeBuilder = require('@axe-core/playwright').default;
 
 const isStrong = match => match.distinctive && match.band === 'Strong lead';
 const same = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
-const languagesDiffer = match => ['title', 'description'].some(key => {
-  const a = match.lostReport[key], b = match.foundCandidate[key];
-  return a && b && /[\u0980-\u09ff]/.test(a) !== /[\u0980-\u09ff]/.test(b);
-});
 
 async function ready(page) {
   await page.waitForFunction(() => document.querySelector('#screen')?.getAttribute('aria-busy') === 'false');
@@ -112,12 +108,7 @@ async function checkRows(page, rows, phase) {
     }
   }
   if (phase >= 9) {
-    assert.equal(await page.locator('.match-translate').count(), rows.filter(languagesDiffer).length * 2, 'Both reports offer Translate only when nonempty text languages differ');
-    for (const link of await page.locator('.match-translate').all()) {
-      assert.equal(await link.getAttribute('aria-disabled'), 'true');
-      assert.ok(await link.getAttribute('title'), 'Unavailable translation explains Coming soon');
-      assert.ok((await link.boundingBox()).height >= 40);
-    }
+    assert.equal(await page.locator('.match-translate').count(), 0, 'Unavailable translation controls are absent');
   }
   if (phase >= 12) {
     const time = page.locator('#matches-last-checked time');
@@ -213,7 +204,7 @@ async function fixtureChecks(page, base, original, phase) {
     await page.reload();
     await ready(page);
   }
-  if (phase >= 9) assert.ok(await page.locator('[data-match-id=possible-a] .match-translate').count(), 'Mixed Bengali/English reports offer the unavailable translation affordance');
+  if (phase >= 9) assert.equal(await page.locator('[data-match-id=possible-a] .match-translate').count(), 0, 'Mixed languages do not expose unavailable translation controls');
   if (phase >= 12) {
     const previous = await page.locator('#matches-last-checked time').getAttribute('datetime');
     let fetches = 0;

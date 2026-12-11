@@ -11,6 +11,8 @@ export type SavedSearchInput = {
   type?: string;
   category?: string;
   zone?: string;
+  colour?: string;
+  since?: string;
   sort?: string;
   timeWindowDays?: number | null;
 };
@@ -21,6 +23,8 @@ export type CanonicalSavedSearch = {
   type: "ALL" | "LOST" | "FOUND";
   category: string;
   zone: string;
+  colour: string;
+  since: string;
   sort: "newest" | "oldest";
   timeWindowDays: number | null;
 };
@@ -39,20 +43,25 @@ export function canonicalizeSavedSearch(input: SavedSearchInput): CanonicalSaved
     type: type === "LOST" || type === "FOUND" ? type : "ALL",
     category: normalize(input.category),
     zone: normalize(input.zone),
+    colour: normalize(input.colour).toLowerCase(),
+    since: /^\d{4}-\d{2}-\d{2}$/.test(input.since || '') ? input.since! : '',
     sort: sort === "oldest" ? "oldest" : "newest",
     timeWindowDays: Number.isInteger(days) && days > 0 && days <= 365 ? days : null,
   };
 }
 
 function queryHash(query: CanonicalSavedSearch) {
-  return crypto.createHash("sha256").update(JSON.stringify({ q: query.q, type: query.type, category: query.category, zone: query.zone, sort: query.sort, timeWindowDays: query.timeWindowDays })).digest("hex");
+  return crypto.createHash("sha256").update(JSON.stringify({ q: query.q, type: query.type, category: query.category, zone: query.zone, sort: query.sort, timeWindowDays: query.timeWindowDays,
+    ...(query.colour ? { colour: query.colour } : {}), ...(query.since ? { since: query.since } : {}) })).digest("hex");
 }
 
-export function matchesSavedSearch(item: { type: string; title: string; description: string; category: string; zone: string; publicSubplace?: string; occurredAt: number }, query: CanonicalSavedSearch, now = Date.now()) {
+export function matchesSavedSearch(item: { type: string; title: string; description: string; category: string; zone: string; publicSubplace?: string; occurredAt: number; createdAt?: number }, query: CanonicalSavedSearch, now = Date.now()) {
   if (query.type !== "ALL" && item.type !== query.type) return false;
   if (query.category && item.category !== query.category) return false;
   if (query.zone && item.zone !== query.zone) return false;
   if (query.timeWindowDays && item.occurredAt > 0 && item.occurredAt < now - query.timeWindowDays * 86400000) return false;
+  if (query.colour && !`${item.title} ${item.description}`.toLowerCase().includes(query.colour)) return false;
+  if (query.since && (item.occurredAt || item.createdAt || 0) < Date.parse(query.since + 'T00:00:00+06:00')) return false;
   if (!query.q) return true;
   const haystack = `${item.title} ${item.description} ${item.category} ${item.zone} ${item.publicSubplace || ""}`.toLowerCase();
   return query.q.split(/\s+/).every((token) => haystack.includes(token));

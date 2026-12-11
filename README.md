@@ -2,7 +2,7 @@
 
 CampusFind helps students compare lost and found reports in English, বাংলা, and Banglish. The matcher suggests leads using public details; a finder or campus desk reviews private ownership proof and confirms the return with a six-digit pickup code.
 
-**Presenting CampusFind?** Run `npm ci`, then `npm run demo`, and open **http://localhost:3001/**. The unified interface includes place-first search, reports, private ownership review, safe handover and a local 3D explorer for all six listed places. DIU includes its library; Uttara Center Metro Area is also available. Each launch creates a new disposable database with 15 curated reports, including a grey canvas backpack at Farmgate. Existing `/index.html` and `/network.html` bookmarks redirect to the same app. See [the demo script](docs/DEMO_SCRIPT.md), [redesign report](docs/UI_REDESIGN_REPORT.md), [UI architecture](docs/UI_ARCHITECTURE.md), and [design system](docs/DESIGN_SYSTEM.md).
+**Presenting CampusFind?** Run `npm ci`, then `npm run demo`, and open **http://localhost:3001/**. The unified interface includes place-first search, reports, private ownership review, safe handover and a local 3D explorer for all six listed places. DIU includes its library; Uttara Center Metro Area is also available. Each launch creates a new disposable database with 120 curated reports, including a grey canvas backpack at Farmgate. Existing `/index.html` and `/network.html` bookmarks redirect to the same app. See [the demo script](docs/DEMO_SCRIPT.md), [redesign report](docs/UI_REDESIGN_REPORT.md), [UI architecture](docs/UI_ARCHITECTURE.md), and [design system](docs/DESIGN_SYSTEM.md).
 
 ## Stack
 
@@ -27,7 +27,16 @@ Use Node.js **20.9 or newer**. The app and local Transformers provider share one
 
 ## University Showcase
 
-Run `npm run demo` and open `http://localhost:3001`. Each launch creates a **new** temporary database with 15 reports and three claim checkpoints; it never resets a previous run. `npm run demo -- --prepare-only` prepares the fixtures and exits without opening a port. The default uses the system temp directory; an existing local directory can be selected with `CAMPUSFIND_TEST_TMP`.
+Run `npm run demo` and open `http://localhost:3001`. Each launch creates a **new** temporary database with 120 reports across all six places and three claim checkpoints; it never resets a previous run. `npm run demo -- --prepare-only` prepares the fixtures and exits without opening a port. The default uses the system temp directory; an existing local directory can be selected with `CAMPUSFIND_TEST_TMP`.
+
+The default matcher is lexical and needs no model download or external AI service. For local multilingual ONNX embeddings, use Windows PowerShell:
+
+```powershell
+$env:AI_PROVIDER = 'local'
+npm run demo
+```
+
+This requires the optional Transformers runtime. First use may download the model; later launches reuse its cache. Check `http://localhost:3001/api/health` for `aiProvider: "local-onnx"` and `aiStatus: "ready"` before presenting semantic inference. Set `$env:AI_PROVIDER = 'lexical'` to switch back. The 2D map basemap separately requires network access.
 
 Use separate browser profiles for the student and finder. The **Farmgate grey canvas backpack** is an open lost/found pair prepared for the complete claim-to-return story. The wallet pair offers another new-claim example, the keys await proof review, the ID pickup needs renewal, and the **Central Library sage-green backpack** is already returned. These are separate cases. Only the approved claimant sees an active pickup code. Stop the showcase with Ctrl+C. Follow [the demo script](docs/DEMO_SCRIPT.md); recorded verification and outstanding limitations live in [the final report](docs/UI_REDESIGN_REPORT.md).
 

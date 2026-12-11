@@ -8,13 +8,13 @@ import { config, IS_PRODUCTION } from "../config";
 import { fixturePhoto } from "./fixture-photo";
 import { refreshBundledDemoPhotos } from "./demo-media";
 import { ensureSchemaVersion } from "./migrations";
-import { ensureShowcaseAccounts, ensureShowcaseReports } from "./showcase-accounts";
+import { ensureShowcaseAccounts } from "./showcase-accounts";
 
 let schemaPromise: Promise<void> | null = null;
 let seedPromise: Promise<void> | null = null;
 let seedRequested = false;
 let showcasePromise: Promise<void> | null = null;
-const SCHEMA_READY_VERSION = "2";
+const SCHEMA_READY_VERSION = "3";
 
 async function schemaIsReady(): Promise<boolean> {
   let state;
@@ -254,6 +254,16 @@ async function createTables() {
           private_image_url TEXT,
           PRIMARY KEY (item_id, position)
         )`,
+      ],
+    },
+    {
+      version: 3,
+      statements: [
+        "ALTER TABLE items ADD COLUMN map_latitude REAL",
+        "ALTER TABLE items ADD COLUMN map_longitude REAL",
+        "ALTER TABLE items ADD COLUMN map_precision TEXT",
+        "ALTER TABLE items ADD COLUMN map_radius_meters INTEGER",
+        "ALTER TABLE items ADD COLUMN map_location_hidden INTEGER NOT NULL DEFAULT 0",
       ],
     },
   ]);
@@ -792,7 +802,6 @@ export async function ensureDbReady(seedDefault = !IS_PRODUCTION && process.env.
   if (config.showcaseMode) {
     showcasePromise ??= (async () => {
       await ensureShowcaseAccounts();
-      await ensureShowcaseReports();
     })().catch((error) => {
       showcasePromise = null;
       throw error;

@@ -4,21 +4,21 @@
 
 ## Four-minute walkthrough
 
-After `npm ci`, run `npm run demo` and open `http://localhost:3001` in two separate browser profiles. Sign in as **Finder** in one and **Student** in the other using the local demo shortcuts. The default lexical matcher needs no model download, API key or mail service. Each launch creates a fresh disposable database; the 13 starting reports and five predefined pairs are **curated checkpoints**, not a measure of live discoveries.
+After `npm ci`, run `npm run demo` and open `http://localhost:3001` in two separate browser profiles. Sign in as **Finder** in one and **Student** in the other using the local demo shortcuts. The default lexical matcher needs no model download, API key or mail service. Each launch creates a fresh disposable database with 120 reports across all six places, six predefined lost/found pairs and three claim checkpoints. These are **curated checkpoints**, not a measure of live discoveries. The additional map examples exercise nearby searches, overlapping pins and location privacy; see [the nearby report checks](DEMO_SCRIPT.md#nearby-report-checks).
 
-Before starting the timer, use the Finder profile to post two Found reports. For both, choose **Wallet** and **AB4** and leave the occurrence time blank. Use fictional objects only.
+Before starting the timer, use the Finder profile to post two Found reports. For both, choose **Wallet** and **AB4**, retain the prefilled occurrence time, and upload at least one photo of the corresponding fictional wallet. Found reports require a photo. Use fictional objects only.
 
 | Found title | Public description |
 | --- | --- |
 | Black wallet with a red zipper | Black fabric body; bright red zipper. |
 | Red wallet with a black zipper | Red fabric body; black zipper. |
 
-Choose a harmless identifying detail for the first wallet, enter it only in the private field, and tell the person playing the student off-screen. Do not record private proof or pickup codes.
+Choose a harmless identifying detail for each wallet and enter it only in that report's private field. Tell the person playing the student the first wallet's detail off-screen. Do not record private proof or pickup codes.
 
-1. **0:00 · Report.** As Student, choose **Report lost item**. Enter `Kalo wallet, lal zipper` and `Black wallet with a red zipper. Class sheshe hariyechi.` Choose Wallet and AB4; leave the time blank. On a phone, use **Jump to match preview**. Publish this fresh report.
-2. **1:00 · Compare.** Open **Matches → My reports** for the new report. Expand **Compare public details**. Both Found items mention black, red and a zipper; the colors belong to different parts. In a lexical comparison of these inputs both scored 90/100. A tie is a reason to read, not a reason to send an alert. The actual scoring method appears on the pair; the header names only the configured engine.
-3. **2:00 · Verify.** Open the black-bodied Found wallet, confirm the freshly created Lost report is selected, and submit the agreed detail privately. In Finder's **My Activity**, review the proof before approving. Use separate sessions so the audience can see who is allowed to act.
-4. **3:00 · Return.** In Student's inbox, open the pickup notice. At the handover, the finder enters the claimant's code; English or Bangla digits work. Verify both reports are Returned. If projecting or recording, show the final status, not the private screens. End with the evidence below rather than a claim of campus-wide accuracy.
+1. **0:00 · Report.** As Student, choose **Report lost item**. Enter `Kalo wallet, lal zipper` and `Black wallet with a red zipper. Class sheshe hariyechi.` Choose Wallet and AB4, retain the prefilled time, and complete the private identifying detail. Publish this fresh report.
+2. **1:00 · Compare.** Open **Matches** and locate the new report's wallet candidates. Expand each **Read public description** and inspect the public details; **How this was ranked** explains the evidence. Both Found items mention black, red and a zipper; the colors belong to different parts. In the historical lexical comparison with no occurrence times, both scored 90/100; current scores can differ. A tie is a reason to read, not a reason to send an alert; a similarity score does not establish ownership.
+3. **2:00 · Verify.** Choose **Start a claim** on the black-bodied Found wallet's match, confirm the freshly created Lost report is selected, and submit the agreed detail privately. In Finder's **My Recovery → Claims**, review the proof before approving. Use separate sessions so the audience can see who is allowed to act.
+4. **3:00 · Return.** In Student's **My Recovery**, open the approved claim to view the pickup code. At the handover, the finder enters the claimant's code in their own **My Recovery → Claims**; English or Bangla digits work. Verify both reports are Returned. If projecting or recording, show the final status, not the private screens. End with the evidence below rather than a claim of campus-wide accuracy.
 
 For a short alternate demo, use the prepared expired ID pickup to show renewal. A desk drop-off label is **reporter-reported**, not confirmation that staff physically received the item.
 

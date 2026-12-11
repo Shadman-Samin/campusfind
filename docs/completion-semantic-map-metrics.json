@@ -1,0 +1,536 @@
+{
+  "suite": "unified",
+  "browsers": [
+    "Chromium",
+    "Firefox"
+  ],
+  "screens": [
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "diu",
+      "width": 1280,
+      "file": "public-map-chromium-diu-1280.png"
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "metro-farmgate",
+      "width": 1280,
+      "file": "public-map-chromium-metro-farmgate-1280.png"
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "diu",
+      "width": 360,
+      "file": "public-map-chromium-diu-360.png"
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "metro-farmgate",
+      "width": 360,
+      "file": "public-map-chromium-metro-farmgate-360.png"
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "diu",
+      "width": 1280,
+      "file": "public-map-firefox-diu-1280.png"
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "metro-farmgate",
+      "width": 1280,
+      "file": "public-map-firefox-metro-farmgate-1280.png"
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "diu",
+      "width": 360,
+      "file": "public-map-firefox-diu-360.png"
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "metro-farmgate",
+      "width": 360,
+      "file": "public-map-firefox-metro-farmgate-360.png"
+    }
+  ],
+  "accessibility": [],
+  "responsive": [
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "diu",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "metro-farmgate",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "metro-agargaon",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "metro-uttara-center",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "bashundhara",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "hospital",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "diu",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "metro-farmgate",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "metro-agargaon",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "metro-uttara-center",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "bashundhara",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "chromium",
+      "place": "hospital",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "diu",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "metro-farmgate",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "metro-agargaon",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "metro-uttara-center",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "bashundhara",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "hospital",
+      "width": 1280,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "diu",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "metro-farmgate",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "metro-agargaon",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "metro-uttara-center",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "bashundhara",
+      "width": 360,
+      "overflow": false
+    },
+    {
+      "name": "public-map",
+      "engine": "firefox",
+      "place": "hospital",
+      "width": 360,
+      "overflow": false
+    }
+  ],
+  "states": [
+    {
+      "engine": "chromium",
+      "place": "diu",
+      "width": 1280,
+      "defaultZoom": 17,
+      "radiusCounts": {
+        "250": 11,
+        "500": 13,
+        "1000": 15
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "metro-farmgate",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 14,
+        "1000": 23
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "metro-agargaon",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "metro-uttara-center",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 8,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "bashundhara",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 10,
+        "500": 14,
+        "1000": 27
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "hospital",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "diu",
+      "width": 360,
+      "defaultZoom": 17,
+      "radiusCounts": {
+        "250": 11,
+        "500": 13,
+        "1000": 15
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "metro-farmgate",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 14,
+        "1000": 23
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "metro-agargaon",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "metro-uttara-center",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 8,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "bashundhara",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 10,
+        "500": 14,
+        "1000": 27
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "chromium",
+      "place": "hospital",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "diu",
+      "width": 1280,
+      "defaultZoom": 17,
+      "radiusCounts": {
+        "250": 11,
+        "500": 13,
+        "1000": 15
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "metro-farmgate",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 14,
+        "1000": 23
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "metro-agargaon",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "metro-uttara-center",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 8,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "bashundhara",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 10,
+        "500": 14,
+        "1000": 27
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "hospital",
+      "width": 1280,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "diu",
+      "width": 360,
+      "defaultZoom": 17,
+      "radiusCounts": {
+        "250": 11,
+        "500": 13,
+        "1000": 15
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "metro-farmgate",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 14,
+        "1000": 23
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "metro-agargaon",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "metro-uttara-center",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 8,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "bashundhara",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 10,
+        "500": 14,
+        "1000": 27
+      },
+      "emptyResultsClearMarkers": true
+    },
+    {
+      "engine": "firefox",
+      "place": "hospital",
+      "width": 360,
+      "defaultZoom": 18,
+      "radiusCounts": {
+        "250": 9,
+        "500": 11,
+        "1000": 13
+      },
+      "emptyResultsClearMarkers": true
+    }
+  ],
+  "errors": [],
+  "expectedErrors": [],
+  "expectedHttpFailures": [],
+  "warnings": [],
+  "expectedWarnings": [],
+  "external": [],
+  "resourceFailures": [],
+  "flows": [],
+  "focus": "map",
+  "provider": "local"
+}

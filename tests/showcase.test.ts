@@ -36,6 +36,7 @@ const { buildItemText, computeMatch } = await import("../src/ai/matcher");
 const { getEmbeddingProvider } = await import("../src/ai/provider");
 const { campusPlaceFor } = await import("../src/routes/ui");
 const { places } = await import("../src/network/places");
+const { publicMapLocation } = await import("../src/services/map-location");
 
 after(() => {
   client.close();
@@ -138,7 +139,7 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     });
     report = await showcase.seedShowcase();
     assert.equal(report.fresh, true);
-    assert.deepEqual(report.inserted, { users: 3, items: 18, matches: 6, claims: 3, notifications: 7 });
+    assert.deepEqual(report.inserted, { users: 3, items: 120, matches: 6, claims: 3, notifications: 7 });
     assert.deepEqual(await counts(), report.inserted);
     const accounts = await db.select().from(users);
     assert.deepEqual(accounts.map((row) => [row.name, row.email, row.role]).sort(), [
@@ -159,6 +160,52 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
       [...new Set(reports.map((row) => campusPlaceFor(row.zone)))].sort(),
       places.map((place) => place.id).sort(),
     );
+  });
+
+  test("every place has nearby radius boundaries, overlapping pins and privacy controls", async () => {
+    const { default: app } = await import("../src/app");
+    const stored = await db.select().from(items);
+    for (const place of places) {
+      const prefix = `CF-DEMO-MAP-${place.id.toUpperCase()}-`;
+      const examples = stored.filter(row => row.id.startsWith(prefix));
+      assert.equal(examples.length, 17, place.name);
+      assert.ok(examples.some(row => row.type === "LOST"));
+      const center = publicMapLocation({ zone: place.name })!;
+      const nearby = async (radius: number, extra = "") => {
+        const response = await app.request(`/api/ui/nearby?lat=${center.lat}&lng=${center.lng}&radius=${radius}${extra}`);
+        assert.equal(response.status, 200);
+        return (await response.json()).results.filter((row: { id: string }) => row.id.startsWith(prefix));
+      };
+      for (const radius of [250, 500, 1000]) {
+        const rows = await nearby(radius);
+        const ids = new Set(rows.map((row: { id: string }) => row.id));
+        for (const key of ["CENTER", "COLOCATED", "CLOSE", `INSIDE-${radius}`, "NO-PIN"]) assert.ok(ids.has(prefix + key), `${place.name}: missing ${key} within ${radius}m`);
+        for (const key of [`OUTSIDE-${radius}`, "LOST", "RETURNED", "WITHDRAWN", "HIDDEN"]) assert.ok(!ids.has(prefix + key), `${place.name}: unexpected ${key} within ${radius}m`);
+        assert.deepEqual(rows.slice(0, 2).map((row: { id: string }) => row.id), [prefix + "CENTER", prefix + "COLOCATED"]);
+        assert.ok(rows.slice(0, 2).every((row: { distanceMeters: number }) => row.distanceMeters === 0));
+        assert.ok(rows.every((row: { type: string; status: string }) => row.type === "FOUND" && ["OPEN", "CLAIMED"].includes(row.status)));
+      }
+      const broad = await nearby(1000);
+      for (const radius of [100, 250, 500]) {
+        const row = broad.find((row: { id: string }) => row.id === `${prefix}APPROX-${radius}`);
+        assert.ok(row, `${place.name}: missing approximate ${radius}m area`);
+        assert.equal(row.mapLocation.precision, "approximate");
+        assert.equal(row.mapLocation.radiusMeters, radius);
+        assert.equal(row.mapLocation.source, "report");
+      }
+      const fallback = broad.find((row: { id: string }) => row.id === prefix + "NO-PIN");
+      assert.equal(fallback.mapLocation.source, "venue");
+      assert.equal(fallback.mapLocation.radiusMeters, 500);
+      const hidden = await app.request(`/api/items/${prefix}HIDDEN`);
+      assert.equal((await hidden.json()).item.mapLocation, null);
+      const uncertain = await nearby(1000, "&originRadius=100");
+      assert.ok(uncertain.some((row: { id: string }) => row.id === prefix + "OUTSIDE-1000"), "origin uncertainty includes the adjacent boundary report");
+      const excluded = await nearby(250, `&excludeId=${prefix}CENTER`);
+      assert.ok(!excluded.some((row: { id: string }) => row.id === prefix + "CENTER"));
+      assert.ok(excluded.some((row: { id: string }) => row.id === prefix + "COLOCATED"), "excluding one report preserves another at the same point");
+    }
+    const empty = await app.request("/api/ui/nearby?lat=0&lng=0&radius=1000");
+    assert.deepEqual((await empty.json()).results, []);
   });
 
   test("showcase has six distinct typed pairs with valid claim owners and checkpoint states", async () => {
@@ -200,7 +247,7 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
         assert.equal(claim, undefined);
       }
     }
-    const unrelated = reports.filter((row) => !/-[LF]$/.test(row.id));
+    const unrelated = reports.filter((row) => !row.id.startsWith("CF-DEMO-MAP-") && !/-[LF]$/.test(row.id));
     assert.equal(unrelated.length, 6);
     assert.equal(new Set(unrelated.map((row) => row.title)).size, 6);
     assert.ok(unrelated.every((row) => row.status === "OPEN" && row.step === 1));
@@ -228,6 +275,11 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     const rows = await db.select().from(items);
     const familyImages = new Set<string>();
     for (const row of rows) {
+      if (row.id.startsWith("CF-DEMO-MAP-")) {
+        assert.equal(row.publicImageUrl, null, "map examples use category artwork instead of unrelated photographs");
+        assert.equal(row.privateImageUrl, null);
+        continue;
+      }
       if (row.id.startsWith("CF-DEMO-FARMGATE-")) {
         assert.equal(row.publicImageUrl, null, "original category illustration is used instead of an unrelated photograph");
         assert.equal(row.privateImageUrl, null);
@@ -261,8 +313,8 @@ describe("showcase fresh-database seed", { concurrency: false }, () => {
     const rows = await db.select().from(items);
     const ownershipClaims = await db.select().from(claims);
     const alerts = await db.select().from(notifications);
-    assert.equal(embeddingInputs.length, 18);
-    assert.equal(new Set(embeddingInputs).size, 18);
+    assert.equal(embeddingInputs.length, 120);
+    assert.equal(new Set(embeddingInputs).size, 120);
     for (const row of rows) assert.ok(embeddingInputs.includes(buildItemText(row)));
     const publicProjection = rows.map(({ title, description, category, zone, locationDetail, verifyPrompt }) => ({ title, description, category, zone, locationDetail, verifyPrompt }));
     const publicText = JSON.stringify([publicProjection, alerts.map(({ title, message }) => ({ title, message })), embeddingInputs, report]);
@@ -460,14 +512,14 @@ test("showcase prepare-only CLI creates different fresh databases and ignores an
       const output = JSON.parse(result.stdout.trim());
       assert.equal(output.fresh, true);
       assert.equal(output.port, 3107);
-      assert.deepEqual(output.inserted, { users: 3, items: 18, matches: 6, claims: 3, notifications: 7 });
+      assert.deepEqual(output.inserted, { users: 3, items: 120, matches: 6, claims: 3, notifications: 7 });
       assert.notEqual(output.databasePath, originalPath);
       assert.ok(path.relative(presentation, output.databasePath).startsWith("campusfind-demo-"));
       assert.equal(output.databaseUrl, fixtureUrl(output.databasePath));
       assert.ok(fs.existsSync(output.databasePath));
       const prepared = createClient({ url: output.databaseUrl });
       try {
-        assert.equal(Number((await prepared.execute("SELECT COUNT(*) AS count FROM items")).rows[0].count), 18);
+        assert.equal(Number((await prepared.execute("SELECT COUNT(*) AS count FROM items")).rows[0].count), 120);
         const rows = (await prepared.execute("SELECT private_verification_detail FROM items")).rows;
         for (const row of rows) assert.ok(!result.stdout.includes(String(row.private_verification_detail)), "CLI printed a private answer");
         const codes = (await prepared.execute("SELECT handover_code FROM claims WHERE handover_code IS NOT NULL")).rows;
