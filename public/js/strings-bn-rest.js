@@ -1,5 +1,11 @@
 // Bengali translations for the venue explorer, design guide, and shared activity copy.
 export const bnStringsRest = {
+  quickAccess: "দ্রুত প্রবেশ", quickShowcase: "একটি ডেমো অ্যাকাউন্ট ঘুরে দেখুন",
+  quickShowcaseHint: "একটি ভূমিকা বেছে নিন, নমুনা অ্যাকাউন্ট খুলে যাবে।",
+  quickStudent: "ক্যাম্পাসের শিক্ষার্থী", quickStudentRole: "শিক্ষার্থী",
+  quickFinder: "কমিউনিটি ফাইন্ডার", quickFinderRole: "ফাইন্ডার",
+  quickDesk: "ক্যাম্পাস ডেস্ক", quickDeskRole: "কর্মী",
+  quickShowcaseFoot: "পাসওয়ার্ড লাগবে না। নমুনা তথ্য ঘুরে দেখার জন্য।",
   uploadPhotosIntro: "সর্বোচ্চ ৫টি ছবি যোগ করুন। পাওয়া জিনিসের অন্তত একটি ছবি দিন, যাতে মালিক চিনতে পারেন।",
   choosePhotos: "ছবি বেছে নিন",
   uploadPhotosHint: "একসঙ্গে একাধিক ছবি বেছে নিন বা পরে আরও যোগ করুন। প্রথম ছবিটি কভার হবে।",

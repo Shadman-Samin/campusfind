@@ -73,12 +73,22 @@ export function installEvents({ render, navigate, themeState, languageState }) {
             if (a === 'auth-mode') {
                 const register = id === 'register', f = $('auth-form');
                 f.dataset.mode = id;
+                $('demo-showcase')?.toggleAttribute('hidden', !register);
                 $('auth-name').hidden = !register;
                 f.elements.name.required = register;
                 f.elements.password.minLength = register ? 12 : 1;
                 f.elements.password.autocomplete = register ? 'new-password' : 'current-password';
                 $('password-help').hidden = !register;
                 f.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', String(b === el)));
+                return;
+            }
+            if (a === 'demo-login') {
+                const form = $('auth-form');
+                if (!state.demo || form?.dataset.mode !== 'register' || !['student@diu.edu.bd', 'finder@diu.edu.bd', 'desk@diu.edu.bd'].includes(id)) return;
+                form.elements.email.value = id;
+                form.elements.password.value = 'demo1234';
+                form.querySelector('[data-action=auth-mode][data-id=login]').click();
+                form.requestSubmit();
                 return;
             }
             if (a === 'toggle-password') {

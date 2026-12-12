@@ -190,6 +190,21 @@
 .auth-layout .auth-note{background:var(--found-bg);border-radius:var(--r-lg);padding:var(--s-7)}
 .auth-layout h1{font-size:var(--text-4xl);line-height:var(--line-4xl)}
 .auth-layout form{min-width:0}
+.quick-demo{margin-block:var(--s-5);padding:var(--s-4);border:var(--stroke) solid var(--border);border-radius:var(--r-md);background:var(--surface-raised)}
+.quick-demo[hidden]{display:none}
+.quick-demo .eyebrow{margin-bottom:var(--s-1)}
+.quick-demo h2{font-size:var(--text-lg);line-height:var(--line-lg);margin-bottom:var(--s-1)}
+.quick-demo-hint{margin-bottom:var(--s-3)}
+.quick-demo-list{display:grid;gap:var(--s-2)}
+.quick-demo-card{display:flex;align-items:center;gap:var(--s-3);width:100%;min-width:0;min-height:var(--tap);padding:var(--s-3);border:var(--stroke) solid var(--border);border-radius:var(--r-md);background:var(--surface);color:var(--text);text-align:left;cursor:pointer;transition:border-color .16s ease,transform .16s ease,background-color .16s ease}
+.quick-demo-card:hover{border-color:var(--found);background:var(--found-bg);transform:translateY(-1px)}
+.quick-demo-card:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.quick-demo-card>.icon{flex:0 0 auto;color:var(--text-muted)}
+.quick-demo-icon{display:grid;place-items:center;flex:0 0 var(--s-7);width:var(--s-7);height:var(--s-7);border-radius:var(--r-pill);background:var(--found-bg);color:var(--found)}
+.quick-demo-copy{display:grid;flex:1;min-width:0;gap:var(--s-1)}
+.quick-demo-copy strong{font-size:var(--text-sm);line-height:var(--line-sm)}
+.quick-demo-meta{overflow-wrap:anywhere;font-size:var(--text-xs);color:var(--text-muted)}
+.quick-demo-foot{margin:var(--s-3) 0 0}
 .password-checklist{list-style:none;padding:0;display:grid;gap:var(--s-2);font-size:var(--text-sm);color:var(--text-muted);margin-block:var(--s-4)}
 .password-checklist .met{color:var(--found)}
 .presenter{position:fixed;z-index:var(--z-demo);right:var(--s-5);bottom:var(--s-5);width:min(440px,calc(100vw - var(--s-7)));max-height:80dvh;overflow:auto;background:var(--surface);border:var(--stroke) solid var(--control-border);box-shadow:var(--shadow-2);border-radius:var(--r-lg);padding:var(--s-5)}

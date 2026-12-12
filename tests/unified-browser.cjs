@@ -146,6 +146,27 @@ async function authLanguage(browser, name) {
     assert.equal((await json(context, '/api/auth/me')).user.email, email, 'Registration keeps its authenticated session after reload');
     metrics.states.push({ screen: 'auth', browser: name, languageModePreserved: true, registration: true });
     console.log(`PASS ${name}: account creation survives language changes and retains its session`);
+    await context.clearCookies();
+    for (const demo of [
+      { email: 'student@diu.edu.bd', role: 'student' },
+      { email: 'finder@diu.edu.bd', role: 'student' },
+      { email: 'desk@diu.edu.bd', role: 'staff' },
+    ]) {
+      await route(page, 'signin');
+      const demoForm = page.locator('#auth-form');
+      assert.equal(await demoForm.locator('#demo-showcase').count(), 1, 'Showcase builds expose the demo access panel');
+      assert.equal(await demoForm.locator('#demo-showcase').isVisible(), false, 'Demo shortcuts stay collapsed during sign in');
+      await demoForm.locator('[data-action=auth-mode][data-id=register]').click();
+      assert.equal(await demoForm.locator('#demo-showcase').isVisible(), true, 'Demo shortcuts appear on the signup view');
+      assert.equal(await demoForm.locator('[data-action=demo-login]').count(), 3, 'Each seeded role has one quick access card');
+      const logged = page.waitForResponse(response => response.url().endsWith('/api/auth/login') && response.request().method() === 'POST');
+      await demoForm.locator(`[data-action=demo-login][data-id="${demo.email}"]`).click();
+      assert.equal((await logged).status(), 200, `${demo.email} one-click sign in succeeds`);
+      await demoForm.waitFor({ state: 'detached' });
+      const identity = await json(context, '/api/auth/me');
+      assert.equal(identity.user.email, demo.email, 'Quick access opens the selected account');
+      assert.equal(identity.user.role, demo.role, 'Quick access preserves the selected account role');
+    }
   } finally { await context.close(); }
 }
 async function publish(page, type, title, options = {}) {
