@@ -19,6 +19,5 @@ presentation/
 audit_screenshots/
 icons/
 logo/
-!/api/index.js
 /*.md
 /*.html
