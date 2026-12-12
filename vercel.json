@@ -2,10 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
   "buildCommand": "npm run build && npm run build:vercel",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" }
+  ],
   "functions": {
-    "api/*.ts": {
+    "api/*": {
       "maxDuration": 30,
-      "includeFiles": "dist/photos/*.jpg"
+      "includeFiles": "api/photos/*.jpg"
     }
   }
 }
