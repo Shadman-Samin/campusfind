@@ -17,5 +17,7 @@ presentation/
 .recovery-work/
 .superpowers/
 audit_screenshots/
+!/api/index.js
+!/api/photos/*.jpg
 /*.md
 /*.html
