@@ -3,7 +3,7 @@
 // All mutations are sent to the corresponding authenticated APIs.
 import { state, api, esc, text, icon, s, localizeValue, btn, link, heading, empty, gated, date } from './core.js';
 export function auth() {
-    const demoCards = state.demo ? `<section id="demo-showcase" class="quick-demo" aria-labelledby="demo-showcase-title" hidden>
+    const demoCards = state.demo ? `<section id="demo-showcase" class="quick-demo" aria-labelledby="demo-showcase-title">
 <p class="eyebrow">${s.quickAccess}</p><h2 id="demo-showcase-title">${s.quickShowcase}</h2><p class="quick-demo-hint small muted">${s.quickShowcaseHint}</p>
 <div class="quick-demo-list">${[[s.quickStudent, 'student@diu.edu.bd', s.quickStudentRole], [s.quickFinder, 'finder@diu.edu.bd', s.quickFinderRole], [s.quickDesk, 'desk@diu.edu.bd', s.quickDeskRole]].map(([name, email, role]) => `<button class="quick-demo-card" type="button" data-action="demo-login" data-id="${email}"><span class="quick-demo-icon">${icon('user', 20)}</span><span class="quick-demo-copy"><strong>${name}</strong><span class="quick-demo-meta">${email} · ${role}</span></span>${icon('arrow', 18)}</button>`).join('')}</div>
 <p class="quick-demo-foot small muted">${s.quickShowcaseFoot}</p></section>` : '';

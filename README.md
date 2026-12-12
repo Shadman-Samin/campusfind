@@ -286,7 +286,7 @@ flowchart LR
 | [src/services/](src/services/) | Authorization helpers, media, location privacy, mail, and pickup codes. |
 | [src/db/](src/db/) | Schema, migrations, initialization, and isolated demo fixtures. |
 | [src/network/](src/network/) | Separate compatibility network service and place catalogue. |
-| [api/hono.ts](api/hono.ts) | Vercel entry point for the same Hono application. |
+| [api/entry.ts](api/entry.ts) | Vercel entry point that restores rewritten API paths for the bundled Hono application. |
 | [tests/](tests/) and [scripts/](scripts/) | Regression runners, fixtures, evaluation, builds, and design checks. |
 | [docs/](docs/) | Maintained architecture, design, map provenance, deployment guidance, and README visuals. |
 
@@ -319,6 +319,7 @@ Protected routes use the session cookie and check report ownership, case partici
 | `npm run typecheck` | TypeScript checks. |
 | `npm run build` | Node artifact, lazy 3D bundle, and design checks. |
 | `npm run build:vercel` | Vercel API bundle, lazy 3D bundle, and design checks. |
+| `npm run test:vercel` | Built Vercel entry, reports, places, query filters and showcase sessions on a disposable production database. |
 | `npm run test:production` | Built artifact restart with the same temporary database/keys, followed by approved pickup. Run after `npm run build`. |
 | `npm run test:browser` | Chromium and Firefox recovery workflows, with the route/theme gallery and accessibility checks in Chromium. |
 | `npm run test:local` | Real local embeddings and image processing; optional ONNX runtime/model required. |

@@ -25,7 +25,7 @@ Generate each key separately with `node -e "console.log(require('node:crypto').r
 - **Node:** Run `npm run build`, then `npm start` with the configuration above. Deliver `dist/`, `public/`, `package.json`, `package-lock.json` and installed runtime dependencies.
 - **Docker:** Run `docker build -t campusfind .`. Supply the required environment to the container. For SQLite, mount a persistent volume at `/app/data` and use `DATABASE_URL=file:///app/data/campusfind.db`; publish container port 3000 behind HTTPS.
 - **Render:** `render.yaml` defines the build, start command, health check and environment names. Set its secret values and use managed libSQL.
-- **Vercel:** `vercel.json` runs `npm run build && npm run build:vercel`, serves `public/`, and routes `/api/*` to the generated `api/index.js`. The build also copies demo artwork to `api/photos/`. Use managed libSQL and redeploy after environment changes.
+- **Vercel:** `vercel.json` runs `npm run build && npm run build:vercel`, serves `public/`, and routes `/api/*` to the tracked `/api/entry` function. Its internal query parameter restores the original API path before calling the generated Hono bundle in `api/index.js`; query filters, request bodies and cookies are preserved. The build also copies demo artwork to `api/photos/`. Use managed libSQL and redeploy after environment changes. Run `npm run build:vercel && npm run test:vercel` to verify the artifact against a disposable production database, including reports, all six places and the three showcase logins.
 
 The readiness endpoint is `/api/health`. Before promoting a deployment, verify readiness, sign-in from its configured HTTPS origin, masked uploads, and a handover across a restart. Exercise cloud AI and SMTP separately when enabled.
 

@@ -21,6 +21,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:production
+      - run: npm run build:vercel
+      - run: npm run test:vercel
       - name: Check the frozen lexical benchmark and showcase challenge
         run: |
           npm run eval:matching -- --provider lexical --out "$RUNNER_TEMP/frozen-lexical.json"

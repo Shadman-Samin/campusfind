@@ -18,6 +18,7 @@
     "pretest:browser:local": "npm run build:explorer",
     "test:browser:local": "node tests/run-browser.cjs --local",
     "test:production": "node tests/run-production.cjs",
+    "test:vercel": "node tests/run-vercel.cjs",
     "predemo": "npm run build:explorer",
     "demo": "tsx src/demo.ts",
     "demo:check": "node tests/run.cjs --network",

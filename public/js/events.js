@@ -73,7 +73,6 @@ export function installEvents({ render, navigate, themeState, languageState }) {
             if (a === 'auth-mode') {
                 const register = id === 'register', f = $('auth-form');
                 f.dataset.mode = id;
-                $('demo-showcase')?.toggleAttribute('hidden', !register);
                 $('auth-name').hidden = !register;
                 f.elements.name.required = register;
                 f.elements.password.minLength = register ? 12 : 1;
@@ -84,7 +83,7 @@ export function installEvents({ render, navigate, themeState, languageState }) {
             }
             if (a === 'demo-login') {
                 const form = $('auth-form');
-                if (!state.demo || form?.dataset.mode !== 'register' || !['student@diu.edu.bd', 'finder@diu.edu.bd', 'desk@diu.edu.bd'].includes(id)) return;
+                if (!state.demo || !form || !['student@diu.edu.bd', 'finder@diu.edu.bd', 'desk@diu.edu.bd'].includes(id)) return;
                 form.elements.email.value = id;
                 form.elements.password.value = 'demo1234';
                 form.querySelector('[data-action=auth-mode][data-id=login]').click();

@@ -148,17 +148,19 @@ async function authLanguage(browser, name) {
     console.log(`PASS ${name}: account creation survives language changes and retains its session`);
     await context.clearCookies();
     for (const demo of [
-      { email: 'student@diu.edu.bd', role: 'student' },
-      { email: 'finder@diu.edu.bd', role: 'student' },
-      { email: 'desk@diu.edu.bd', role: 'staff' },
+      { email: 'student@diu.edu.bd', role: 'student', mode: 'login' },
+      { email: 'finder@diu.edu.bd', role: 'student', mode: 'register' },
+      { email: 'desk@diu.edu.bd', role: 'staff', mode: 'login' },
     ]) {
       await route(page, 'signin');
       const demoForm = page.locator('#auth-form');
       assert.equal(await demoForm.locator('#demo-showcase').count(), 1, 'Showcase builds expose the demo access panel');
-      assert.equal(await demoForm.locator('#demo-showcase').isVisible(), false, 'Demo shortcuts stay collapsed during sign in');
+      assert.equal(await demoForm.locator('#demo-showcase').isVisible(), true, 'Demo shortcuts are available immediately on sign in');
       await demoForm.locator('[data-action=auth-mode][data-id=register]').click();
       assert.equal(await demoForm.locator('#demo-showcase').isVisible(), true, 'Demo shortcuts appear on the signup view');
       assert.equal(await demoForm.locator('[data-action=demo-login]').count(), 3, 'Each seeded role has one quick access card');
+      await demoForm.locator(`[data-action=auth-mode][data-id=${demo.mode}]`).click();
+      assert.equal(await demoForm.locator('#demo-showcase').isVisible(), true, 'Switching account modes keeps demo shortcuts available');
       const logged = page.waitForResponse(response => response.url().endsWith('/api/auth/login') && response.request().method() === 'POST');
       await demoForm.locator(`[data-action=demo-login][data-id="${demo.email}"]`).click();
       assert.equal((await logged).status(), 200, `${demo.email} one-click sign in succeeds`);
@@ -166,6 +168,9 @@ async function authLanguage(browser, name) {
       const identity = await json(context, '/api/auth/me');
       assert.equal(identity.user.email, demo.email, 'Quick access opens the selected account');
       assert.equal(identity.user.role, demo.role, 'Quick access preserves the selected account role');
+      await page.reload(); await ready(page);
+      assert.equal((await json(context, '/api/auth/me')).user.email, demo.email, 'Quick access retains its authenticated session after reload');
+      metrics.states.push({ screen: 'auth', browser: name, demoEmail: demo.email, mode: demo.mode, sessionRetained: true });
     }
   } finally { await context.close(); }
 }
@@ -1779,7 +1784,8 @@ async function pdf(browser) {
     if (matchesOnly && name !== 'Chromium' && process.env.CAMPUSFIND_MATCHES_BROWSERS !== 'all') continue;
     const localBrowsers = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
     const installed = name === 'Chromium' ? path.join(localBrowsers,'chromium-1254/chrome-win64/chrome.exe') : path.join(localBrowsers,'firefox-1572/firefox/firefox.exe');
-    const browser = await engine.launch({ headless: true, ...(fs.existsSync(installed)?{executablePath:installed}:{}), ...(name === 'Chromium' ? { args: ['--use-angle=swiftshader', '--enable-webgl'] } : {}) });
+    // Repeated cookie clearing on loopback is test isolation, not cross-site tracking.
+    const browser = await engine.launch({ headless: true, ...(fs.existsSync(installed)?{executablePath:installed}:{}), ...(name === 'Chromium' ? { args: ['--use-angle=swiftshader', '--enable-webgl'] } : { firefoxUserPrefs: { 'privacy.bounceTrackingProtection.mode': 0 } }) });
     try {
       if (polishOnly) {
         const result = await require('./polish-browser.cjs')(browser, base, shots, name);
