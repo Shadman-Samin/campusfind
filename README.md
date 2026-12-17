@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://campus-findiu.vercel.app/"><img src="https://img.shields.io/badge/Open_Web_App-164D3D?style=for-the-badge" alt="Open the CampusFind web app" /></a>
   <a href="#try-it-locally"><img src="https://img.shields.io/badge/Run_Local_Demo-A93A12?style=for-the-badge" alt="Run the local demonstration" /></a>
-  <a href="#try-it-locally"><img src="https://img.shields.io/badge/Presentation_Guide-12262B?style=for-the-badge" alt="Read the six-minute presentation guide" /></a>
+  <a href="https://docs.google.com/presentation/d/1IHC_OxwvUWVTRjvW1-K3JPl_tNg9FvH_/edit?usp=sharing&ouid=118077374077551636387&rtpof=true&sd=true" target="_blank" rel="noopener"><img src="https://img.shields.io/badge/Presentation_Slide-12262B?style=for-the-badge" alt="Open the presentation slide" /></a>
 </p>
 
 <p align="center">
